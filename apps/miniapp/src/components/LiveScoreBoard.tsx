@@ -2,6 +2,7 @@ import { GAME_GOAL_LIMIT, gameWonByGoals, runsScore, teamAppearance, type EventD
 import { Fragment } from 'react';
 import { gamePlayerName } from '../lib/gamePlayerName';
 import { GameTeamName } from './GameTeamName';
+import { useHeroMaterial } from '../lib/heroMaterial';
 
 export type LiveSaveState = 'saved' | 'saving' | 'offline';
 
@@ -40,6 +41,7 @@ export function liveGoalLines(ev: EventDetailDto, protocol: GameProtocolDto, run
  * winner is named instead of the save state. Participants see the digits and who scored.
  */
 export function LiveScoreBoard({ ev, protocol, runs, editable, running, saveState, saved, onPlus, onMinus }: Props) {
+  const hero = useHeroMaterial('material-blue');
   const pair = protocol.currentPair!;
   const colors = ev.teams?.colors;
   const goals = runsScore(runs);
@@ -49,7 +51,7 @@ export function LiveScoreBoard({ ev, protocol, runs, editable, running, saveStat
   const chip = protocol.restingTeamIndex !== null ? { team: protocol.restingTeamIndex, text: 'Отдыхают' } : kickoff !== null ? { team: kickoff, text: 'С мячом начинают' } : null;
   const lines = editable ? null : pair.map((team, side) => liveGoalLines(ev, protocol, runs, side, team));
   const label = pair.map((team, side) => `${teamAppearance(team, colors).name} ${goals[side]}`).join(', ');
-  return <section className="card material-blue game-current game-current-compact live-board" aria-label="Текущая игра">
+  return <section className={`card ${hero.className} game-current game-current-compact live-board`} style={hero.style} aria-label="Текущая игра">
     <div className="game-current-top">
       <p className="game-current-meta">Счёт{running && <span className="game-live" role="img" aria-label="Игра идёт" />}</p>
       {chip && <p className={`game-rest team-${teamAppearance(chip.team, colors).key}`}><span className="team-dot" aria-hidden="true" />{chip.text} {teamAppearance(chip.team, colors).name}</p>}

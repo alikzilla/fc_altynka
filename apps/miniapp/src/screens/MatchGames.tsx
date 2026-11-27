@@ -16,6 +16,7 @@ import { clockText } from '../components/GameTimer';
 import { useGamePoll } from '../hooks/useGamePoll';
 import { useTimerClock, type TimerClock } from '../hooks/useTimerClock';
 import { useMe } from '../state/me';
+import { useHeroMaterial } from '../lib/heroMaterial';
 
 /** One line per run of goals with the same author and pass: «Али ×2 (Дамир)». */
 type GoalLine = { author: string; pass: string | null };
@@ -94,6 +95,7 @@ export function MatchGames({ ev, reload }: { ev: EventDetailDto; reload: () => v
   // The tab follows the game every 10 s while it is played and visible; the time ticks on the phone between polls.
   useGamePoll(ev.id,protocol?.state==='playing',10_000);
   const clock=useTimerClock(ev);
+  const hero=useHeroMaterial('material-blue');
   const [result,setResult]=useState<GameResult|null|undefined>(undefined);
   const [menu,setMenu]=useState(false);
   const [history,setHistory]=useState(false);
@@ -108,7 +110,7 @@ export function MatchGames({ ev, reload }: { ev: EventDetailDto; reload: () => v
   const score=protocol.live?runsScore(protocol.live.runs):null;
   const liveScore=score && score[0]+score[1]>0 ? <span className="game-live-score" role="img" aria-label={`Счёт ${score[0]}:${score[1]}`}>{score[0]}<span aria-hidden="true">:</span>{score[1]}</span> : undefined;
   return <div className="match-games">
-    {active && protocol.currentPair ? <section className="card material-blue game-current game-current-compact" aria-label="Текущая игра">
+    {active && protocol.currentPair ? <section className={`card ${hero.className} game-current game-current-compact`} style={hero.style} aria-label="Текущая игра">
       <CurrentPair protocol={protocol} colors={ev.teams?.colors} center={liveScore} lead={<p className="game-current-meta">Игра {protocol.games.length+1}{live && <span className="game-live" role="img" aria-label="Игра идёт"/>}</p>}/>
       {!protocol.canRecord && (protocol.canFinish
         ? <div className="match-action-pair"><OpenGame ev={ev} clock={clock} primary={false}/><button className="btn match-action-more" aria-label="Действия" onClick={openMenu}><Icon name="more" /></button></div>
