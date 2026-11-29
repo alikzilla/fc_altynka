@@ -1,7 +1,6 @@
 import { ACHIEVEMENT_TIER_LABEL, ACHIEVEMENT_TIER_TO, AWARD_LABEL, escapeHtml, formatDateRu, formatKzPhone, formatTenge, plural, type BillDto, type BillLineDto, type AchievementTier, type AwardKey, type CeremonyStats, type PlayerAchievement, type PlayerProtocolSummary } from '@altynka/core';
 import { miniAppLink, type LinkEnv } from '../telegram/links';
 import { timeRange, type EventView, type PersonView, type Rendered } from './eventMessage';
-import { teamBlocks } from './teamsMessage';
 
 export function personalPayment(env: LinkEnv, view: EventView, bill: BillDto, line: BillLineDto, receiverTgId: number, reminder = false): Rendered {
   const date = formatDateRu(view.date);
@@ -136,21 +135,6 @@ export function personalCancelled(env: LinkEnv, view: EventView): Rendered {
   return {
     html: [...teamTitle(view), `<b>Матч отменён · ${formatDateRu(view.date)}</b>`, ...(when ? [when] : []), 'Запись закрыта, приходить не нужно.'].join('\n'),
     keyboard: { inline_keyboard: [[{ text: 'Другие матчи', url: miniAppLink(env, 'matches') }]] },
-  };
-}
-
-/** Составы для одного получателя: сначала его команда и команды его гостей, ниже все составы. */
-export function personalTeams(env: LinkEnv, view: EventView, teams: { emoji: string; name: string; players: PersonView[] }[], tgId: number): Rendered {
-  const mine = teams.flatMap(t => t.players.flatMap(p => {
-    const team = `${escapeHtml(t.emoji)} ${escapeHtml(t.name)}`;
-    if (p.tgId === tgId) return [`Ты играешь за ${team}.`];
-    return p.guestOf?.tgId === tgId ? [`${escapeHtml(p.name)} играет за ${team}.`] : [];
-  }));
-  const details = [view.startTime && view.durationHours ? timeRange(view.startTime, view.durationHours) : '', view.place ? escapeHtml(view.place) : ''].filter(Boolean).join(' · ');
-  return {
-    html: [[...teamTitle(view), `<b>Составы готовы · ${formatDateRu(view.date)}</b>`, ...(details ? [details] : []), '', ...mine].join('\n'),
-      ...teamBlocks(teams.map(t => ({ emoji: t.emoji, name: t.name, players: t.players.map(p => escapeHtml(p.name)) })))].join('\n\n'),
-    keyboard: { inline_keyboard: [[{ text: 'Открыть составы', url: miniAppLink(env, `t${view.id}`) }]] },
   };
 }
 

@@ -7,7 +7,6 @@ export type OutNotice =
   | { kind: 'moves'; promoted: PersonView[]; demoted: PersonView[]; scheduled: boolean; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
   | { kind: 'announced' }
-  | { kind: 'teams' }
   | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> };
 
 /** Отметка человека; для гостя отмечается пригласивший. */
@@ -32,9 +31,8 @@ export function scheduleChange(v: EventView, previous?: ScheduleSnapshot): strin
 export function renderNotice(n: OutNotice, v: EventView): string {
   const date = formatDateRu(v.date);
   switch (n.kind) {
-    // Группа уже видит карточку матча и составы: эти события уходят только лично.
+    // Группа уже видит карточку матча: объявление уходит только лично.
     case 'announced':
-    case 'teams':
       return '';
     case 'cancelled':
       return `<b>Матч отменён · ${date}</b>\nЗапись закрыта.`;
