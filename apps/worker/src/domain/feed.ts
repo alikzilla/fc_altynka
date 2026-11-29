@@ -174,15 +174,15 @@ export async function publishClosedVotes(d: Deps, communityIds: number[]): Promi
   // On its own guard: a failure in the awards post must not cost the group its best-rated post.
   await feedSafely(() => publishAwards(d, communityIds));
   const rows = await d.db.all<{ eventId: number; closesAt: number; userId: number; name: string; score: number }>(sql`
-    SELECT e.id AS eventId, r.closes_at AS closesAt, v.recipient_id AS userId, p.name AS name, round(avg(v.score), 1) AS score
+    SELECT e.id AS eventId, r.closes_at AS closesAt, s.user_id AS userId, p.name AS name, round(s.total * 1.0 / s.votes, 1) AS score
     FROM match_reviews r JOIN events e ON e.id = r.event_id
-    JOIN player_votes v ON v.event_id = r.event_id
-    JOIN match_participants p ON p.event_id = v.event_id AND p.user_id = v.recipient_id
+    JOIN match_scores s ON s.event_id = r.event_id
+    JOIN match_participants p ON p.event_id = s.event_id AND p.user_id = s.user_id
     WHERE e.community_id IN (${sql.join(communityIds.map(id => sql`${id}`), sql`, `)}) AND e.status <> 'cancelled'
       AND r.closes_at <= ${d.now} AND r.closes_at > ${d.now - VOTES_WINDOW_MS}
       AND NOT EXISTS (SELECT 1 FROM feed_posts f WHERE f.event_id = e.id
         AND (f.kind = 'top_rated' OR (f.kind IN ('awards', 'ceremony') AND f.position = ${AWARDS_WITH_MVP})))
-    GROUP BY e.id, v.recipient_id HAVING count(*) >= ${MIN_REVIEW_VOTES}
+      AND s.votes >= ${MIN_REVIEW_VOTES}
     ORDER BY e.id, score DESC, p.name`);
   const byEvent = new Map<number, typeof rows>();
   for (const r of rows) byEvent.set(r.eventId, [...byEvent.get(r.eventId) ?? [], r]);

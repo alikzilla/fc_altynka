@@ -7,6 +7,8 @@ export const communities = sqliteTable('communities', {
   tgChatId: integer('tg_chat_id').notNull().unique(),
   title: text('title').notNull(),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  /** Срок закрытия последнего голосования группы, уже учтённого в короне MVP; null — корону ещё не считали. */
+  crownClosesAt: integer('crown_closes_at'),
 });
 
 export const users = sqliteTable('users', {
@@ -47,6 +49,8 @@ export const memberships = sqliteTable(
     legacy: integer('legacy', { mode: 'boolean' }).notNull().default(false),
     /** Травму отмечает администратор группы; видна только в этой группе. */
     injured: integer('injured', { mode: 'boolean' }).notNull().default(false),
+    /** Действующий MVP группы; пересчитывает refreshCrowns, когда закрывается голосование. */
+    reigningMvp: integer('reigning_mvp', { mode: 'boolean' }).notNull().default(false),
   },
   t => [primaryKey({ columns: [t.communityId, t.userId] }), index('memberships_user').on(t.userId, t.communityId)],
 );
@@ -198,6 +202,13 @@ export const playerVotes = sqliteTable('player_votes', {
   foreignKey({ columns: [t.eventId, t.recipientId], foreignColumns: [matchParticipants.eventId, matchParticipants.userId] }),
   check('player_vote_score', sql`typeof(${t.score}) = 'integer' and ${t.score} between 1 and 10`),
   check('player_vote_other', sql`${t.authorId} <> ${t.recipientId}`), index('player_votes_recipient').on(t.recipientId, t.eventId)]);
+/** Итоги оценок игрока в матче, которые ведёт триггер на player_votes: средняя = total / votes. */
+export const matchScores = sqliteTable('match_scores', {
+  eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
+  userId: integer('user_id').notNull().references(() => users.id),
+  total: integer('total').notNull(),
+  votes: integer('votes').notNull(),
+}, t => [primaryKey({ columns: [t.eventId, t.userId] }), index('match_scores_user').on(t.userId, t.eventId)]);
 export const awardVotes = sqliteTable('award_votes', {
   eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
   authorId: integer('author_id').notNull().references(() => users.id),
