@@ -1,8 +1,12 @@
 import { shouldRefresh } from '../src/lib/queryClient';
 
-test('a goal on the pitch refreshes the match and tasks, not the person or the player directory', () => {
+test('a goal on the pitch refreshes tasks and lists, not the person, the player directory or the match it came back with', () => {
   const write = '/api/events/7/games/results';
-  expect(shouldRefresh(write, '/api/events/7')).toBe(true);
+  // The reply carries the new protocol and is applied to the match; a full reload would read the whole card again.
+  expect(shouldRefresh(write, '/api/events/7')).toBe(false);
+  expect(shouldRefresh('/api/events/7/games/undo', '/api/events/7')).toBe(false);
+  expect(shouldRefresh(write, '/api/events/17')).toBe(true);
+  expect(shouldRefresh('/api/events/7/games/results/g1', '/api/events/7')).toBe(true);
   expect(shouldRefresh(write, '/api/notifications')).toBe(true);
   expect(shouldRefresh(write, '/api/events')).toBe(true);
   expect(shouldRefresh(write, '/api/me')).toBe(false);

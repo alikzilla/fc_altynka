@@ -1,5 +1,5 @@
-import { plural, teamAppearance, type EventDetailDto, type GameProtocolDto } from '@altynka/core';
-import { Fragment, useEffect, useState } from 'react';
+import { plural, teamAppearance, type EventDetailDto, type GameLiveDto, type GameProtocolDto } from '@altynka/core';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { ActionSheet } from '../components/ActionSheet';
 import { CurrentPair } from '../components/CurrentPair';
@@ -11,6 +11,9 @@ import { ConfirmButton, ErrorNote, Screen } from '../components/ui';
 import { GameScreenSkeleton } from '../components/skeletons';
 import { useGameTimer } from '../hooks/useGameTimer';
 import { useResource } from '../hooks/useResource';
+import { api } from '../lib/api';
+import { applyGameProtocol } from '../lib/gameLive';
+import { queryClient, resourceKey } from '../lib/queryClient';
 import { GameResultSheet } from './GameResultSheet';
 import { FinishMatchSheet, useGameProtocolActions } from './gameProtocolActions';
 
@@ -26,21 +29,38 @@ export function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const back = `/event/${id}?tab=games`;
-  const { data: ev, error, loading, reload, poll } = useResource<EventDetailDto>(`/api/events/${id}`);
+  const path = `/api/events/${id}`;
+  const { data: ev, error, loading, reload } = useResource<EventDetailDto>(path);
   const playing = ev?.gameProtocol?.state === 'playing';
   // A cached copy from before the coin toss must not bounce the screen back while its refresh is on the way.
   const leave = !!ev && !playing && !loading;
-  useEffect(() => { if (leave) navigate(back, { replace: true }); }, [leave, back, navigate]);
+  // Seen playing here and then not: another phone finished or undid the start; the match page needs the whole card.
+  const seenPlaying = useRef(false);
+  if (playing) seenPlaying.current = true;
+  useEffect(() => {
+    if (!leave) return;
+    if (seenPlaying.current) void queryClient.invalidateQueries({ queryKey: resourceKey(path) });
+    navigate(back, { replace: true });
+  }, [leave, back, navigate, path]);
   // Everyone sees the next pair and the timer within a few seconds; nothing is fetched while hidden.
-  // On a slow pitch-side network a poll waits for the response still in flight instead of cancelling it.
+  // The poll asks for the game alone (one row on the server); the match card was loaded once on opening.
+  // On a slow pitch-side network a poll waits for the response still in flight instead of sending another.
   useEffect(() => {
     if (!playing) return;
-    const visible = () => document.visibilityState === 'visible';
-    const timer = setInterval(() => { if (visible()) poll(); }, POLL_MS);
-    const onVisible = () => { if (visible()) poll(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
-  }, [playing, poll]);
+    let inFlight = false;
+    let alive = true;
+    const poll = () => {
+      if (inFlight || document.visibilityState !== 'visible') return;
+      inFlight = true;
+      api.get<GameLiveDto>(`/api/events/${id}/games`)
+        .then(live => { if (alive) applyGameProtocol(id, live.protocol, live.serverNow); })
+        .catch(() => { /* the next poll tries again */ })
+        .finally(() => { inFlight = false; });
+    };
+    const timer = setInterval(poll, POLL_MS);
+    document.addEventListener('visibilitychange', poll);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
+  }, [playing, id]);
   if (ev && playing) return <GameView ev={ev} protocol={ev.gameProtocol!} reload={reload} back={back} />;
   return <Screen title="Игра" back={back} className="match-screen game-screen">
     {error ? <ErrorNote text={error.status === 404 ? 'Матч не найден' : 'Не получилось загрузить матч'} retry={reload} /> : (loading || !ev) && <GameScreenSkeleton />}
@@ -78,7 +98,7 @@ function GameView({ ev, protocol, reload, back }: { ev: EventDetailDto; protocol
       <button className="btn primary wide" onClick={event => { event.currentTarget.focus(); setResult(true); }}>Внести результат</button>
       <button className="btn match-action-more" aria-label="Действия" onClick={() => { actions.clearError(); setMenu(true); }}><Icon name="more" /></button>
     </div></MatchAction>}
-    {result && <GameResultSheet ev={ev} protocol={protocol} game={null} onClose={() => setResult(false)} onSaved={() => { setResult(false); reload(); }} reload={reload} />}
+    {result && <GameResultSheet ev={ev} protocol={protocol} game={null} onClose={() => setResult(false)} onSaved={() => setResult(false)} reload={reload} />}
     {menu && <ActionSheet title="Протокол матча" onClose={() => setMenu(false)} busy={busy}>
       {timer.status !== 'waiting' && <ConfirmButton className="sheet-action" label="Сбросить таймер" confirmLabel={`Сбросить таймер игры ${sequence}?`} disabled={busy} onConfirm={() => { timer.reset(); setMenu(false); }} />}
       {protocol.canUndo && !pendingFinish && <ConfirmButton className="sheet-action danger-text" label="Отменить последнюю запись" confirmLabel={`Убрать результат игры ${protocol.games.at(-1)?.sequence}?`} disabled={busy} onConfirm={actions.undo} />}

@@ -9,7 +9,8 @@ export const keepReceivedAt = (from: object, to: object) => { const at = receive
 function rememberReceipt(data: unknown, elapsed: number) {
   if (!data || typeof data !== 'object') return;
   if ('serverNow' in data && typeof data.serverNow === 'number') {
-    receivedAt.set(data, elapsed);
+    // A locally patched copy already carries the receipt time of the snapshot it came from (keepReceivedAt).
+    if (!receivedAt.has(data)) receivedAt.set(data, elapsed);
     return;
   }
   for (const value of Object.values(data)) rememberReceipt(value, elapsed);
@@ -45,6 +46,9 @@ export function shouldRefresh(writePath: string | undefined, readPath: unknown):
   if (/^\/api\/feed\//.test(writePath)) return false;
   // The availability calendar touches only itself and the organizer's summary.
   if (/^\/api\/availability(\/|$)/.test(writePath)) return /^\/api\/availability(\/|\?|$)/.test(readPath);
+  // A recorded or undone game comes back with the new protocol, which the caller puts into the match card.
+  const game = /^\/api\/events\/(\d+)\/games\/(results|undo)$/.exec(writePath);
+  if (game && readPath === `/api/events/${game[1]}`) return false;
   // A finished match changes profile statistics and ratings; a bill may save the receiver's own Kaspi number.
   if (/\/finish$|\/review$|\/bill$/.test(writePath)) return true;
   return !PERSON_READ.test(readPath);
