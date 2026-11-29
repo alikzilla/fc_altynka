@@ -269,6 +269,18 @@ describe('crown flag', () => {
     expect(await crowned(w.c.id)).toEqual([w.b.id]);
   });
 
+  it('the first run after the release crowns every group, however many there are', async () => {
+    const groups = [];
+    for (let i = 0; i < 100; i++) {
+      const [group] = await db().insert(communities).values({ tgChatId: -200000 - i, title: `Группа ${i}` }).returning();
+      const [a, b, d] = await Promise.all([1, 2, 3].map(n => seedUser(`И${i}-${n}`, { communityId: group.id })));
+      groups.push({ c: group, a, b, d, names: {} });
+    }
+    for (const w of groups) await mvpMatch(w, NOW - HOUR, w.a.id);
+    await refreshCrowns(db(), NOW);
+    expect(await crowned(groups[99].c.id)).toEqual([groups[99].a.id]);
+  });
+
   it('closing a vote early crowns its MVP at once', async () => {
     const w = await trio();
     const ev = await mvpMatch(w, NOW + HOUR, w.d.id);

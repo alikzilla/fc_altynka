@@ -113,7 +113,10 @@ export async function refreshCrowns(db: Db, now: number): Promise<void> {
     WHERE r.closes_at <= ${now} AND e.status <> 'cancelled'
     GROUP BY e.community_id HAVING max(r.closes_at) > coalesce(max(c.crown_closes_at), 0)`);
   if (!stale.length) return;
-  const crowns = await reigningMvps(db, stale.map(s => s.communityId), now);
+  const crowns = new Map<number, number[]>();
+  for (let i = 0; i < stale.length; i += EVENT_CHUNK) {
+    for (const [group, winners] of await reigningMvps(db, stale.slice(i, i + EVENT_CHUNK).map(s => s.communityId), now)) crowns.set(group, winners);
+  }
   const writes = stale.flatMap(({ communityId, closesAt }) => {
     const winners = crowns.get(communityId) ?? [];
     return [
