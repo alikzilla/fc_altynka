@@ -166,7 +166,8 @@ export class EventSync extends DurableObject<Env> {
     const replyTo = part === 'event' ? undefined : ((await getMessageId(db, eventId, 'event')) ?? undefined);
     const m = await tg.sendMessage(chatId, r.html, { replyTo, keyboard: r.keyboard });
     await setMessageId(db, eventId, part, m.messageId);
-    if (part === 'event') await tg.pinMessage(chatId, m.messageId);
+    // Карточку матча и составы закрепляем, чтобы их было видно сверху беседы.
+    if (part !== 'bill') await tg.pinMessage(chatId, m.messageId);
     await this.ctx.storage.put('lastSentAt', Date.now());
   }
 
