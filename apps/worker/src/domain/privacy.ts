@@ -79,7 +79,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     d.db.delete(feedReactions).where(eq(feedReactions.userId, userId)),
     ...own.length ? [d.db.delete(feedReactions).where(or(...ownKey(feedReactions))), d.db.delete(feedHidden).where(or(...ownKey(feedHidden)))] : [],
     d.db.delete(feedPosts).where(eq(feedPosts.userId, userId)),
-    d.db.update(memberships).set({ active: false, injured: false }).where(eq(memberships.userId, userId)),
+    d.db.update(memberships).set({ active: false, injured: false, reigningMvp: false }).where(eq(memberships.userId, userId)),
     d.db.update(matchParticipants).set({ name: DELETED_NAME }).where(eq(matchParticipants.userId, userId)),
     ...reviews.map(r => d.db.update(matchReviews).set({ rosterJson: rewriteJson(r.roster, userId, scrub) }).where(eq(matchReviews.eventId, r.eventId))),
     ...games.map(g => d.db.update(events).set({ gameStateJson: rewriteJson(g.state!, userId, scrub) }).where(eq(events.id, g.id))),

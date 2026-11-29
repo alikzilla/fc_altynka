@@ -1,3 +1,4 @@
+import type { GameLiveDto } from '@altynka/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { requireRole, type AppEnv } from '../auth/middleware';
@@ -24,8 +25,9 @@ export function gameReply(c: Context<AppEnv>, result: GameCommandResult) {
 
 gamesApi.get('/events/:id/games', async c => {
   const id = idParam(c.req.param('id'));
-  const protocol = id === null ? null : await getGameProtocol(c.get('deps'), id, c.get('role') !== 'player');
-  return protocol ? c.json(protocol) : c.json({ error: 'not_found' }, 404);
+  const deps = c.get('deps');
+  const protocol = id === null ? null : await getGameProtocol(deps, id, c.get('role') !== 'player');
+  return protocol ? c.json<GameLiveDto>({ protocol, serverNow: deps.now }) : c.json({ error: 'not_found' }, 404);
 });
 gamesApi.post('/events/:id/games/start', requireRole('organizer'), body(gameMetaBody), async c => {
   const id = idParam(c.req.param('id'));

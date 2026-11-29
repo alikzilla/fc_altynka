@@ -28,6 +28,9 @@ export interface TeamStanding {
 }
 export interface ScorerTotal extends GameRosterPlayer { rank: number; goals: number }
 export interface AssistTotal extends GameRosterPlayer { rank: number; assists: number }
+/** Опрос экрана игры: протокол из строки матча и время сервера для общего таймера. */
+export interface GameLiveDto { protocol: GameProtocolDto; serverNow: number }
+
 export interface GameProtocolDto {
   state: 'legacy' | 'not_started' | 'playing' | 'completed'; revision: number;
   startedAt: number | null; completedAt: number | null; teamCount: TeamCount | null;

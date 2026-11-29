@@ -25,6 +25,7 @@ test('the profile is wiped and detached from Telegram; the next sign-in starts f
   const u = await player('Тимур', 501);
   await env.DB.prepare('INSERT INTO skill_assessments(user_id, teamwork, dribbling, technique, shooting, stamina, physical, passing, defending, created_at) VALUES (?,5,5,5,5,5,5,5,5,0)').bind(u.id).run();
   await db().insert(availabilityDays).values({ userId: u.id, date: '2026-11-25', status: 'yes', parts: '[]', updatedAt: 0 } as never);
+  await db().update(memberships).set({ reigningMvp: true }).where(eq(memberships.userId, u.id));
   expect(await deleteMyData(deps(), u.id)).toEqual({ kind: 'deleted' });
   const row = await userRow(u.id);
   expect(row).toMatchObject({
@@ -34,7 +35,7 @@ test('the profile is wiped and detached from Telegram; the next sign-in starts f
   expect(await db().select().from(skillAssessments)).toEqual([]);
   expect(await db().select().from(availabilityDays)).toEqual([]);
   // Gone from the group lists, kept for history.
-  expect((await db().select().from(memberships).where(eq(memberships.userId, u.id)))[0]).toMatchObject({ active: false, injured: false });
+  expect((await db().select().from(memberships).where(eq(memberships.userId, u.id)))[0]).toMatchObject({ active: false, injured: false, reigningMvp: false });
   // Telegram ID 501 is free again: a new sign-in gets a new, empty profile.
   const fresh = await seedUser('Новый', { tgId: 501 });
   expect(fresh.id).not.toBe(u.id);

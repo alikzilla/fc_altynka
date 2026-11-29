@@ -41,7 +41,7 @@ test('game writes validate body, permissions, ownership and retries', async () =
   expect((await apiRequest(path,{as:w.org,method:'POST',body})).status).toBe(200);
   expect((await apiRequest(`${path}/foreign-game`,{as:w.org,method:'PATCH',body:{...body,requestId:'edit',expectedRevision:2}})).status).toBe(404);
   expect((await apiRequest(`/api/events/${eventId}/games/undo`,{as:w.player,method:'POST',body:{requestId:'undo',expectedRevision:2}})).status).toBe(403);
-  const dto=await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {games:unknown[]};
+  const dto=(await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {protocol:{games:unknown[]}}).protocol;
   expect(dto.games).toHaveLength(1); expect(dto).not.toHaveProperty('receipts');
 });
 
@@ -65,7 +65,7 @@ test('only organizers set the shared game timer; players see it', async () => {
   const ok=await apiRequest(path,{as:w.org,method:'PUT',body:timer});
   expect(ok.status).toBe(200); expect(await ok.json()).toEqual({timer});
   expect((await apiRequest(path,{as:w.org,method:'PUT',body:{...timer,gameSequence:2}})).status).toBe(409);
-  const dto=await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {timer:unknown};
+  const dto=(await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {protocol:{timer:unknown}}).protocol;
   expect(dto.timer).toEqual(timer);
 });
 
@@ -78,6 +78,6 @@ test('an organizer of another group cannot see or set this match timer: it answe
   const timer={gameSequence:1,durationSec:360,startedAt:w.clock.now,pausedAt:null,pausedMs:0,updatedAt:w.clock.now};
   expect((await apiRequest(`/api/events/${eventId}/games/timer`,{as:orgB,method:'PUT',body:timer})).status).toBe(404);
   expect((await apiRequest(`/api/events/${eventId}`,{as:orgB})).status).toBe(404);
-  const dto=await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {timer:unknown};
+  const dto=(await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {protocol:{timer:unknown}}).protocol;
   expect(dto.timer).toBeNull();
 });
