@@ -1,4 +1,4 @@
-import { nextGamePair, resolveFirstRest, type GameAssist, type GameMutationMeta, type GameResultInput, type GamePair, type GameState } from '@altynka/core';
+import { goalRunsFromInput, nextGamePair, resolveFirstRest, type GameAssist, type GameLive, type GameMutationMeta, type GameResultInput, type GamePair, type GameState } from '@altynka/core';
 import { getEvent, type Deps } from './events';
 import { commitGameCommand, parseGameState, previousGameCommand } from './gameStore';
 import { gameCommandResponse, type GameCommandResult } from './gameStart';
@@ -65,10 +65,14 @@ async function mutateGames(d: Deps, eventId: number, actorId: number, meta: Game
   if (meta.expectedRevision !== ev.gameRevision) return { kind: 'conflict' };
   const games = [...state.games];
   let currentPair = state.currentPair;
+  // The live score follows the game being played: a recorded game clears it, an undone game becomes it again.
+  let gameLiveJson: string | null | undefined;
   if (action.kind === 'undo') {
     const removed = games.pop();
     if (!removed) return { kind: 'invalid' };
     currentPair = removed.pair;
+    const live: GameLive = { gameSequence: removed.sequence, updatedAt: d.now, runs: goalRunsFromInput({ score: removed.score, scorers: removed.scorers, assists: removed.assists }, removed.pair, state.roster) };
+    gameLiveJson = JSON.stringify(live);
   } else {
     const index = action.kind === 'record' ? games.length : games.findIndex(g => g.id === action.gameId);
     if (index < 0) return { kind: 'not_found' };
@@ -91,8 +95,10 @@ async function mutateGames(d: Deps, eventId: number, actorId: number, meta: Game
     };
     if (action.kind === 'record') games.push(record); else games[index] = record;
     if (action.kind === 'record' || index === 0 && games.length === 1) currentPair = nextGamePair(state.teamCount, games);
+    // A correction that changes who plays next makes the live score belong to other teams.
+    if (action.kind === 'record' || currentPair.some((team, side) => team !== state.currentPair[side])) gameLiveJson = null;
   }
-  const result = await commitGameCommand(d, ev, meta, { fingerprint, state: { ...state, games, currentPair }, startedAt: ev.startedAt, completedAt: ev.completedAt });
+  const result = await commitGameCommand(d, ev, meta, { fingerprint, state: { ...state, games, currentPair }, startedAt: ev.startedAt, completedAt: ev.completedAt, gameLiveJson });
   if (result.kind === 'ok') await d.sync.request(eventId, { parts: ['event'] });
   // A result corrected after the final whistle rewrites the stories told about that match.
   if (result.kind === 'ok' && ev.completedAt !== null) await feedSafely(() => publishMatchFeed(d, eventId));
@@ -121,7 +127,7 @@ export async function finishGameSession(d: Deps, eventId: number, actorId: numbe
   const bill = await getBillByEvent(d.db, eventId);
   const result = await commitGameCommand(d, ev, meta, {
     fingerprint, state: { ...state, finishParticipants: ids, finishedBy: actorId },
-    startedAt: ev.startedAt, completedAt: Math.max(d.now, ev.startedAt), status: bill?.status === 'open' ? 'billing' : 'closed', reviewSyncPending:true,
+    startedAt: ev.startedAt, completedAt: Math.max(d.now, ev.startedAt), status: bill?.status === 'open' ? 'billing' : 'closed', reviewSyncPending:true, gameLiveJson: null,
   });
   if (result.kind === 'ok') {
     await recoverGameReview(d,eventId);
