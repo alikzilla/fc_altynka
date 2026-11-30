@@ -173,7 +173,7 @@ test('gameWonByGoals is reached at the limit', () => {
   - `readPendingLive(eventId): GameLive | null`, `writePendingLive(eventId, live)`, `clearPendingLive(eventId)`
   - `type LocalLive = { live: GameLive; confirmedAt: number | null }`
   - `effectiveLive(ev: EventDetailDto, local: LocalLive | null): GameLive | null` — та же логика, что `effectiveTimer` (`lib/gameTimerState.ts`), с `protocol.live`
-  - `useLiveScore(ev: EventDetailDto): { live: GameLive | null; runs: GoalRuns; change(runs: GoalRuns): void; pending: boolean; error: string | null; discard(): void }` — `runs` = `live?.runs ?? [[],[]]`; `change` применяет сразу, пишет в `localStorage`, через 1000 мс тишины шлёт `PUT` с `{ refresh: false }`; `updatedAt = Math.max(toServerTime(performance.now()), (live?.updatedAt ?? 0) + 1)`; при новом снимке протокола (опрос) неподтверждённое значение, которое не в полёте, переотправляется; окончательный отказ → локальное значение сбрасывается, `error = 'Счёт не сохранился: данные игры изменились.'`; `discard()` — сбросить локальное (после записи игры).
+  - `useLiveScore(ev: EventDetailDto): { live: GameLive | null; runs: GoalRuns; change(next: GoalRuns | ((current: GoalRuns) => GoalRuns)): void; saveState: 'saved' | 'saving' | 'offline'; pending: boolean; error: string | null; discard(): void }` — `runs` = `live?.runs ?? [[],[]]`; `change` применяет сразу, пишет в `localStorage`, через 1000 мс тишины шлёт `PUT` с `{ refresh: false }`; `updatedAt = Math.max(toServerTime(performance.now()), (live?.updatedAt ?? 0) + 1)`; при новом снимке протокола (опрос) неподтверждённое значение, которое не в полёте, переотправляется; окончательный отказ → локальное значение сбрасывается, `error = 'Счёт не сохранился: данные игры изменились.'`; `discard()` — сбросить локальное (после записи игры).
 
 - [ ] **Step 1: Тесты** (`vi.useFakeTimers`, `api.send` замокан):
   - `gameLiveState.test.ts`: `prefers the newer of server and local`, `ignores a local value of another game`, `drops a confirmed write once a later snapshot arrives`.
@@ -185,47 +185,52 @@ test('gameWonByGoals is reached at the limit', () => {
 
 ---
 
-### Task 6: Mini app — экран игры: счёт на экране, «К следующей игре», предупреждения
+### Task 6: Mini app — экран игры: счёт в карточке пары, шторка гола, «К следующей игре», предупреждения
+
+Вид утверждён по макетам (спека, раздел «Экран игры», ссылка на макеты там же). Исходники макетов с точными
+значениями CSS лежат в workspace исполнителя (`mockups/*.dc.html`): `VariantB` (экран), `GameOver` (два гола),
+`Player` (игрок), `GoalSheet` (шторка «+»), `ConfirmSheet` (шторка записи). Классы `mock-*` — только для макета;
+в коде — свои классы в `apps/miniapp/src/styles/game-screen.css` на токенах темы (`var(--…)`), со светлой темой
+в `themes.css`.
 
 **Files:**
-- Create: `apps/miniapp/src/screens/NextGameSheet.tsx`
-- Create: `apps/miniapp/src/components/GameLiveScore.tsx` (только чтение: счёт и авторы с пасами по командам)
-- Modify: `apps/miniapp/src/screens/GameScreen.tsx`, `apps/miniapp/src/screens/gameProtocolActions.tsx`, `apps/miniapp/src/lib/gameDraft.ts`
-- Modify: стили в `apps/miniapp/src/styles/` (по `DESIGN.md`)
-- Test: `apps/miniapp/test/GameScreen.test.tsx`, `apps/miniapp/test/NextGameSheet.test.tsx`, `tests/ui/game-screen.spec.ts`, `tests/ui/horizontal-scroll.spec.ts`, фикстура `tests/ui/game-statistics-fixture.ts`
+- Create: `apps/miniapp/src/components/LiveScoreBoard.tsx` (счёт в карточке пары: рамки «+ / цифра / −», состояние сохранения, строка «… забили два — игра окончена»; режим только для чтения с авторами)
+- Create: `apps/miniapp/src/components/GoalPicker.tsx` (одна строка гола: «Кто забил?» с раскрытым списком, «… ещё раз», строка «↳ Пас» со списком — вынести из `GameScoreEntry`, `GameScoreEntry` переиспользует его)
+- Create: `apps/miniapp/src/screens/GoalSheet.tsx`, `apps/miniapp/src/screens/NextGameSheet.tsx`
+- Create: `apps/miniapp/src/components/LiveGoalsCard.tsx` (карточка «Голы и пасы» на экране)
+- Modify: `apps/miniapp/src/components/GameScoreEntry.tsx`, `apps/miniapp/src/screens/GameScreen.tsx`, `apps/miniapp/src/screens/gameProtocolActions.tsx`, `apps/miniapp/src/lib/gameDraft.ts`, `apps/miniapp/src/styles/game-screen.css`, `apps/miniapp/src/styles/themes.css`
+- Test: `apps/miniapp/test/GameScreen.test.tsx`, `apps/miniapp/test/GoalSheet.test.tsx`, `apps/miniapp/test/NextGameSheet.test.tsx`, `apps/miniapp/test/GameResultSheet.test.tsx` (без изменений — регрессия), `tests/ui/game-screen.spec.ts`, `tests/ui/horizontal-scroll.spec.ts`, `tests/ui/game-statistics-fixture.ts`
 
 **Interfaces:**
-- Consumes: `GameScoreEntry` (задача 4), `useLiveScore` (задача 5), `gameWonByGoals`, `GAME_GOAL_LIMIT`, `inputFromGoalRuns`, `runsScore`, `nextGamePair`, `resolveFirstRest` (core), `applyGameProtocol`.
+- Consumes: `useLiveScore` (задача 5; `change` принимает и значение, и функцию `current => runs`), `GameScoreEntry` (задача 4), core: `gameWonByGoals`, `GAME_GOAL_LIMIT`, `runsScore`, `inputFromGoalRuns`, `changeGoalCount`, `setGoalAuthor`, `setGoalAssist`, `nextGamePair`, `resolveFirstRest`; `applyGameProtocol`.
 - Produces:
-  - `gameDraft.ts`: `interface GameAdvanceDraft { version: 1; requestId: string; expectedRevision: number; gameSequence: number; input: GameResultInput }`, `readGameAdvance(eventId, userId)`, `writeGameAdvance(eventId, userId, draft)`, `clearGameAdvance(eventId, userId)`
-  - `NextGameSheet({ ev, protocol, runs, onClose, onDone }: {...; runs: GoalRuns; onClose(): void; onDone(): void })`
+  - `GoalPicker({ ev, protocol, team, runs, side, index, editable, onAuthor(signupId|null), onAssist(signupId|null) })`
+  - `GoalSheet({ ev, protocol, side, runs, index, onClose, onConfirm(runs) })` — `index === null` → новый гол (кнопка «Засчитать гол», на подтверждение добавляет гол с выбранными автором/пасом в конец стороны), иначе правка существующего (кнопка «Сохранить»); пока не подтверждено, живой счёт не меняется
+  - `LiveScoreBoard({ ev, protocol, runs, editable, saveState, onPlus(side), onMinus(side) })`, `saveState: 'saved' | 'saving' | 'offline'`
+  - `gameDraft.ts`: `interface GameAdvanceDraft { version: 1; requestId: string; expectedRevision: number; gameSequence: number; input: GameResultInput }`, `readGameAdvance`, `writeGameAdvance`, `clearGameAdvance` (ключ по `eventId` и `userId`, как `GameFinishDraft`)
+  - `NextGameSheet({ ev, protocol, runs, onClose, onDone })`
   - `FinishMatchSheet` получает проп `unsaved: { sequence: number; score: GameScore } | null`
-  - `undoLabel(protocol: GameProtocolDto): string` в `gameProtocolActions.tsx` — для обоих экранов
+  - `undoLabel(protocol: GameProtocolDto): string` в `gameProtocolActions.tsx`
 
-Экран (у `canRecord`): пара → таймер → `GameScoreEntry maxGoals={GAME_GOAL_LIMIT}` с `useLiveScore` → таблица. Кнопки «Внести результат» нет. В `MatchAction`: «К следующей игре» (primary), если `gameWonByGoals(score)` или `timer.status !== 'waiting' && timer.remainingSec <= 0`; «⋯» всегда. В меню «⋯» первым пунктом — «К следующей игре». Без `canRecord` вместо блока ввода — `GameLiveScore`, если `protocol.live` не 0:0. Ошибка `useLiveScore.error` — `role="alert"` под блоком.
+Копия (точно):
+- карточка пары: «Счёт»; сохранение: «Сохранено · видят все» / «Сохраняем…» / «Нет сети — отправим позже»; предел: `${Команда} забили два — игра окончена` (имя команды из `teamAppearance`; число из `GAME_GOAL_LIMIT` словом «два» только при 2 — иначе цифрой)
+- шторка гола: заголовок «Гол Красных» — родительный падеж названия команды (`…ые` → `…ых`, `…ие` → `…их`; иное название — `Гол команды «${name}»`), маленькая чистая функция с тестом; подзаголовок `Счёт станет ${a} : ${b}`; «Кто забил?», «Выбрать игрока», «Оставить без автора», «↳ Пас: выбрать», «Без паса»; кнопки «Засчитать гол» / «Сохранить»; подпись «Автора и пас можно указать позже»
+- карточка голов: «Голы и пасы», пусто — «Голов пока нет»
+- шторка записи: `Записать игру ${N}?`; «Авторы» — `${assigned} из ${total} — остальных можно указать позже`; «Следующая пара»; «Отдыхают»; сулифа как в `GameResultSheet` («Кто сел по сулифа?»); кнопка «Записать и перейти» / «Записываем…» / «Повторить»; подпись «Ошиблись — «Отменить последнюю запись» в меню «⋯»»; ошибки — 409: «Данные матча изменились. Проверь счёт и повтори.», 403: «Изменять результаты может организатор этой группы.», прочие 4xx: «Проверь счёт и выбор по сулифа.», сеть: «Не удалось подтвердить запись. Повтори — игра не продублируется.»
+- `undoLabel`: при живом счёте не 0:0 — `Убрать результат игры ${last}? Счёт игры ${last+1} (${a}:${b}) тоже пропадёт.`, иначе `Убрать результат игры ${last}?`
+- `FinishMatchSheet`: `Игра ${sequence} (${a}:${b}) не записана — она не попадёт в таблицу.`
 
-Шторка `NextGameSheet` (копия):
-- заголовок `Записать игру ${N}?`
-- строка счёта с `GameTeamName`: «Красные 2 : 1 Синие»
-- если указаны не все авторы: `Авторы: ${assigned} из ${total} — остальных можно указать позже`
-- при трёх командах, `games.length === 0` и ничьей — сулифа (как в `GameResultSheet`: «Кто сел по сулифа?»); кнопка недоступна, пока не выбрано
-- `Следующая пара: ${A} — ${B}` по `nextGamePair(teamCount, [...games, предварительный результат])`
-- кнопка: `Записать и перейти` / `Записываем…` / при сохранённом черновике — `Повторить`
-- ошибки — те же тексты, что `GameResultSheet.save` (409: «Данные матча изменились. Проверь счёт и повтори.»; 403; прочие 4xx; сеть: «Не удалось подтвердить запись. Повтори — игра не продублируется.»)
-- отправка: `POST /api/events/:id/games/results` с `requestId` и `expectedRevision` из `GameAdvanceDraft` (создаётся при первом нажатии, хранится до успеха или 4xx); успех → `applyGameProtocol`, `clearGameAdvance`, `live.discard()`, `onDone()`.
-
-`undoLabel`: если `protocol.live` и `runsScore(live.runs)` не 0:0 — `Убрать результат игры ${last}? Счёт игры ${last+1} (${a}:${b}) тоже пропадёт.`, иначе прежний `Убрать результат игры ${last}?`.
-`FinishMatchSheet`: при `unsaved` — `<p className="field-warning">Игра ${sequence} (${a}:${b}) не записана — она не попадёт в таблицу.</p>` над списком.
+Поведение: «+» → `GoalSheet` нового гола; «−» → `live.change(current => changeGoalCount(current, side, -1))` сразу; при `gameWonByGoals` «+» обеих сторон `disabled`; «К следующей игре» (primary) в `MatchAction`, когда `gameWonByGoals(score)` или `timer.status !== 'waiting' && timer.remainingSec <= 0`, иначе в панели только «⋯»; в меню «⋯» первым пунктом «К следующей игре». `NextGameSheet` отправляет `POST /api/events/:id/games/results` с `requestId`/`expectedRevision` из `GameAdvanceDraft` (создаётся при первом нажатии, живёт до успеха или 4xx); успех → `applyGameProtocol`, `clearGameAdvance`, `live.discard()`, `onDone()`. Игрок: `LiveScoreBoard editable={false}` с авторами, без `LiveGoalsCard`.
 
 - [ ] **Step 1: Тесты Testing Library:**
-  - `GameScreen.test.tsx`: `shows the score entry instead of the result button`; `shows «К следующей игре» at two goals`; `shows «К следующей игре» when the time is over` (таймер с истёкшим временем); `offers «К следующей игре» in the menu at any score`; `shows the live score read-only to a player`; `warns about the next game score in the undo confirmation`.
-  - `NextGameSheet.test.tsx`: `records the game and closes`; `asks who sat out after a first draw with three teams`; `names the next pair`; `retries the advance with the same request after a reload` (черновик в `localStorage` → тот же `requestId` в теле).
-  - `gameProtocolActions`/`GameScreen`: `FinishMatchSheet warns about an unsaved game`.
-- [ ] **Step 2:** `pnpm --filter @altynka/miniapp exec vitest run test/GameScreen.test.tsx test/NextGameSheet.test.tsx` — FAIL.
-- [ ] **Step 3:** Реализовать экран, шторку, `GameLiveScore`, `undoLabel`, проп `unsaved`, черновик перехода, стили.
-- [ ] **Step 4:** Тесты из шага 1 — PASS.
-- [ ] **Step 5: Playwright.** В `game-statistics-fixture.ts` — обработчик `PUT /games/live` и поле `live`; `game-screen.spec.ts`: заменить сценарии «Внести результат» на «+» → «К следующей игре» → «Записать и перейти»; добавить шторку `NextGameSheet` и экран с блоком счёта в обход `horizontal-scroll.spec.ts` (320px, длинные имена). Запуск: `pnpm build && pnpm exec playwright test tests/ui/game-screen.spec.ts tests/ui/horizontal-scroll.spec.ts --project=chromium --project=webkit-game-screen` — PASS (известные падения WebKit `game-screen.spec` :60/:131 на `main` — сверить, что они те же, а не новые).
-- [ ] **Step 6:** Commit `miniapp: the game screen keeps the score itself and moves on through a confirmation`.
+  - `GameScreen.test.tsx`: `shows the score board instead of the result button`; `plus opens the goal sheet and the goal counts only after confirming`; `closing the goal sheet leaves the score`; `minus removes the last goal at once`; `disables both plus buttons and shows the winner line at two goals`; `shows «К следующей игре» when the time is over`; `offers «К следующей игре» in the menu at any score`; `shows the live score and authors read-only to a player`; `warns about the next game score in the undo confirmation`; `FinishMatchSheet warns about an unsaved game`.
+  - `GoalSheet.test.tsx`: `adds a goal with author and pass`; `adds a goal without an author`; `edits the author of an existing goal`; `offers the previous author again`.
+  - `NextGameSheet.test.tsx`: `records the game and closes`; `asks who sat out after a first draw with three teams`; `names the next pair and who rests`; `retries the advance with the same request after a reload`.
+- [ ] **Step 2:** `pnpm --filter @altynka/miniapp exec vitest run test/GameScreen.test.tsx test/GoalSheet.test.tsx test/NextGameSheet.test.tsx` — FAIL.
+- [ ] **Step 3:** Реализовать компоненты, экран, шторки, `undoLabel`, проп `unsaved`, черновик перехода, стили (тёмная и светлая темы).
+- [ ] **Step 4:** Тесты шага 1 + `GameResultSheet.test.tsx` + `GameScoreEntry.test.tsx` — PASS.
+- [ ] **Step 5: Playwright.** Фикстура: обработчик `PUT /games/live` и поле `live`. `game-screen.spec.ts`: сценарии «Внести результат» заменить на «+» → шторка → «Засчитать гол» → … → «К следующей игре» → «Записать и перейти»; axe без нарушений на экране и обеих шторках. `horizontal-scroll.spec.ts`: экран игры с живым счётом, шторка гола и шторка записи на 320 px с длинными именами. Снять скриншоты экрана, обеих шторок (390 px, тёмная и светлая тема) в workspace и сверить с макетами по отступам и размерам. Запуск: `pnpm build && pnpm exec playwright test tests/ui/game-screen.spec.ts tests/ui/horizontal-scroll.spec.ts --project=chromium --project=webkit-game-screen` — PASS (известные падения WebKit `game-screen.spec` на `main` — сверить, что те же, а не новые).
+- [ ] **Step 6:** Commit `miniapp: the game screen keeps the score in the pair card and moves on through a confirmation`.
 
 ---
 
@@ -239,12 +244,12 @@ test('gameWonByGoals is reached at the limit', () => {
 - Test: `apps/miniapp/test/MatchGames.test.tsx`, `apps/miniapp/test/useGamePoll.test.tsx`, `tests/ui/game-statistics.spec.ts`
 
 **Interfaces:**
-- Consumes: `effectiveTimer` (`lib/gameTimerState.ts`), `timerRemainingSec`, `timerPhase`, `serverNow`, `applyGameProtocol`, `undoLabel` и проп `unsaved` (задача 6), `GameLiveScore`/`runsScore` (задачи 1, 6).
+- Consumes: `effectiveTimer` (`lib/gameTimerState.ts`), `timerRemainingSec`, `timerPhase`, `serverNow`, `applyGameProtocol`, `undoLabel` и проп `unsaved` (задача 6), `runsScore` (задача 1).
 - Produces:
   - `useGamePoll(eventId: number | string, active: boolean, intervalMs: number): void` — опрос `GET /api/events/:id/games` → `applyGameProtocol(id, protocol, serverNow)`; только при `document.visibilityState === 'visible'`, без перекрытия ответа в полёте, плюс опрос на `visibilitychange`; если пришёл протокол с `state !== 'playing'`, инвалидирует `resourceKey('/api/events/:id')`. `GameScreen` вызывает `useGamePoll(id, playing, 3000)`, вкладка — `useGamePoll(ev.id, protocol.state === 'playing', 10000)`.
   - `useTimerClock(ev: EventDetailDto): { status: 'running' | 'paused'; remainingSec: number; phase: TimerPhase } | null` — `null` без таймера; тикает раз в 1000 мс, пока идёт.
 
-Кнопка «Открыть игру» во вкладке (все три варианта в `MatchGames`): при `clock` — текст `▶ M:SS` (идёт), `⏸ M:SS` (пауза), `+M:SS` (идёт, время вышло), глифы `aria-hidden`; `aria-label`: `Открыть игру, осталось M:SS` / `Открыть игру, пауза, M:SS` / `Открыть игру, добавленное время M:SS`. Формат — `clockText` из `components/GameTimer.tsx` (экспортирован). Без таймера — «Открыть игру». В карточке текущей игры — `GameLiveScore` компактно, если живой счёт не 0:0. Меню вкладки: `undoLabel(protocol)`; `FinishMatchSheet unsaved=…`.
+Кнопка «Открыть игру» во вкладке (все три варианта в `MatchGames`): при `clock` — SVG-значок «играть» + `M:SS` (идёт), SVG-значок паузы + `M:SS` (пауза), `Время +M:SS` (время вышло); значки `aria-hidden`, цифры `tabular-nums`, вид — по макету `TabButton`; `aria-label`: `Открыть игру, осталось M:SS` / `Открыть игру, пауза, M:SS` / `Открыть игру, добавленное время M:SS`. Формат — `clockText` из `components/GameTimer.tsx` (экспортирован). Без таймера — «Открыть игру». В карточке текущей игры — живой счёт вместо «VS» (`a : b`, по макету `TabButton`), если он не 0:0. Меню вкладки: `undoLabel(protocol)`; `FinishMatchSheet unsaved=…`.
 
 - [ ] **Step 1: Тесты:**
   - `useGamePoll.test.tsx`: `polls every interval while visible`; `skips while hidden`; `does not overlap a slow reply`; `invalidates the match card once the game is no longer playing`.
