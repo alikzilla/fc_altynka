@@ -1,4 +1,4 @@
-import type { GameAssist, GamePair, GameResultInput, GameRosterPlayer } from '@altynka/core';
+import type { GameAssist, GamePair, GameResultInput, GameRosterPlayer, GameScore } from './games';
 
 /** One or more consecutive goal cards with the same author and the same pass. Old drafts have no `assist`. */
 export type GoalRun = { signupId: number | null; assist?: number | null; goals: number };
@@ -99,3 +99,6 @@ export function validGoalRuns(value: unknown, input: GameResultInput): value is 
   const signature=(v:GameResultInput)=>JSON.stringify([[...v.scorers].sort((a,b)=>a.signupId-b.signupId),[...(v.assists ?? [])].sort((a,b)=>a.scorerSignupId-b.scorerSignupId || a.assistSignupId-b.assistSignupId)]);
   return rebuilt.score.every((n,i)=>Number.isSafeInteger(n) && n===input.score[i]) && signature(rebuilt)===signature(input);
 }
+
+/** Sum of goals per side. */
+export const runsScore = (runs: GoalRuns): GameScore => [0, 1].map(side => runs[side].reduce((sum, r) => sum + r.goals, 0)) as [number, number];

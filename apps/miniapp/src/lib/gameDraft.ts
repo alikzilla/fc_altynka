@@ -1,5 +1,4 @@
-import type { GamePair, GameResultInput } from '@altynka/core';
-import { validGoalRuns, type GoalRuns } from './gameGoalRuns';
+import { validGoalRuns, type GamePair, type GoalRuns, type GameResultInput } from '@altynka/core';
 
 export interface GameResultDraft {
   version: 1; gameId: string | null; pair: GamePair; revision: number; requestId: string;

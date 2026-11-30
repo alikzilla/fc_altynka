@@ -1,7 +1,8 @@
-import { assistAt, authorAt, changeGoalCount, goalRunsFromInput, inputFromGoalRuns, setGoalAssist, setGoalAuthor, validGoalRuns } from '../src/lib/gameGoalRuns';
-import { makeProtocol } from './gameFixtures';
+import { assistAt, authorAt, changeGoalCount, goalRunsFromInput, inputFromGoalRuns, runsScore, setGoalAssist, setGoalAuthor, validGoalRuns } from '../src/goalRuns';
+import { GAME_GOAL_LIMIT, gameWonByGoals } from '../src/games';
+import type { GameRosterPlayer } from '../src/games';
 
-const roster=makeProtocol().roster;
+const roster:GameRosterPlayer[]=[{signupId:1,userId:1,name:'Али',teamIndex:0},{signupId:2,userId:2,name:'Бека',teamIndex:1},{signupId:3,userId:null,name:'Ерпа',teamIndex:2}];
 test('aggregate scorers become ordered cards with unknown goals and round-trip without loss',()=>{
   const input={score:[3,1] as [number,number],scorers:[{signupId:1,goals:2}]};
   const runs=goalRunsFromInput(input,[0,1],roster);
@@ -42,7 +43,7 @@ test('an overassigned old draft keeps its score when its cards are repaired or d
   expect(inputFromGoalRuns(input,changeGoalCount(runs,0,-1))).toEqual({score:[0,0],scorers:[]});
 });
 
-const team0=makeProtocol({roster:[{signupId:1,userId:1,name:'Али',teamIndex:0},{signupId:4,userId:4,name:'Дамир',teamIndex:0},{signupId:5,userId:null,name:'Гость',teamIndex:0},{signupId:2,userId:2,name:'Бека',teamIndex:1}]}).roster;
+const team0=[{signupId:1,userId:1,name:'Али',teamIndex:0},{signupId:4,userId:4,name:'Дамир',teamIndex:0},{signupId:5,userId:null,name:'Гость',teamIndex:0},{signupId:2,userId:2,name:'Бека',teamIndex:1}];
 test('a pass belongs to one goal card and becomes an assist pair',()=>{
   const input={score:[2,0] as [number,number],scorers:[]};
   let runs=goalRunsFromInput(input,[0,1],team0);
@@ -71,4 +72,13 @@ test('old drafts without passes stay valid',()=>{
   const input={score:[1,0] as [number,number],scorers:[{signupId:1,goals:1}]};
   expect(validGoalRuns([[{signupId:1,goals:1}],[]],input)).toBe(true);
   expect(assistAt([{signupId:1,goals:1}],0)).toBeNull();
+});
+test('runsScore sums goals per side', () => {
+  expect(runsScore([[{ signupId: 1, assist: null, goals: 2 }], [{ signupId: null, assist: null, goals: 1 }]])).toEqual([2, 1]);
+});
+test('gameWonByGoals is reached at the limit', () => {
+  expect(GAME_GOAL_LIMIT).toBe(2);
+  expect(gameWonByGoals([1, 1])).toBe(false);
+  expect(gameWonByGoals([2, 0])).toBe(true);
+  expect(gameWonByGoals([0, 3])).toBe(true);
 });

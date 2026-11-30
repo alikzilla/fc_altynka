@@ -1,5 +1,6 @@
 import type { TeamCount } from './teams';
 import type { GameTimer } from './gameTimer';
+import type { GoalRuns } from './goalRuns';
 
 export type GamePair = readonly [number, number];
 export type GameScore = readonly [number, number];
@@ -31,6 +32,9 @@ export interface AssistTotal extends GameRosterPlayer { rank: number; assists: n
 /** Опрос экрана игры: протокол из строки матча и время сервера для общего таймера. */
 export interface GameLiveDto { protocol: GameProtocolDto; serverNow: number }
 
+/** Живой счёт идущей игры: карточки голов до записи результата. */
+export interface GameLive { gameSequence: number; updatedAt: number; runs: GoalRuns }
+
 export interface GameProtocolDto {
   state: 'legacy' | 'not_started' | 'playing' | 'completed'; revision: number;
   startedAt: number | null; completedAt: number | null; teamCount: TeamCount | null;
@@ -39,6 +43,14 @@ export interface GameProtocolDto {
   games: GameResult[]; standings: TeamStanding[]; scorers: ScorerTotal[];
   canStart: boolean; canRecord: boolean; canEdit: boolean; canUndo: boolean; canFinish: boolean;
   timer?: GameTimer | null;
+  live?: GameLive | null;
+}
+
+/** Игра до стольких голов; набравшая лимит сторона выигрывает. */
+export const GAME_GOAL_LIMIT = 2;
+
+export function gameWonByGoals(score: GameScore, limit = GAME_GOAL_LIMIT): boolean {
+  return score.some(n => n >= limit);
 }
 
 export function chooseFirstPair(count: TeamCount, rng: () => number = Math.random): GamePair {

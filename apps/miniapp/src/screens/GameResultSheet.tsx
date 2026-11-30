@@ -1,4 +1,4 @@
-import { resolveFirstRest, teamAppearance, type EventDetailDto, type GameProtocolDto, type GameResult, type GameResultInput } from '@altynka/core';
+import { assistAt, authorAt, changeGoalCount, goalRunsFromInput, inputFromGoalRuns, resolveFirstRest, setGoalAssist, setGoalAuthor, teamAppearance, type GoalRuns, type EventDetailDto, type GameProtocolDto, type GameResult, type GameResultInput } from '@altynka/core';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { ActionSheet } from '../components/ActionSheet';
 import { SheetPlaceholder } from '../components/SheetPlaceholder';
@@ -9,7 +9,6 @@ import { clearGameDraft, readGameDraft, writeGameDraft, type GameResultDraft } f
 import { useMe } from '../state/me';
 import { useRevealAfter } from '../hooks/useRevealAfter';
 import { gamePlayerName } from '../lib/gamePlayerName';
-import { assistAt, authorAt, changeGoalCount, goalRunsFromInput, inputFromGoalRuns, setGoalAssist, setGoalAuthor, type GoalRuns } from '../lib/gameGoalRuns';
 
 type Props = { ev: EventDetailDto; protocol: GameProtocolDto; game: GameResult | null; onClose: () => void; onSaved: () => void; reload: () => void };
 
