@@ -33,10 +33,11 @@ export function useLiveScore(ev: EventDetailDto): LiveScoreView {
   const evRef = useRef(ev);
   evRef.current = ev;
 
-  const [local, setLocal] = useState<LocalLive | null>(() => {
-    const pending = readPendingLive(ev.id);
+  const stored = (eventId: number): LocalLive | null => {
+    const pending = readPendingLive(eventId);
     return pending ? { live: pending, confirmedAt: null } : null;
-  });
+  };
+  const [local, setLocal] = useState<LocalLive | null>(() => stored(ev.id));
   const localRef = useRef(local);
   const applyLocal = (next: LocalLive | null) => { localRef.current = next; setLocal(next); };
   const current = () => effectiveLive(evRef.current, localRef.current);
@@ -45,14 +46,25 @@ export function useLiveScore(ev: EventDetailDto): LiveScoreView {
   const [failed, setFailed] = useState(false); // the last send of the pending value failed and may succeed later
   const inFlight = useRef<GameLive | null>(null);
   const scheduled = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const live = effectiveLive(ev, local);
-  const pending = !!local && local.confirmedAt === null && live === local.live;
-
   const cancelSchedule = () => {
     if (scheduled.current !== null) clearTimeout(scheduled.current);
     scheduled.current = null;
   };
+
+  // Another event on the same mounted screen: its own stored value replaces this one before anything renders or sends.
+  // The previous event's waiting change is not sent; it stays stored under that event and goes out on its next visit.
+  const [localFor, setLocalFor] = useState(ev.id);
+  if (localFor !== ev.id) {
+    setLocalFor(ev.id);
+    cancelSchedule();
+    applyLocal(stored(ev.id));
+    setFailed(false);
+    setError(null);
+  }
+
+  const live = effectiveLive(ev, local);
+  const pending = !!local && local.confirmedAt === null && live === local.live;
+
   const drop = () => {
     cancelSchedule();
     clearPendingLive(evRef.current.id);
@@ -100,6 +112,15 @@ export function useLiveScore(ev: EventDetailDto): LiveScoreView {
   };
 
   const discard = () => { drop(); setError(null); };
+  /** Sends a change still waiting for the pause right away: the screen is closing or the app goes to the background. */
+  const flush = () => {
+    if (scheduled.current === null) return;
+    cancelSchedule();
+    const latest = localRef.current;
+    if (latest && latest.confirmedAt === null) void send(latest.live);
+  };
+  const actions = useRef({ flush });
+  actions.current = { flush };
 
   // Every snapshot: drop a pending value the server already has or that belongs to another game; re-send the rest,
   // unless it is in flight or still waiting for the pause after the last tap.
@@ -112,7 +133,14 @@ export function useLiveScore(ev: EventDetailDto): LiveScoreView {
     else if (inFlight.current !== value.live && scheduled.current === null) void send(value.live);
   }, [ev]);
 
-  useEffect(() => cancelSchedule, []); // the pending value stays stored and is re-sent on the next visit
+  useEffect(() => {
+    const onVisibility = () => { if (document.visibilityState === 'hidden') actions.current.flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      actions.current.flush();
+    };
+  }, []);
 
   return {
     live, runs: live?.runs ?? NO_RUNS, change,

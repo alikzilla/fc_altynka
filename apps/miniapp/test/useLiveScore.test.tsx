@@ -200,3 +200,68 @@ test('a change needs a game in progress and the right to record it', async () =>
   expect(send()).not.toHaveBeenCalled();
   expect(result.current.runs).toEqual([[], []]);
 });
+
+test('sends a waiting change when the screen unmounts', async () => {
+  const { result, unmount } = renderLive(evWith());
+  const tap = serverTime();
+  act(() => result.current.change(goals(1)));
+  await wait(300);
+  unmount();
+  await flush();
+  expect(send()).toHaveBeenCalledTimes(1);
+  expect(send()).toHaveBeenCalledWith('PUT', PATH, { gameSequence: 1, updatedAt: tap, runs: goals(1) }, QUIET);
+  expect(readPendingLive(7)).toBeNull();
+  await wait(2000);
+  expect(send()).toHaveBeenCalledTimes(1);
+});
+
+test('sends a waiting change when the app is hidden', async () => {
+  const { result } = renderLive(evWith());
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  // Nothing waits yet: hiding the app sends nothing.
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(send()).not.toHaveBeenCalled();
+  act(() => result.current.change(goals(1)));
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(send()).toHaveBeenCalledTimes(1);
+  expect(send()).toHaveBeenCalledWith('PUT', PATH, expect.objectContaining({ runs: goals(1) }), QUIET);
+  expect(result.current.saveState).toBe('saved');
+  visibility.mockReturnValue('visible');
+  await wait(2000);
+  expect(send()).toHaveBeenCalledTimes(1);
+});
+
+test('nothing is sent on leave when no change waits', async () => {
+  // Offline: the value is still pending, but it was already sent and waits for the next poll, not for the pause.
+  send().mockRejectedValue(new TypeError('Failed to fetch'));
+  const { result, unmount } = renderLive(evWith());
+  act(() => result.current.change(goals(1)));
+  await wait(1000);
+  expect(send()).toHaveBeenCalledTimes(1);
+  expect(result.current.saveState).toBe('offline');
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(send()).toHaveBeenCalledTimes(1);
+  visibility.mockRestore();
+  unmount();
+  await flush();
+  expect(send()).toHaveBeenCalledTimes(1);
+});
+
+test('another event shows its own stored value and never receives the previous one', async () => {
+  const theirs = live(goals(1, 2), serverTime() - 1000);
+  writePendingLive(8, theirs);
+  send().mockRejectedValue(new TypeError('Failed to fetch'));
+  const { result, rerender } = renderLive(evWith());
+  act(() => result.current.change(goals(2)));
+  await wait(300);
+  rerender({ ev: { ...evWith(), id: 8 } });
+  await flush();
+  expect(result.current.runs).toEqual(goals(1, 2));
+  await wait(2000);
+  const toEight = send().mock.calls.filter(call => call[1] === '/api/events/8/games/live');
+  expect(toEight.map(call => call[2])).toEqual([theirs]);
+  // An event with nothing stored starts empty.
+  rerender({ ev: { ...evWith(), id: 9 } });
+  expect(result.current.runs).toEqual([[], []]);
+});
