@@ -50,11 +50,22 @@ test('rejects a score over the limit, a stranger and a bad author count', async 
   await invalid([[{ signupId: null, assist: null, goals: 3 }], []]);
   await invalid([[{ signupId: w.resting[0], goals: 1 }], []]);
   await invalid([[{ signupId: w.right[0], goals: 1 }], []]);
+  // A player listed under the other side, with enough goals there for the totals to add up.
+  await invalid([[{ signupId: w.right[0], goals: 1 }], [{ signupId: null, goals: 1 }]]);
+  await invalid([[{ signupId: null, goals: 1 }], [{ signupId: w.left[0], goals: 1 }]]);
   await invalid([[{ signupId: w.left[0], assist: w.left[0], goals: 1 }], []]);
   await invalid([[{ signupId: w.left[0], goals: 0 }], []]);
   await invalid([[{ signupId: w.left[0], goals: 1.5 }], []]);
   await invalid([[], []], { updatedAt: w.d.now - 7 * 3600_000 });
   expect((await getGameProtocol(w.d, w.eventId, false))?.live).toBeNull();
+});
+
+test('drops the pass of an unknown author', async () => {
+  const w = await started();
+  const live = liveAt(w.d.now, [[{ signupId: null, assist: w.left[1], goals: 1 }], []]);
+  const expected = liveAt(w.d.now, [[{ signupId: null, assist: null, goals: 1 }], []]);
+  expect(await setGameLive(w.d, w.eventId, live)).toEqual({ kind: 'ok', live: expected });
+  expect((await getGameProtocol(w.d, w.eventId, false))?.live).toEqual(expected);
 });
 
 test('allows a restored score over the limit to be edited', async () => {

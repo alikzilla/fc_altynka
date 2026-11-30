@@ -1,9 +1,9 @@
-import { GAME_GOAL_LIMIT, inputFromGoalRuns, runsScore, type GameLive, type GoalRuns } from '@altynka/core';
+import { GAME_GOAL_LIMIT, inputFromGoalRuns, runsScore, type GameLive, type GameState, type GoalRuns } from '@altynka/core';
 import { and, eq, isNull } from 'drizzle-orm';
 import { events } from '../db/schema';
 import { getEvent, type Deps } from './events';
 import { parseGameState } from './gameStore';
-import { validResult } from './games';
+import { validResult } from './gameResultRules';
 
 export type SetGameLiveResult = { kind: 'ok'; live: GameLive } | { kind: 'not_found' | 'conflict' | 'invalid' };
 
@@ -17,6 +17,13 @@ function wellFormedRuns(value: unknown): value is GoalRuns {
   return Array.isArray(value) && value.length === 2 && value.every(side => Array.isArray(side) && side.every(run =>
     run !== null && typeof run === 'object' && idOrNull(run.signupId) && (run.assist === undefined || idOrNull(run.assist)) && positiveId(run.goals)));
 }
+
+/** Every known author plays for the team of the side the run is listed under. */
+const authorsOnTheirSide = (state: GameState, runs: GoalRuns) => runs.every((side, index) => side.every(run =>
+  run.signupId === null || state.roster.some(p => p.signupId === run.signupId && p.teamIndex === state.currentPair[index])));
+
+/** A goal with an unknown author has no pass either. */
+const withoutOrphanPasses = (runs: GoalRuns): GoalRuns => runs.map(side => side.map(run => run.signupId === null ? { ...run, assist: null } : run)) as GoalRuns;
 
 /** The stored live score, or null when there is none or the stored value is corrupt: a bad value must not fail the match page. */
 export function parseStoredLive(json: string | null): GameLive | null {
@@ -41,23 +48,24 @@ export function currentLive(stored: GameLive | null, played: number): GameLive |
  */
 export async function setGameLive(d: Deps, eventId: number, input: GameLive): Promise<SetGameLiveResult> {
   if (Math.abs(input.updatedAt - d.now) > SKEW_MS || !wellFormedRuns(input.runs)) return { kind: 'invalid' };
-  const score = runsScore(input.runs);
+  const live: GameLive = { gameSequence: input.gameSequence, updatedAt: input.updatedAt, runs: withoutOrphanPasses(input.runs) };
+  const score = runsScore(live.runs);
   for (let attempt = 0; attempt < 2; attempt++) {
     const ev = await getEvent(d.db, eventId);
     if (!ev) return { kind: 'not_found' };
     if (ev.protocolVersion !== 1 || ev.startedAt === null || ev.completedAt !== null || ev.status === 'cancelled') return { kind: 'conflict' };
     const state = parseGameState(ev);
     if (!state) return { kind: 'conflict' };
-    if (input.gameSequence !== state.games.length + 1) return { kind: 'conflict' };
-    if (!validResult(state, state.currentPair, inputFromGoalRuns({ score: [0, 0], scorers: [] }, input.runs))) return { kind: 'invalid' };
+    if (live.gameSequence !== state.games.length + 1) return { kind: 'conflict' };
+    if (!authorsOnTheirSide(state, live.runs) || !validResult(state, state.currentPair, inputFromGoalRuns({ score: [0, 0], scorers: [] }, live.runs))) return { kind: 'invalid' };
     const stored = currentLive(parseStoredLive(ev.gameLiveJson), state.games.length);
     const storedScore = stored ? runsScore(stored.runs) : [0, 0];
     if (score.some((n, side) => n > Math.max(GAME_GOAL_LIMIT, storedScore[side]))) return { kind: 'invalid' };
-    if (stored && stored.updatedAt > input.updatedAt) return { kind: 'ok', live: stored };
-    const saved = await d.db.update(events).set({ gameLiveJson: JSON.stringify(input) })
+    if (stored && stored.updatedAt > live.updatedAt) return { kind: 'ok', live: stored };
+    const saved = await d.db.update(events).set({ gameLiveJson: JSON.stringify(live) })
       .where(and(eq(events.id, eventId), ev.gameLiveJson === null ? isNull(events.gameLiveJson) : eq(events.gameLiveJson, ev.gameLiveJson)))
       .returning({ id: events.id });
-    if (saved.length) return { kind: 'ok', live: input };
+    if (saved.length) return { kind: 'ok', live };
   }
   return { kind: 'conflict' };
 }
