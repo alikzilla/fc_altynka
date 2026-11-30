@@ -12,7 +12,7 @@ function resultFingerprint(action: string, input?: GameResultInput, gameId?: str
   return JSON.stringify({ action, gameId: gameId ?? null, ...(input ? { score: input.score, scorers: [...input.scorers].sort((a, b) => a.signupId - b.signupId), assists: sortAssists(input.assists), firstRestTeamIndex: input.firstRestTeamIndex ?? null } : {}) });
 }
 
-function validResult(state: GameState, pair: GamePair, input: GameResultInput): boolean {
+export function validResult(state: GameState, pair: GamePair, input: GameResultInput): boolean {
   if (input.score.length !== 2 || !input.score.every(n => Number.isSafeInteger(n) && n >= 0)) return false;
   if (new Set(input.scorers.map(p => p.signupId)).size !== input.scorers.length) return false;
   const totals = [0, 0];
