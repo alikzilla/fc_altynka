@@ -29,8 +29,13 @@ function view(overrides: Partial<GameTimerView> = {}): GameTimerView {
   };
 }
 const settle = async () => { await act(async () => {}); };
+/** The match card comes once; every poll asks only for the game. */
+const answer = (ev: EventDetailDto, live = ev.gameProtocol) => (path: string) =>
+  Promise.resolve(path.endsWith('/games') ? { protocol: live, serverNow: 5000 } : ev);
+const cardLoads = () => (api.get as Mock).mock.calls.filter(([path]) => path === '/api/events/7').length;
+const polls = () => (api.get as Mock).mock.calls.filter(([path]) => path === '/api/events/7/games').length;
 function open(ev: EventDetailDto, me = organizer) {
-  (api.get as Mock).mockResolvedValue(ev);
+  (api.get as Mock).mockImplementation(answer(ev));
   return renderWithApp(<Route path="/event/:id/game"><GameScreen /></Route>, { me, path: '/event/7/game' });
 }
 
@@ -194,22 +199,62 @@ test('back returns to the games tab', async () => {
   expect(screen.getByRole('link', { name: 'Назад' })).toHaveAttribute('href', '/event/7?tab=games');
 });
 
-test('the screen refreshes every 3 seconds only while visible', async () => {
+test('every 3 seconds, only while visible, the screen asks for the game alone, not the whole match card', async () => {
   vi.useFakeTimers();
   open(playerEvent, player);
   await settle();
   const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
-  const count = (api.get as Mock).mock.calls.length;
+  expect(cardLoads()).toBe(1);
   await advance(3000);
-  expect(api.get).toHaveBeenCalledTimes(count + 1);
+  expect(polls()).toBe(1);
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
   try {
     await advance(9000);
-    expect(api.get).toHaveBeenCalledTimes(count + 1);
+    expect(polls()).toBe(1);
     visibility.mockReturnValue('visible');
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(api.get).toHaveBeenCalledTimes(count + 2);
+    expect(polls()).toBe(2);
   } finally { visibility.mockRestore(); }
+  expect(cardLoads()).toBe(1);
+});
+
+test('a poll brings the next pair and the table into the screen', async () => {
+  vi.useFakeTimers();
+  open(playerEvent, player);
+  await settle();
+  const next = makeProtocol({ revision: 2, canRecord: false, canEdit: false, canUndo: false, canFinish: false, games: [played], currentPair: [0, 2], restingTeamIndex: 1 });
+  (api.get as Mock).mockImplementation(answer(playerEvent, next));
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(screen.getByRole('heading', { level: 1, name: 'Игра 2' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Текущая игра' })).toHaveTextContent('Отдыхают Синие');
+  expect(queryClient.getQueryData<EventDetailDto>(resourceKey('/api/events/7'))?.serverNow).toBe(5000);
+  expect(cardLoads()).toBe(1);
+});
+
+test('when another phone finishes the match, the screen goes back and the match card is loaded afresh', async () => {
+  vi.useFakeTimers();
+  const { history } = open(playerEvent, player);
+  await settle();
+  const completed = makeProtocol({ revision: 2, state: 'completed', currentPair: null, completedAt: 2, canRecord: false, canFinish: false });
+  (api.get as Mock).mockImplementation(answer({ ...playerEvent, gameProtocol: completed } as EventDetailDto, completed));
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(history.at(-1)).toBe('/event/7?tab=games');
+  expect(cardLoads()).toBe(2);
+});
+
+test('a recorded result shows from the reply, without loading the match card again', async () => {
+  open(organizerEvent);
+  await settle();
+  const next = makeProtocol({ revision: 2, games: [played], currentPair: [0, 2], restingTeamIndex: 1 });
+  (api.send as Mock).mockResolvedValue({ protocol: next, appliedRevision: 2 });
+  await userEvent.click(screen.getByRole('button', { name: 'Внести результат' }));
+  const sheet = screen.getByRole('dialog', { name: 'Результат игры' });
+  await userEvent.click(within(sheet).getAllByRole('button', { name: /^Добавить гол команды/ })[0]);
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Сохранить результат' }));
+  await settle();
+  expect(api.send).toHaveBeenCalledWith('POST', '/api/events/7/games/results', expect.anything());
+  expect(screen.getByRole('heading', { level: 1, name: 'Игра 2' })).toBeVisible();
+  expect(cardLoads()).toBe(1);
 });
 
 test('a participant sees the hint once the signals play on the phone', async () => {
@@ -233,9 +278,9 @@ test('a response slower than the poll interval is waited for, not cancelled', as
   await settle();
   const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
   const count = (api.get as Mock).mock.calls.length;
-  let resolveSlow!: (value: EventDetailDto) => void;
+  let resolveSlow!: (value: unknown) => void;
   const aborted: boolean[] = [];
-  (api.get as Mock).mockImplementation((_path: string, options?: { signal?: AbortSignal }) => new Promise<EventDetailDto>(resolve => {
+  (api.get as Mock).mockImplementation((_path: string, options?: { signal?: AbortSignal }) => new Promise(resolve => {
     resolveSlow = resolve;
     options?.signal?.addEventListener('abort', () => aborted.push(true));
   }));
@@ -244,8 +289,8 @@ test('a response slower than the poll interval is waited for, not cancelled', as
   await advance(3000);
   expect(api.get).toHaveBeenCalledTimes(count + 1);
   expect(aborted).toEqual([]);
-  const next = { ...playerEvent, gameProtocol: makeProtocol({ canRecord: false, canEdit: false, canUndo: false, canFinish: false, games: [played], currentPair: [0, 2], restingTeamIndex: 1 }) } as EventDetailDto;
-  await act(async () => resolveSlow(next));
+  const next = makeProtocol({ revision: 2, canRecord: false, canEdit: false, canUndo: false, canFinish: false, games: [played], currentPair: [0, 2], restingTeamIndex: 1 });
+  await act(async () => resolveSlow({ protocol: next, serverNow: 5000 }));
   expect(screen.getByRole('heading', { level: 1, name: 'Игра 2' })).toBeVisible();
   await advance(3000);
   expect(api.get).toHaveBeenCalledTimes(count + 2);

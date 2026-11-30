@@ -1,8 +1,11 @@
 import type { ReviewInput } from '@altynka/core';
-import { env } from 'cloudflare:test';
-import { eq } from 'drizzle-orm';
+import { createScheduledController, env } from 'cloudflare:test';
+import worker from '../../src/index';
+import { and, eq } from 'drizzle-orm';
 import { communities, events, memberships, reviewSubmissions } from '../../src/db/schema';
-import { playerAwardCounts, reigningMvps } from '../../src/domain/awards';
+import { playerAwardCounts, refreshCrowns, reigningMvps } from '../../src/domain/awards';
+import { getDb } from '../../src/db/client';
+import { recordingD1, touching } from '../fakes/recordingD1';
 import { playerGameStatistics } from '../../src/domain/playerStatistics';
 import { closeReview, matchReview, submitReview } from '../../src/domain/ratings';
 import { FakeSync } from '../fakes/fakeSync';
@@ -217,5 +220,71 @@ describe('reigning MVP', () => {
     const crowns = await reigningMvps(db(), [w.c.id, other.id], NOW);
     expect(crowns.get(w.c.id)).toEqual([w.a.id, w.b.id].sort((x, y) => x - y));
     expect(crowns.has(other.id)).toBe(false);
+  });
+});
+
+describe('crown flag', () => {
+  const crowned = async (communityId: number) => (await db().select({ userId: memberships.userId }).from(memberships)
+    .where(and(eq(memberships.communityId, communityId), eq(memberships.reigningMvp, true)))).map(r => r.userId);
+  const mvpMatch = async (w: Awaited<ReturnType<typeof trio>>, closesAt: number, mvp: number) => {
+    const ev = await reviewedMatch(w.c.id, [w.a.id, w.b.id, w.d.id], { closesAt, names: w.names });
+    for (const voter of [w.a.id, w.b.id, w.d.id].filter(id => id !== mvp)) await vote(ev.id, voter, { [mvp]: 8 }, { mvp });
+    return ev;
+  };
+
+  it('a closed vote crowns its MVP in the group and the next one passes the crown on', async () => {
+    const w = await trio();
+    await mvpMatch(w, NOW - 10 * HOUR, w.a.id);
+    await refreshCrowns(db(), NOW);
+    expect(await crowned(w.c.id)).toEqual([w.a.id]);
+    await mvpMatch(w, NOW - HOUR, w.b.id);
+    await refreshCrowns(db(), NOW);
+    expect(await crowned(w.c.id)).toEqual([w.b.id]);
+  });
+
+  it('a vote that is still open changes nothing until it closes', async () => {
+    const w = await trio();
+    await mvpMatch(w, NOW - 10 * HOUR, w.a.id);
+    await mvpMatch(w, NOW + HOUR, w.b.id);
+    await refreshCrowns(db(), NOW);
+    expect(await crowned(w.c.id)).toEqual([w.a.id]);
+    await refreshCrowns(db(), NOW + 2 * HOUR);
+    expect(await crowned(w.c.id)).toEqual([w.b.id]);
+  });
+
+  it('without a newly closed vote the crown is not worked out again', async () => {
+    const w = await trio();
+    await mvpMatch(w, NOW - HOUR, w.a.id);
+    await refreshCrowns(db(), NOW);
+    const rec = recordingD1();
+    await refreshCrowns(getDb(rec.d1), NOW + HOUR);
+    expect(touching(rec.statements, 'award_votes')).toEqual([]);
+    expect(touching(rec.statements, 'match_scores')).toEqual([]);
+  });
+
+  it('the cron crowns the MVP of a vote that closed by its deadline', async () => {
+    const w = await trio();
+    await mvpMatch(w, NOW - HOUR, w.b.id);
+    await worker.scheduled(createScheduledController({ cron: '*/5 * * * *' }), env);
+    expect(await crowned(w.c.id)).toEqual([w.b.id]);
+  });
+
+  it('the first run after the release crowns every group, however many there are', async () => {
+    const groups = [];
+    for (let i = 0; i < 100; i++) {
+      const [group] = await db().insert(communities).values({ tgChatId: -200000 - i, title: `Группа ${i}` }).returning();
+      const [a, b, d] = await Promise.all([1, 2, 3].map(n => seedUser(`И${i}-${n}`, { communityId: group.id })));
+      groups.push({ c: group, a, b, d, names: {} });
+    }
+    for (const w of groups) await mvpMatch(w, NOW - HOUR, w.a.id);
+    await refreshCrowns(db(), NOW);
+    expect(await crowned(groups[99].c.id)).toEqual([groups[99].a.id]);
+  });
+
+  it('closing a vote early crowns its MVP at once', async () => {
+    const w = await trio();
+    const ev = await mvpMatch(w, NOW + HOUR, w.d.id);
+    expect(await closeReview(deps(), ev.id)).toBe(true);
+    expect(await crowned(w.c.id)).toEqual([w.d.id]);
   });
 });

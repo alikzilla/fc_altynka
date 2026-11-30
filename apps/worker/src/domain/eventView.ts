@@ -1,6 +1,5 @@
 import { matchPhase, myMatchResult, splitQueue, teamColorsFor, type GameState, type CommunityDto, type EventDetailDto, type EventsListDto, type EventSummaryDto, type MatchArchiveDto, type QueueSplit, type Role, type SignupDto } from '@altynka/core';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, or } from 'drizzle-orm';
-import { reigningMvps } from './awards';
 import type { Db } from '../db/client';
 import { events, memberships, signups, venues, type EventRow, type SignupRow } from '../db/schema';
 import { usersById } from '../sync/parts';
@@ -131,9 +130,12 @@ export async function eventDetail(
   const byId = await usersById(db, all.flatMap(s => [s.userId, s.invitedBy]).filter((x): x is number => x !== null));
   const showLevels = viewer.role !== 'player';
   const playerIds = all.flatMap(s => s.userId === null ? [] : [s.userId]);
-  const injured = new Set(playerIds.length ? (await db.select({ userId: memberships.userId }).from(memberships).where(and(
-    eq(memberships.communityId, ev.communityId), eq(memberships.injured, true), inArray(memberships.userId, playerIds)))).map(r => r.userId) : []);
-  const crowned = new Set(playerIds.length ? (await reigningMvps(db, [ev.communityId], now)).get(ev.communityId) ?? [] : []);
+  // Травма и корона — флаги членства в группе матча: одна выборка, без пересчёта голосов прошлых матчей.
+  const flags = playerIds.length ? await db.select({ userId: memberships.userId, injured: memberships.injured, reigningMvp: memberships.reigningMvp })
+    .from(memberships).where(and(eq(memberships.communityId, ev.communityId), inArray(memberships.userId, playerIds),
+      or(eq(memberships.injured, true), eq(memberships.reigningMvp, true)))) : [];
+  const injured = new Set(flags.filter(f => f.injured).map(f => f.userId));
+  const crowned = new Set(flags.filter(f => f.reigningMvp).map(f => f.userId));
   const levels = new Map<number, number>();
   if (showLevels) {
     const ratings = await playerRatings(db, all.flatMap(s => s.userId === null ? [] : [s.userId]), now, byId);

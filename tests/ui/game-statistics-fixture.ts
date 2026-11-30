@@ -51,7 +51,7 @@ export function gameStatisticsWorld(options: { count?: 2|3; started?: boolean; t
         if(path==='/api/events')return reply({active:completedAt===null?[world.detail(manage)]:[],past:completedAt===null?[]:[world.detail(manage)]});
         if(path==='/api/matches')return reply({events:completedAt===null?[]:[world.detail(manage)],nextCursor:null});
         if(path==='/api/events/7'&&method==='GET')return reply(world.detail(manage));
-        if(path==='/api/events/7/games'&&method==='GET')return reply(world.protocol(manage));
+        if(path==='/api/events/7/games'&&method==='GET')return reply({protocol:world.protocol(manage),serverNow:now});
         if(method==='GET')return reply({error:'not_found'},404);
         requests.push({path,body});
         if(!manage)return reply({error:'forbidden'},403);

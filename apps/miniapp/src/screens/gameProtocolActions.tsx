@@ -2,6 +2,7 @@ import type { EventDetailDto, GameProtocolDto } from '@altynka/core';
 import { useEffect, useRef, useState } from 'react';
 import { ActionSheet } from '../components/ActionSheet';
 import { api, ApiError } from '../lib/api';
+import { applyGameProtocol } from '../lib/gameLive';
 import { clearGameFinish, readGameFinish, writeGameFinish, type GameFinishDraft } from '../lib/gameDraft';
 import { useMe } from '../state/me';
 
@@ -46,7 +47,7 @@ export function useGameProtocolActions(ev: EventDetailDto, reload: () => void, c
     if(locked.current) return;
     locked.current=true;setBusy(true);setError(null);
     undoRequest.current ??= {requestId:crypto.randomUUID(),expectedRevision:protocol!.revision};
-    try {await api.send('POST',`/api/events/${ev.id}/games/undo`,undoRequest.current);undoRequest.current=null;close.current();reload();}
+    try {const reply=await api.send<{protocol?:GameProtocolDto}>('POST',`/api/events/${ev.id}/games/undo`,undoRequest.current);undoRequest.current=null;close.current();if(reply?.protocol) applyGameProtocol(ev.id,reply.protocol); else reload();}
     catch(failure){setError('Не получилось отменить запись. Повтори отправку.');if(failure instanceof ApiError && failure.status<500){undoRequest.current=null;reload();}}
     finally{locked.current=false;setBusy(false);}
   }

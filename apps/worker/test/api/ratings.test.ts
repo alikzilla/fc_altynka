@@ -2,6 +2,7 @@ import { REVIEW_WINDOW_MS, type EventDetailDto, type MatchReviewDto, type Player
 import { eq } from 'drizzle-orm';
 import { communities, events, signups, users } from '../../src/db/schema';
 import { createEvent, joinEvent } from '../../src/domain/events';
+import { refreshCrowns } from '../../src/domain/awards';
 import { reviewedMatch, vote } from '../domain/awardsFixture';
 import { apiRequest, db, seedUser } from '../helpers';
 import { setupApiWorld, teardownApiWorld, type ApiWorld } from './setup';
@@ -324,6 +325,7 @@ test('the reigning MVP is flagged in the players list, the profile and a match l
   const extra = await Promise.all([10, 11].map(tgId => seedUser(`Партнёр ${tgId}`, { tgId, communityId: w.communityId })));
   const ev = await reviewedMatch(w.communityId, [w.playerUserId, w.orgUserId, ...extra.map(u => u.id)], { closesAt: w.clock.now - 3600000 });
   for (const voter of extra) await vote(ev.id, voter.id, { [w.playerUserId]: 8 }, { mvp: w.playerUserId });
+  await refreshCrowns(db(), w.clock.now); // крон, после закрытия голосования
   const list = await (await request('/api/players')).json() as PlayersDto;
   const players = list.groups[0].players;
   expect(players.find(p => p.userId === w.playerUserId)?.reigningMvp).toBe(true);

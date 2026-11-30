@@ -1,6 +1,7 @@
 import { AWARDS, awardWinners, emptyAwardCounts, type AwardKey, type AwardTally, type MatchAwardResults } from '@altynka/core';
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
+import { communities, memberships } from '../db/schema';
 
 /** D1 allows 100 bound parameters per query. */
 const EVENT_CHUNK = 50;
@@ -21,8 +22,8 @@ export async function awardsByEvent(db: Db, eventIds: number[]): Promise<Map<num
         FROM award_votes WHERE event_id IN (${idList(chunk)}) GROUP BY event_id, award, recipient_id`),
       // The tie-break uses every rating of the match, below the publishing threshold too; it never leaves the server.
       db.all<{ eventId: number; userId: number; score: number }>(sql`
-        SELECT event_id AS eventId, recipient_id AS userId, avg(score) AS score
-        FROM player_votes WHERE event_id IN (${idList(chunk)}) GROUP BY event_id, recipient_id`),
+        SELECT event_id AS eventId, user_id AS userId, total * 1.0 / votes AS score
+        FROM match_scores WHERE event_id IN (${idList(chunk)})`),
     ]);
     for (const eventId of new Set(tallies.map(t => t.eventId))) {
       out.set(eventId, awardWinners(tallies.filter(t => t.eventId === eventId),
@@ -98,4 +99,31 @@ export async function reigningMvps(db: Db, communityIds: number[], now: number):
     if (winners?.length) crowns.set(communityId, winners);
   }
   return crowns;
+}
+
+/**
+ * Writes the crown flag (memberships.reigning_mvp) of every group whose latest closed vote is newer than the one the
+ * flag accounts for, so that lineups, the players list and profiles read a flag instead of working the crown out.
+ * Run by the cron and when a vote closes early; without a newly closed vote it reads only the reviews.
+ */
+export async function refreshCrowns(db: Db, now: number): Promise<void> {
+  const stale = await db.all<{ communityId: number; closesAt: number }>(sql`
+    SELECT e.community_id AS communityId, max(r.closes_at) AS closesAt
+    FROM match_reviews r JOIN events e ON e.id = r.event_id JOIN communities c ON c.id = e.community_id
+    WHERE r.closes_at <= ${now} AND e.status <> 'cancelled'
+    GROUP BY e.community_id HAVING max(r.closes_at) > coalesce(max(c.crown_closes_at), 0)`);
+  if (!stale.length) return;
+  const crowns = new Map<number, number[]>();
+  for (let i = 0; i < stale.length; i += EVENT_CHUNK) {
+    for (const [group, winners] of await reigningMvps(db, stale.slice(i, i + EVENT_CHUNK).map(s => s.communityId), now)) crowns.set(group, winners);
+  }
+  const writes = stale.flatMap(({ communityId, closesAt }) => {
+    const winners = crowns.get(communityId) ?? [];
+    return [
+      db.update(memberships).set({ reigningMvp: false }).where(and(eq(memberships.communityId, communityId), eq(memberships.reigningMvp, true))),
+      ...winners.length ? [db.update(memberships).set({ reigningMvp: true }).where(and(eq(memberships.communityId, communityId), inArray(memberships.userId, winners)))] : [],
+      db.update(communities).set({ crownClosesAt: closesAt }).where(eq(communities.id, communityId)),
+    ];
+  });
+  await db.batch(writes as [typeof writes[number], ...typeof writes]);
 }

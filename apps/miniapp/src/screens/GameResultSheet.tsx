@@ -4,6 +4,7 @@ import { ActionSheet } from '../components/ActionSheet';
 import { SheetPlaceholder } from '../components/SheetPlaceholder';
 import { GameTeamName } from '../components/GameTeamName';
 import { api, ApiError } from '../lib/api';
+import { applyGameProtocol } from '../lib/gameLive';
 import { clearGameDraft, readGameDraft, writeGameDraft, type GameResultDraft } from '../lib/gameDraft';
 import { useMe } from '../state/me';
 import { useRevealAfter } from '../hooks/useRevealAfter';
@@ -82,7 +83,9 @@ export function GameResultSheet({ ev, protocol, game, onClose, onSaved, reload }
     setDraft(sent); writeGameDraft(ev.id,me.userId,sent);
     try {
       const path=sent.gameId ? `/api/events/${ev.id}/games/results/${encodeURIComponent(sent.gameId)}` : `/api/events/${ev.id}/games/results`;
-      await api.send(sent.gameId?'PATCH':'POST',path,{requestId:sent.requestId,expectedRevision:sent.revision,...sent.input});
+      const reply=await api.send<{protocol?:GameProtocolDto}>(sent.gameId?'PATCH':'POST',path,{requestId:sent.requestId,expectedRevision:sent.revision,...sent.input});
+      // The reply carries the new protocol: the screen shows it without reading the whole match card again.
+      if(reply?.protocol) applyGameProtocol(ev.id,reply.protocol);
       saved.current=true; clearGameDraft(ev.id,me.userId,sent.gameId); onSaved();
     } catch (failure) {
       if (failure instanceof ApiError && failure.status>=400 && failure.status<500) {

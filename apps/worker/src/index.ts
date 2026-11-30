@@ -7,6 +7,7 @@ import { getDb } from './db/client';
 import type { Env } from './env';
 import { doSyncPort } from './sync/port';
 import { recoverPendingGameReviews } from './domain/gameRecovery';
+import { refreshCrowns } from './domain/awards';
 import { sendAvailabilityReminders } from './domain/availabilityReminder';
 import { makeTgClient, TgRateLimited } from './telegram/client';
 import { sameSecret } from './auth/secret';
@@ -71,6 +72,8 @@ export default {
       }
     });
     await task('availability_reminder', async () => { await sendAvailabilityReminders({ db, now, tg: makeTgClient(env), env }); });
+    // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.
+    await task('crown_refresh', () => refreshCrowns(db, now));
     await task('cron_heartbeat', () => markCronRan(db, now));
     // Последней: сбои задач выше попадают в эту же сводку.
     try { await checkAlerts({ db, now, tg: makeOpsTelegram(env), chatId: Number(env.ALERT_CHAT_ID) || null }); }
