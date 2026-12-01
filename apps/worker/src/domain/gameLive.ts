@@ -23,7 +23,8 @@ const authorsOnTheirSide = (state: GameState, runs: GoalRuns) => runs.every((sid
   run.signupId === null || state.roster.some(p => p.signupId === run.signupId && p.teamIndex === state.currentPair[index])));
 
 /** A goal with an unknown author has no pass either. */
-const withoutOrphanPasses = (runs: GoalRuns): GoalRuns => runs.map(side => side.map(run => run.signupId === null ? { ...run, assist: null } : run)) as GoalRuns;
+/** Only the known fields are stored, and a goal without an author has no pass. */
+const withoutOrphanPasses = (runs: GoalRuns): GoalRuns => runs.map(side => side.map(run => ({ signupId: run.signupId, assist: run.signupId === null ? null : run.assist ?? null, goals: run.goals }))) as GoalRuns;
 
 /** The stored live score, or null when there is none or the stored value is corrupt: a bad value must not fail the match page. */
 export function parseStoredLive(json: string | null): GameLive | null {

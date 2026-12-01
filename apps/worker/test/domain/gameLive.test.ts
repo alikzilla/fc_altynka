@@ -30,7 +30,7 @@ test('saves the live score without touching the revision or Telegram', async () 
 
 test('keeps the newer value', async () => {
   const w = await started();
-  const newer = liveAt(w.d.now, [[{ signupId: w.left[0], goals: 2 }], []], { updatedAt: w.d.now + 2000 });
+  const newer = liveAt(w.d.now, [[{ signupId: w.left[0], assist: null, goals: 2 }], []], { updatedAt: w.d.now + 2000 });
   await setGameLive(w.d, w.eventId, newer);
   expect(await setGameLive(w.d, w.eventId, liveAt(w.d.now, [[], []]))).toEqual({ kind: 'ok', live: newer });
   expect((await getGameProtocol(w.d, w.eventId, false))?.live).toEqual(newer);
@@ -64,6 +64,14 @@ test('drops the pass of an unknown author', async () => {
   const w = await started();
   const live = liveAt(w.d.now, [[{ signupId: null, assist: w.left[1], goals: 1 }], []]);
   const expected = liveAt(w.d.now, [[{ signupId: null, assist: null, goals: 1 }], []]);
+  expect(await setGameLive(w.d, w.eventId, live)).toEqual({ kind: 'ok', live: expected });
+  expect((await getGameProtocol(w.d, w.eventId, false))?.live).toEqual(expected);
+});
+
+test('stores only the known fields of a goal', async () => {
+  const w = await started();
+  const live = liveAt(w.d.now, [[{ signupId: w.left[0], goals: 1, note: 'x' } as never], []]);
+  const expected = liveAt(w.d.now, [[{ signupId: w.left[0], assist: null, goals: 1 }], []]);
   expect(await setGameLive(w.d, w.eventId, live)).toEqual({ kind: 'ok', live: expected });
   expect((await getGameProtocol(w.d, w.eventId, false))?.live).toEqual(expected);
 });
