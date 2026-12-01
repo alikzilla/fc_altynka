@@ -42,22 +42,20 @@ function open(ev: EventDetailDto, me = organizer) {
 beforeEach(() => { (useGameTimer as Mock).mockReturnValue(view()); });
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
-test('organizer sees the pair, the rest chip, start and duration, records a result and has three protocol actions', async () => {
+test('organizer sees the score board, the rest chip and the table, and has four protocol actions', async () => {
   (useGameTimer as Mock).mockReturnValue(view({ status: 'running', remainingSec: 200, durationSec: 360 }));
   open({ ...organizerEvent, gameProtocol: makeProtocol({ canUndo: true, games: [played], currentPair: [0, 2], restingTeamIndex: 1 }) });
   await settle();
   expect(screen.getByRole('heading', { level: 1, name: 'Игра 2' })).toBeVisible();
   const current = screen.getByRole('region', { name: 'Текущая игра' });
-  expect(within(current).getByText('3 очка')).toBeVisible();
-  expect(within(current).getByText('0 очков')).toBeVisible();
   expect(current).toHaveTextContent('Отдыхают Синие');
   expect(screen.getByRole('table', { name: 'Таблица команд' })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Внести результат' }));
-  expect(screen.getByRole('dialog', { name: 'Результат игры' })).toBeVisible();
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'Результат игры' })).getByRole('button', { name: 'Закрыть' }));
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 220)); });
+  expect(screen.queryByRole('button', { name: 'Внести результат' })).toBeNull();
+  expect(within(current).getByRole('button', { name: 'Гол команды Красные' })).toBeVisible();
+  expect(within(current).getByRole('button', { name: 'Гол команды Жёлтые' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Действия' }));
   const menu = screen.getByRole('dialog', { name: 'Протокол матча' });
+  expect(within(menu).getByRole('button', { name: 'К следующей игре' })).toBeVisible();
   expect(within(menu).getByRole('button', { name: 'Сбросить таймер' })).toBeVisible();
   expect(within(menu).getByRole('button', { name: 'Отменить последнюю запись' })).toBeVisible();
   expect(within(menu).getByRole('button', { name: 'Завершить матч' })).toBeVisible();
@@ -247,10 +245,13 @@ test('a recorded result shows from the reply, without loading the match card aga
   await settle();
   const next = makeProtocol({ revision: 2, games: [played], currentPair: [0, 2], restingTeamIndex: 1 });
   (api.send as Mock).mockResolvedValue({ protocol: next, appliedRevision: 2 });
-  await userEvent.click(screen.getByRole('button', { name: 'Внести результат' }));
-  const sheet = screen.getByRole('dialog', { name: 'Результат игры' });
-  await userEvent.click(within(sheet).getAllByRole('button', { name: /^Добавить гол команды/ })[0]);
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Сохранить результат' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Действия' }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Протокол матча' })).getByRole('button', { name: 'К следующей игре' }));
+  const record = screen.getByRole('dialog', { name: 'Записать игру 1?' });
+  // 0:0 in the first of three teams' games: who sat out is chosen before the game can be recorded.
+  expect(within(record).getByRole('button', { name: 'Записать и перейти' })).toBeDisabled();
+  await userEvent.click(within(record).getByRole('radio', { name: 'Синие' }));
+  await userEvent.click(within(record).getByRole('button', { name: 'Записать и перейти' }));
   await settle();
   expect(api.send).toHaveBeenCalledWith('POST', '/api/events/7/games/results', expect.anything());
   expect(screen.getByRole('heading', { level: 1, name: 'Игра 2' })).toBeVisible();

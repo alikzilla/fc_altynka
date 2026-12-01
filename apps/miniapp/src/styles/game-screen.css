@@ -67,3 +67,67 @@
   .game-timer-duration button { border-color: currentColor; }
   .game-dial-track { stroke: var(--line); }
 }
+
+/* Live score in the pair card (approved on the mockups, 2026-11-30). Each team gets a rounded frame: «+» on top
+   (pearl, opens the goal sheet), the goals, «−» below (transparent). The colon sits level with the digits. */
+.live-board .game-current-meta { color: var(--text); font-size: 14px; font-weight: 600; }
+.live-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; margin: 12px 0 0; }
+.live-score-side { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.live-score-side > .game-team-name { max-width: 100%; justify-content: center; font-size: 14px; font-weight: 550; text-align: center; overflow-wrap: anywhere; }
+.live-score-frame { box-sizing: border-box; display: grid; gap: 4px; width: 118px; max-width: 100%; margin: 8px 0; padding: 6px; border: 1.5px solid #ffffff2e; border-radius: 22px; background: #0000001f; }
+.live-score-frame button { display: grid; place-items: center; height: 34px; padding: 0; border-radius: 16px; font: inherit; font-size: 22px; font-weight: 500; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 90ms var(--ease-out), background-color 120ms var(--ease-out); }
+.live-score-plus { border: 1px solid #fff; background: #ffffffe0; color: var(--on-accent); }
+.live-score-minus { border: 1px solid #ffffff4d; background: transparent; color: #f2f1f8; }
+.live-score-plus:disabled { border-color: #ffffff40; background: #ffffff33; color: #ffffff8c; cursor: default; }
+.live-score-minus:disabled { opacity: .4; cursor: default; }
+.live-score-frame button:active:not(:disabled) { transform: scale(.95); }
+.live-score-frame output, .live-score-digit { display: block; padding: 16px 0; font-size: 52px; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.live-score-colon { padding-bottom: 74px; color: var(--blue-ink); font-size: 34px; line-height: 1.2; }
+.live-score-readonly .live-score-digit { padding: 6px 0 0; }
+.live-score-readonly .live-score-colon { padding-bottom: 4px; }
+.live-score-goals { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid #ffffff1f; color: var(--blue-ink); font-size: 14px; line-height: 1.45; text-align: center; }
+.live-score-goals ul { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.live-score-note { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--blue-ink); font-size: 13px; line-height: 1.4; text-align: center; }
+.live-score-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #9ee6b4; }
+.live-score-saving .live-score-dot { background: var(--blue-ink); opacity: .6; }
+.live-score-offline .live-score-dot { background: var(--warn); }
+.live-score-winner { margin-top: 10px; color: var(--text); font-size: 15px; font-weight: 600; }
+.live-score-error { margin: -8px 4px 0; }
+.match-action-pair.match-action-only-more { justify-content: flex-end; }
+
+/* «Голы и пасы» under the timer: the current game's goals by team, each opens its sheet. */
+.live-goals h2 { margin: 0; }
+.live-goals .game-scorer-team { margin: 14px 0 0; }
+.live-goals .game-scorer-team h3 { margin: 0; font-size: 14px; font-weight: 550; }
+.live-goals-empty { margin: 8px 0 0; font-size: 14px; }
+
+/* The sheet behind «+»: only the goal being entered. The team dot stands where the goal number would. */
+.goal-sheet .game-goal-row:first-child > .game-goal-slot { margin-top: 0; }
+.goal-sheet .game-goal-order > span { display: inline-flex; }
+.goal-sheet .game-goal-order .team-dot { width: 10px; height: 10px; flex-basis: 10px; margin: 0; }
+
+/* «Записать игру N?»: the final score in a frame, then the facts as two aligned columns. */
+.next-game-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 20px 16px; border: 1px solid var(--line); border-radius: 20px; background: color-mix(in srgb, var(--text) 4%, transparent); text-align: center; }
+.next-game-side { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.next-game-side .game-team-name { max-width: 100%; justify-content: center; font-size: 14px; overflow-wrap: anywhere; }
+.next-game-side b { font-size: 48px; font-weight: 700; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.next-game-colon { order: 1; color: var(--hint); font-size: 30px; }
+.next-game-sulifa { margin: 22px 0 0; }
+.next-game-facts { display: grid; gap: 10px; margin: 18px 0 0; font-size: 15px; line-height: 1.4; }
+.next-game-facts > div { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 10px; }
+.next-game-facts dt { color: var(--hint); }
+.next-game-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.next-game-facts .game-team-name { display: inline-flex; vertical-align: baseline; margin: 0 3px; }
+.next-game-facts dd > .game-team-name:first-child { margin-left: 0; }
+.next-game-sheet .field-error { margin: 14px 0 0; }
+.finish-unsaved { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); font-size: 14px; line-height: 1.45; }
+
+@media (max-width: 359px) {
+  .live-score { gap: 8px; }
+  .live-score-frame { width: 104px; }
+  .live-score-frame output { font-size: 46px; }
+  .live-score-colon { padding-bottom: 70px; font-size: 30px; }
+  .next-game-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .live-score-frame button { transition: none; } }
+@media (prefers-contrast: more) { .live-score-frame { border-color: currentColor; } .live-score-minus { border-color: currentColor; } }

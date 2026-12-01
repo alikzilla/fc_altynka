@@ -20,8 +20,11 @@ test('disables both plus buttons at the goal limit',()=>{
   expect(screen.getAllByRole('button',{name:/^Убрать гол команды/})[0]).toBeEnabled();
 });
 
-test('calls onChange with a new goal',async()=>{
+test('calls onChange with an update that adds a goal to the latest runs',async()=>{
   const onChange=entry([[],[]]);
   await userEvent.click(screen.getAllByRole('button',{name:/^Добавить гол команды/})[0]);
-  expect(onChange).toHaveBeenCalledWith([[expect.objectContaining({signupId:null,goals:1})],[]]);
+  const update=onChange.mock.calls[0][0] as (current:GoalRuns)=>GoalRuns;
+  expect(update([[],[]])).toEqual([[expect.objectContaining({signupId:null,goals:1})],[]]);
+  // Applied to a newer value (another tap landed first), the update builds on it instead of the rendered runs.
+  expect(update([[{signupId:1,assist:null,goals:1}],[]])).toEqual([[{signupId:1,assist:null,goals:1},{signupId:null,assist:null,goals:1}],[]]);
 });

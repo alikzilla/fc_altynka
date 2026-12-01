@@ -161,8 +161,12 @@ test('the game protocol and its sheets never scroll sideways with long names at 
   await visit(page, '/event/7/game');
   await sheet(page, page.getByRole('button', { name: 'Действия', exact: true }), 'Протокол матча');
   await close(page);
-  const result = await sheet(page, page.getByRole('button', { name: 'Внести результат', exact: true }), 'Результат игры');
-  for (const side of [0, 1]) await result.locator('.game-score-side').nth(side).getByRole('button', { name: /Добавить гол команды/ }).click();
+  const goalSheet = await sheet(page, page.locator('.live-score-plus').first(), /^Гол /);
+  await goalSheet.getByRole('button', { name: 'Засчитать гол', exact: true }).click();
+  await expect(goalSheet).toHaveCount(0);
+  await sheet(page, page.getByRole('button', { name: 'Действия', exact: true }), 'Протокол матча');
+  await page.getByRole('button', { name: 'К следующей игре', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /^Записать игру/ })).toBeVisible();
   await close(page);
   await visit(page, '/event/7?tab=teams');
   const kit = page.getByRole('button', { name: /Изменить цвет:/ }).first();

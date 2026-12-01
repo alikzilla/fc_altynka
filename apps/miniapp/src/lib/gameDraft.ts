@@ -58,3 +58,20 @@ export function writeGameFinish(eventId:number,userId:number,command:GameFinishD
 export function clearGameFinish(eventId:number,userId:number):void {
   try {localStorage.removeItem(`${key(eventId,userId)}:finish`);}catch{/* Completion still succeeds without storage. */}
 }
+
+/** «К следующей игре»: the result being recorded, kept until the server answers so a retry reuses its request. */
+export interface GameAdvanceDraft { version:1; requestId:string; expectedRevision:number; gameSequence:number; input:GameResultInput }
+export function readGameAdvance(eventId:number,userId:number):GameAdvanceDraft|null {
+  try {
+    const value=JSON.parse(localStorage.getItem(`${key(eventId,userId)}:advance`) ?? 'null');
+    return value?.version===1 && typeof value.requestId==='string' && value.requestId.length>0 && value.requestId.length<=100 && integer(value.expectedRevision)
+      && integer(value.gameSequence) && value.gameSequence>0 && value.input && Array.isArray(value.input.score) && value.input.score.length===2
+      && value.input.score.every(integer) && Array.isArray(value.input.scorers) ? value : null;
+  } catch {return null;}
+}
+export function writeGameAdvance(eventId:number,userId:number,draft:GameAdvanceDraft):void {
+  try {localStorage.setItem(`${key(eventId,userId)}:advance`,JSON.stringify(draft));}catch{/* Keep the in-memory request when storage is unavailable. */}
+}
+export function clearGameAdvance(eventId:number,userId:number):void {
+  try {localStorage.removeItem(`${key(eventId,userId)}:advance`);}catch{/* Recording still succeeds without storage. */}
+}
