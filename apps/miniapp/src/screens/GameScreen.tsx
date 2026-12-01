@@ -1,5 +1,5 @@
-import { changeGoalCount, gameWonByGoals, runsScore, type EventDetailDto, type GameLiveDto, type GameProtocolDto } from '@altynka/core';
-import { useEffect, useRef, useState } from 'react';
+import { changeGoalCount, gameWonByGoals, runsScore, type EventDetailDto, type GameProtocolDto } from '@altynka/core';
+import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { ActionSheet } from '../components/ActionSheet';
 import { GameTeamName } from '../components/GameTeamName';
@@ -10,12 +10,10 @@ import { Icon } from '../components/Icon';
 import { MatchAction } from '../components/MatchAction';
 import { ConfirmButton, ErrorNote, Screen } from '../components/ui';
 import { GameScreenSkeleton } from '../components/skeletons';
+import { useGamePoll } from '../hooks/useGamePoll';
 import { useGameTimer } from '../hooks/useGameTimer';
 import { useLiveScore } from '../hooks/useLiveScore';
 import { useResource } from '../hooks/useResource';
-import { api } from '../lib/api';
-import { applyGameProtocol } from '../lib/gameLive';
-import { queryClient, resourceKey } from '../lib/queryClient';
 import { GoalSheet } from './GoalSheet';
 import { NextGameSheet } from './NextGameSheet';
 import { FinishMatchSheet, undoLabel, useGameProtocolActions } from './gameProtocolActions';
@@ -37,33 +35,14 @@ export function GameScreen() {
   const playing = ev?.gameProtocol?.state === 'playing';
   // A cached copy from before the coin toss must not bounce the screen back while its refresh is on the way.
   const leave = !!ev && !playing && !loading;
-  // Seen playing here and then not: another phone finished or undid the start; the match page needs the whole card.
-  const seenPlaying = useRef(false);
-  if (playing) seenPlaying.current = true;
+  // Seen playing here and then not: another phone finished or undid the start. The poll has already asked for the
+  // whole match card; the screen only goes back to the games tab.
   useEffect(() => {
     if (!leave) return;
-    if (seenPlaying.current) void queryClient.invalidateQueries({ queryKey: resourceKey(path) });
     navigate(back, { replace: true });
-  }, [leave, back, navigate, path]);
-  // Everyone sees the next pair and the timer within a few seconds; nothing is fetched while hidden.
-  // The poll asks for the game alone (one row on the server); the match card was loaded once on opening.
-  // On a slow pitch-side network a poll waits for the response still in flight instead of sending another.
-  useEffect(() => {
-    if (!playing) return;
-    let inFlight = false;
-    let alive = true;
-    const poll = () => {
-      if (inFlight || document.visibilityState !== 'visible') return;
-      inFlight = true;
-      api.get<GameLiveDto>(`/api/events/${id}/games`)
-        .then(live => { if (alive) applyGameProtocol(id, live.protocol, live.serverNow); })
-        .catch(() => { /* the next poll tries again */ })
-        .finally(() => { inFlight = false; });
-    };
-    const timer = setInterval(poll, POLL_MS);
-    document.addEventListener('visibilitychange', poll);
-    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
-  }, [playing, id]);
+  }, [leave, back, navigate]);
+  // Everyone sees the next pair, the timer and the live score within a few seconds; nothing is fetched while hidden.
+  useGamePoll(id, playing, POLL_MS);
   if (ev && playing) return <GameView ev={ev} protocol={ev.gameProtocol!} reload={reload} back={back} />;
   return <Screen title="Игра" back={back} className="match-screen game-screen">
     {error ? <ErrorNote text={error.status === 404 ? 'Матч не найден' : 'Не получилось загрузить матч'} retry={reload} /> : (loading || !ev) && <GameScreenSkeleton />}

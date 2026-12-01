@@ -4,6 +4,7 @@ import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api } from '../src/lib/api';
 import { MatchGames } from '../src/screens/MatchGames';
+import { resetServerClock } from '../src/lib/serverClock';
 import { organizer, player, renderWithApp } from './render';
 import { makeProtocol } from './gameFixtures';
 
@@ -116,11 +117,11 @@ test('assistants explain when no pass is marked yet',async()=>{
 
 describe('live mark on the current game',()=>{
   const timer={gameSequence:1,durationSec:360,startedAt:1000,pausedAt:null as number|null,pausedMs:0,updatedAt:1000};
-  test('pulses while the game clock runs, without showing the time',()=>{
+  test('pulses while the game clock runs, and the time stands on the link to the game',()=>{
     renderWithApp(<MatchGames ev={{...ev,gameProtocol:makeProtocol({timer})}} reload={()=>{}}/>,{me:player});
     const current=screen.getByRole('region',{name:'Текущая игра'});
     expect(within(current).getByRole('img',{name:'Игра идёт'})).toBeInTheDocument();
-    expect(current).not.toHaveTextContent(/\d:\d\d/);
+    expect(within(current).getByRole('link',{name:/^Открыть игру, (осталось|добавленное время) \d+:\d\d$/})).toBeVisible();
   });
   test('is absent before the start and during a pause',()=>{
     const first=renderWithApp(<MatchGames ev={{...ev,gameProtocol:makeProtocol({timer:null})}} reload={()=>{}}/>,{me:player});
@@ -181,3 +182,29 @@ test('with three games or fewer the card already shows them all, so there is no 
   expect(screen.queryByRole('button',{name:/Все игры/})).toBeNull();
 });
 
+
+describe('the time on «Открыть игру»', () => {
+  const NOW = Date.now();
+  const timed = (timer: Record<string, unknown>, extra = {}) => ({ ...ev, serverNow: NOW, gameProtocol: makeProtocol({ canRecord: false, canEdit: false, canFinish: false, timer: { gameSequence: 1, durationSec: 360, pausedAt: null, pausedMs: 0, updatedAt: NOW, ...timer } as never, ...extra }) }) as EventDetailDto;
+  beforeEach(() => { resetServerClock(); vi.mocked(api.get).mockResolvedValue(undefined as never); });
+
+  test('shows the remaining time while the timer runs', () => {
+    renderWithApp(<MatchGames ev={timed({ startedAt: NOW - 83_000 })} reload={() => {}} />, { me: player });
+    const link = screen.getByRole('link', { name: 'Открыть игру, осталось 4:37' });
+    expect(link).toHaveTextContent('4:37');
+    expect(link).toHaveAttribute('href', '/event/7/game');
+  });
+  test('shows the pause and the added time', () => {
+    const { unmount } = renderWithApp(<MatchGames ev={timed({ startedAt: NOW - 200_000, pausedAt: NOW - 45_000 })} reload={() => {}} />, { me: player });
+    expect(screen.getByRole('link', { name: 'Открыть игру, пауза, 3:25' })).toHaveTextContent('3:25');
+    unmount();
+    renderWithApp(<MatchGames ev={timed({ startedAt: NOW - 383_000 })} reload={() => {}} />, { me: player });
+    expect(screen.getByRole('link', { name: 'Открыть игру, добавленное время 0:23' })).toHaveTextContent('Время +0:23');
+  });
+  test('shows «Открыть игру» without a timer and the live score instead of «VS»', () => {
+    renderWithApp(<MatchGames ev={{ ...ev, gameProtocol: makeProtocol({ canRecord: false, canEdit: false, canFinish: false, live: { gameSequence: 1, updatedAt: 1, runs: [[{ signupId: 1, assist: null, goals: 1 }], []] } }) }} reload={() => {}} />, { me: player });
+    expect(screen.getByRole('link', { name: 'Открыть игру' })).toHaveTextContent('Открыть игру');
+    expect(within(screen.getByRole('region', { name: 'Текущая игра' })).getByRole('img', { name: 'Счёт 1:0' })).toBeVisible();
+    expect(screen.queryByText('VS')).toBeNull();
+  });
+});

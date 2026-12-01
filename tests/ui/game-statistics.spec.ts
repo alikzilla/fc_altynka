@@ -292,3 +292,19 @@ for(const [count,hint] of [[3,'кто отдыхает'],[2,'кто начина
   await expect(sheet.getByText(`Подбрось монету — здесь появится, ${hint}`)).toHaveCount(0);
   await noOverflow(page);
 });
+
+test('the games tab shows the game time on «Открыть игру» and follows a pause from the game screen within 10 s',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const now=Date.parse('2026-11-08T16:00:00Z');await page.clock.install({time:now});
+  const world=gameStatisticsWorld({started:true});
+  world.setTimer({gameSequence:1,durationSec:360,startedAt:now-83_000,pausedAt:null,pausedMs:0,updatedAt:now-83_000});
+  world.setLive({gameSequence:1,updatedAt:now,runs:[[{signupId:1,assist:null,goals:1}],[]]});
+  await world.attach(page);await page.goto('/event/7?tab=games');
+  const current=page.getByRole('region',{name:'Текущая игра'});
+  await expect(current.getByRole('link',{name:/^Открыть игру, осталось 4:3\d$/})).toBeVisible();
+  await expect(current.getByRole('img',{name:'Счёт 1:0'})).toBeVisible();
+  world.setTimer({gameSequence:1,durationSec:360,startedAt:now-83_000,pausedAt:now+1000,pausedMs:0,updatedAt:now+1000});
+  await page.clock.runFor(10_500);
+  await expect(current.getByRole('link',{name:/^Открыть игру, пауза, 4:3\d$/})).toBeVisible();
+  await page.screenshot({path:'artifacts/games/tab-clock-390.png'});
+});
