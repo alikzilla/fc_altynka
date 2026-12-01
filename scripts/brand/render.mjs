@@ -59,10 +59,10 @@ await render(page, `
 <div style="position:absolute;left:110px;top:0;bottom:0;width:640px;display:flex;flex-direction:column;justify-content:center;gap:30px">
   <div style="display:flex;align-items:center;gap:20px"><div class="logo" style="width:76px;height:76px">${logo}</div>
     <div style="font-size:34px;font-weight:650;letter-spacing:-.01em">ФК Алтынка</div></div>
-  <div style="font-size:66px;line-height:1.04;font-weight:650;letter-spacing:-.03em">Любительский футбол без&nbsp;хаоса в&nbsp;чате</div>
-  <div style="font-size:24px;line-height:1.45;color:#B9B5C8;max-width:560px">Telegram-бот и мини-апп: запись на игру, равные составы, счёт и статистика, сбор денег через Kaspi и анонимные оценки после матча.</div>
+  <div style="font-size:66px;line-height:1.04;font-weight:650;letter-spacing:-.03em">Сбор на футбол в&nbsp;одном сообщении</div>
+  <div style="font-size:24px;line-height:1.45;color:#B9B5C8;max-width:560px">Бот записывает игроков прямо в&nbsp;группе Telegram. В&nbsp;мини-аппе делят команды, ведут счёт и&nbsp;скидываются за&nbsp;поле через Kaspi.</div>
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-    ${['Запись и резерв', 'Баланс команд', 'Таймер и счёт', 'Рейтинг игроков', 'Kaspi'].map(t => `<span style="font-size:18px;padding:10px 18px;border-radius:999px;background:#19191F;border:1px solid #2c2b33;color:#DED5F4">${t}</span>`).join('')}
+    ${['Запись и резерв', 'Составы по рейтингу', 'Счёт и таймер', 'Взносы в Kaspi', 'Анонимные оценки'].map(t => `<span style="font-size:18px;padding:10px 18px;border-radius:999px;background:#19191F;border:1px solid #2c2b33;color:#DED5F4">${t}</span>`).join('')}
   </div>
 </div>
 <div style="position:absolute;left:0;top:0;transform-origin:0 0">
@@ -72,7 +72,7 @@ await render(page, `
 </div>`, 'hero.png', 1600, 900);
 
 // Gallery 2000 × 1100: five phones with captions.
-const items = [['home', 'Главная', 'Ближайший матч, задачи и лента'], ['event', 'Сбор', 'Основа, резерв и друзья'], ['teams', 'Составы', 'Равные команды по рейтингу'], ['game', 'Игра', 'Таймер, счёт, голы и пасы'], ['ceremony', 'Награды', 'MVP и лучшие по позициям']];
+const items = [['home', 'Главная', 'Ближайший матч и твои задачи'], ['event', 'Сбор', 'Основа, резерв и гости'], ['teams', 'Составы', 'Команды по рейтингу'], ['game', 'Игра', 'Таймер, голы и пасы'], ['ceremony', 'Награды', 'MVP и лучшие по позициям']];
 const gs = .86, gw = CW * gs, gap = (2000 - 5 * gw) / 6;
 await render(page, `
 <div class="glow" style="width:1400px;height:600px;left:300px;top:300px;background:#2a1030;opacity:.6"></div>
@@ -89,8 +89,8 @@ await render(page, `
 <div class="glow" style="width:500px;height:400px;left:-100px;top:-150px;background:#14204f;opacity:.7"></div>
 <div style="position:absolute;left:80px;top:0;bottom:0;width:600px;display:flex;flex-direction:column;justify-content:center;gap:24px">
   <div style="display:flex;align-items:center;gap:16px"><div class="logo" style="width:64px;height:64px">${logo}</div><div style="font-size:30px;font-weight:650">ФК Алтынка</div></div>
-  <div style="font-size:54px;line-height:1.05;font-weight:650;letter-spacing:-.03em">Любительский футбол без&nbsp;хаоса в&nbsp;чате</div>
-  <div style="font-size:22px;color:#B9B5C8">Telegram-бот и мини-апп для сбора на игру</div>
+  <div style="font-size:54px;line-height:1.05;font-weight:650;letter-spacing:-.03em">Сбор на футбол в&nbsp;одном сообщении</div>
+  <div style="font-size:22px;color:#B9B5C8">Telegram-бот и мини-апп для любительского футбола</div>
 </div>
 <div style="position:absolute;left:800px;top:60px;transform:scale(.7);transform-origin:0 0">${phone('home').replace('class="phone "', 'class="phone" style="position:relative"')}</div>
 `, 'social-preview.png', 1280, 640);
