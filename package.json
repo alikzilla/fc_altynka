@@ -18,7 +18,8 @@
     "backup": "node scripts/backup.mjs",
     "deploy:staging": "pnpm --filter @altynka/miniapp build && pnpm --filter @altynka/worker exec wrangler deploy --env staging",
     "db:migrate:staging": "pnpm --filter @altynka/worker exec wrangler d1 migrations apply fc-altynka-staging --env staging --remote",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "brand:images": "pnpm build && playwright test -c scripts/brand/playwright.config.ts && node scripts/brand/render.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
