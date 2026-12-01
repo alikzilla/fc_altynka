@@ -19,6 +19,7 @@ pnpm test:connectors      # Telegram MCP connector + bot-profile script tests
 pnpm run deploy           # build mini app + wrangler deploy (use `run`: `pnpm deploy` is a pnpm builtin)
 pnpm backup               # export remote D1 + restorable copy + local restore drill (README «Бэкапы и восстановление»)
 pnpm release [--staging]  # checks → backup+migrations → deploy → health/webhook check → auto rollback (README «Staging»)
+pnpm brand:images         # README images in docs/assets: build + scripts/brand screenshots on synthetic data + device frames
 ```
 
 Single test file / single test:
