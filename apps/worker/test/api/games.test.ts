@@ -81,3 +81,21 @@ test('an organizer of another group cannot see or set this match timer: it answe
   const dto=(await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {protocol:{timer:unknown}}).protocol;
   expect(dto.timer).toBeNull();
 });
+
+test('only organizers set the live score; players see it in the protocol', async () => {
+  await apiRequest(`/api/events/${eventId}/games/start`,{as:w.org,method:'POST',body:{requestId:'start',expectedRevision:0}});
+  const { signups } = await import('../../src/db/schema');
+  const rows = await db().select().from(signups).where(eq(signups.eventId,eventId));
+  const path=`/api/events/${eventId}/games/live`;
+  const live={gameSequence:1,updatedAt:w.clock.now,runs:[[{signupId:rows[0].id,assist:null,goals:1}],[{signupId:null,assist:null,goals:1}]]};
+  expect((await apiRequest(path,{as:w.player,method:'PUT',body:live})).status).toBe(403);
+  expect((await apiRequest(`/api/events/999999/games/live`,{as:w.org,method:'PUT',body:live})).status).toBe(404);
+  expect((await apiRequest(path,{as:w.org,method:'PUT',body:{...live,extra:1}})).status).toBe(400);
+  expect((await apiRequest(path,{as:w.org,method:'PUT',body:{...live,runs:[Array.from({length:101},()=>({signupId:null,goals:1})),[]]}})).status).toBe(400);
+  expect((await apiRequest(path,{as:w.org,method:'PUT',body:{...live,runs:[[{signupId:null,goals:3}],[]]}})).status).toBe(400);
+  const ok=await apiRequest(path,{as:w.org,method:'PUT',body:live});
+  expect(ok.status).toBe(200); expect(await ok.json()).toEqual({live});
+  expect((await apiRequest(path,{as:w.org,method:'PUT',body:{...live,gameSequence:2}})).status).toBe(409);
+  const dto=(await (await apiRequest(`/api/events/${eventId}/games`,{as:w.player})).json() as {protocol:{live:unknown}}).protocol;
+  expect(dto.live).toEqual(live);
+});

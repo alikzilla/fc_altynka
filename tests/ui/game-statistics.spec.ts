@@ -19,15 +19,27 @@ async function openGame(page:Page){
 async function backToTab(page:Page){
   await page.getByRole('link',{name:'Назад',exact:true}).click();await expect(page).toHaveURL('/event/7?tab=games');
 }
+/** «+» of a side in the pair card, then the goal sheet: an author if given, «Засчитать гол». */
+async function goal(page:Page,side:number,author?:string){
+  await page.getByRole('region',{name:'Текущая игра'}).locator('.live-score-plus').nth(side).click();
+  const sheet=page.getByRole('dialog',{name:/^Гол /});
+  if(author)await sheet.getByRole('button',{name:author,exact:true}).click();
+  await sheet.getByRole('button',{name:'Засчитать гол',exact:true}).click();
+  await expect(sheet).toHaveCount(0);
+}
+/** «К следующей игре» (in the action bar at two goals or after the time, else in the menu) and «Записать и перейти». */
+async function recordGame(page:Page,rest?:string){
+  if(!(await page.getByRole('button',{name:'К следующей игре',exact:true}).count()))await page.getByRole('button',{name:'Действия',exact:true}).click();
+  await page.getByRole('button',{name:'К следующей игре',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:/^Записать игру/});
+  if(rest)await dialog.getByRole('radio',{name:rest,exact:true}).check();
+  await dialog.getByRole('button',{name:'Записать и перейти',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+}
 async function result(page:Page,score:[number,number],rest?:string){
   await openGame(page);
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:'Результат игры',exact:true});
-  const sides=dialog.locator('.game-score-side');
-  for(let side=0;side<2;side++)for(let n=0;n<score[side];n++)await sides.nth(side).getByRole('button',{name:/Добавить гол команды/}).click();
-  if(rest)await dialog.getByRole('radio',{name:rest,exact:true}).check();
-  await dialog.getByRole('button',{name:'Сохранить результат',exact:true}).click();
-  await expect(dialog).toHaveCount(0);
+  for(let side=0;side<2;side++)for(let n=0;n<score[side];n++)await goal(page,side);
+  await recordGame(page,rest);
 }
 async function noOverflow(page:Page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -55,16 +67,13 @@ test('latest three games lead to complete history, with nested editing and focus
   await sheet.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(trigger).toBeFocused();
 });
 
-test('a started new result does not replace an earlier game opened for editing, even twice in a row',async({page})=>{
+test('a live score of the current game does not leak into an earlier game opened for editing, even twice in a row',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const world=gameStatisticsWorld({started:true});
   world.add({score:[1,0],scorers:[]});world.add({score:[0,2],scorers:[]});
   await world.attach(page);await page.goto('/event/7?tab=games');
   await openGame(page);
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  const fresh=page.getByRole('dialog',{name:'Результат игры',exact:true});
-  await fresh.locator('.game-score-side').first().getByRole('button',{name:/Добавить гол команды/}).click();
-  await fresh.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(fresh).toHaveCount(0);await backToTab(page);
+  await goal(page,0);await backToTab(page);
   for(const target of [1,2]){
     await page.getByRole('button',{name:'Изменить результат игры 1',exact:true}).click();
     const editor=page.getByRole('dialog',{name:'Результат игры 1',exact:true});
@@ -75,42 +84,41 @@ test('a started new result does not replace an earlier game opened for editing, 
   }
 });
 
-test('rapid taps, per-goal authors and unknown card order survive reload without numeric width shifts',async({page})=>{
+test('goals with and without an author survive reload, the digits keep their width, and the game records them',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:390,height:844});const world=gameStatisticsWorld({started:true});world.add({score:[1,0],scorers:[]});await world.attach(page);
-  await page.goto('/event/7/game');await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  const plus=page.getByRole('button',{name:'Добавить гол команды Красные',exact:true});const initial=await plus.boundingBox();
-  await plus.click({clickCount:3});await expect(page.getByLabel('Голы команды Красные')).toHaveText('3');
+  await page.goto('/event/7/game');
+  const plus=page.getByRole('button',{name:'Гол команды Красные',exact:true});const initial=await plus.boundingBox();
+  await goal(page,0,'Али');await goal(page,0);
+  await expect(page.getByLabel('Голы команды Красные',{exact:true})).toHaveText('2');
   expect((await plus.boundingBox())?.x).toBe(initial?.x);expect((await plus.boundingBox())?.y).toBe(initial?.y);
-  for(const index of [1,3]){await page.getByRole('button',{name:`Гол ${index} команды Красные: выбрать автора`,exact:true}).click();await page.getByRole('button',{name:'Али',exact:true}).click();}
-  await page.reload();await page.getByRole('button',{name:'Внести результат',exact:true}).click();
+  await expect(plus).toBeDisabled();await expect(page.getByRole('region',{name:'Текущая игра'})).toContainText('Красные забили два — игра окончена');
+  await expect.poll(()=>world.live?.runs?.[0]?.length).toBe(2);
+  await page.reload();
   await expect(page.getByRole('button',{name:'Гол 1 команды Красные: Али',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Гол 2 команды Красные: выбрать автора',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Гол 3 команды Красные: Али',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Гол 2 команды Красные: без автора',exact:true})).toBeVisible();
   const digitWidths=await page.evaluate(()=>{
-    const roots=[document.querySelector('.match-screen')!,document.querySelector('.game-result-sheet')!];
-    return roots.flatMap(root=>[root,...root.querySelectorAll('*')].filter(el=>[...el.childNodes].some(node=>node.nodeType===3 && /\d/.test(node.textContent ?? ''))).map(el=>{
+    const root=document.querySelector('.match-screen')!;
+    return [root,...root.querySelectorAll('*')].filter(el=>[...el.childNodes].some(node=>node.nodeType===3 && /\d/.test(node.textContent ?? ''))).map(el=>{
       const style=getComputedStyle(el),span=document.createElement('span');Object.assign(span.style,{font:style.font,fontVariantNumeric:style.fontVariantNumeric,letterSpacing:style.letterSpacing,position:'fixed',visibility:'hidden'});document.body.append(span);
       const widths=[...'0123456789'].map(d=>{span.textContent=d;return span.getBoundingClientRect().width;});span.remove();return {tabular:style.fontVariantNumeric.includes('tabular-nums'),difference:Math.max(...widths)-Math.min(...widths)};
-    }));
+    });
   });
-  expect(digitWidths.length).toBeGreaterThan(10);expect(digitWidths.every(r=>r.tabular && r.difference<.03)).toBe(true);
-  await page.getByRole('button',{name:'Убрать гол команды Красные',exact:true}).click();await page.getByRole('button',{name:'Сохранить результат',exact:true}).click();
-  // The sheet closes once the save is answered; read the recorded game only then.
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(digitWidths.length).toBeGreaterThan(5);expect(digitWidths.every(r=>r.tabular && r.difference<.03)).toBe(true);
+  await recordGame(page);
   expect(world.games.at(-1)?.score).toEqual([2,0]);expect(world.games.at(-1)?.scorers).toEqual([{signupId:1,goals:1}]);
+  // Красные played twice in a row and rest; the next pair starts from zero.
+  await expect(page.getByRole('region',{name:'Текущая игра'}).locator('output')).toHaveText(['0','0']);
 });
 
 test('equal long guest names stay distinguishable and keyboard goal selection fits 320px',async({page})=>{
   await page.setViewportSize({width:320,height:568});const world=gameStatisticsWorld();
   const name='Ерпа Айкын Санжик Али';world.makeGuest(4,name,'Али');world.makeGuest(5,name,'Санжик');world.start();world.add({score:[1,0],scorers:[]});await world.attach(page);
-  await page.goto('/event/7/game');await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  await page.getByRole('button',{name:'Добавить гол команды Жёлтые',exact:true}).press('Enter');
-  await expect(page.getByLabel('Голы команды Жёлтые')).toHaveText('1');
-  await page.getByRole('button',{name:'Гол 1 команды Жёлтые: выбрать автора',exact:true}).click();
-  await expect(page.getByRole('button',{name:`${name} · Санжик`,exact:true})).toBeVisible();
-  await page.getByRole('button',{name:`${name} · Али`,exact:true}).press('Enter');
-  await expect(page.getByRole('button',{name:`Гол 1 команды Жёлтые: ${name} · Али`,exact:true})).toBeFocused();await noOverflow(page);
+  await page.goto('/event/7/game');await page.getByRole('button',{name:'Гол команды Жёлтые',exact:true}).press('Enter');
+  const sheet=page.getByRole('dialog',{name:'Гол Жёлтых',exact:true});
+  await expect(sheet.getByRole('button',{name:`${name} · Санжик`,exact:true})).toBeVisible();
+  await sheet.getByRole('button',{name:`${name} · Али`,exact:true}).press('Enter');
+  await expect(sheet.getByRole('button',{name:`Гол 1 команды Жёлтые: ${name} · Али`,exact:true})).toBeFocused();await noOverflow(page);
   await page.screenshot({path:'artifacts/games/guest-names-320.png',fullPage:true});
 });
 
@@ -128,11 +136,7 @@ test('prepare guest swap, manual start, first sulifa and subsequent rotation wit
   await expect(page.getByRole('region',{name:'Текущая игра'})).toContainText('Красные');
   await result(page,[0,0],'Красные');expect(world.pair).toEqual([1,2]);
   await result(page,[1,0]);expect(world.pair).toEqual([0,2]);
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  const sheet=page.getByRole('dialog');await setScore(sheet,'Красные',2);
-  for(const index of [1,2]){await sheet.getByRole('button',{name:`Гол ${index} команды Красные: выбрать автора`,exact:true}).click();await sheet.getByRole('button',{name:'Ерпа',exact:true}).click();}
-  await sheet.getByRole('button',{name:'Сохранить результат',exact:true}).click();
-  await expect(sheet).toHaveCount(0);expect(world.pair).toEqual([0,1]);
+  await goal(page,0,'Ерпа');await goal(page,0,'Ерпа');await recordGame(page);expect(world.pair).toEqual([0,1]);
   await result(page,[0,0]);expect(world.pair).toEqual([1,2]);
   expect(world.games).toHaveLength(4);await backToTab(page);
   await expect(page.getByRole('table',{name:'Таблица команд'}).getByRole('row').filter({hasText:'Красные'})).toContainText('5');
@@ -142,39 +146,39 @@ test('prepare guest swap, manual start, first sulifa and subsequent rotation wit
   await page.getByRole('tab',{name:'Составы',exact:true}).click();await expect(page.getByRole('button',{name:'Разделить на команды',exact:true})).toHaveCount(0);
 });
 
-test('lost response survives reload and checks the old receipt without recording the next pair',async({page})=>{
+test('a lost answer keeps the request, and «Повторить» checks the old receipt without recording the game twice',async({page})=>{
   const world=gameStatisticsWorld({started:true});await world.attach(page);await page.goto('/event/7/game');
   world.dropNextResult=true;
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  await setScore(page,'Красные',1);await page.getByRole('button',{name:'Сохранить результат',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Повтори');expect(world.games).toHaveLength(1);
-  await page.reload();await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  await page.getByRole('button',{name:'Проверить сохранение',exact:true}).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);expect(world.games).toHaveLength(1);
-  const submitted=world.requests.filter(r=>r.path.endsWith('/results'));expect(submitted[0].body).toEqual(submitted[1].body);
+  await goal(page,0);
+  await page.getByRole('button',{name:'Действия',exact:true}).click();await page.getByRole('button',{name:'К следующей игре',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Записать игру 1?',exact:true});
+  await dialog.getByRole('button',{name:'Записать и перейти',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Повтори');expect(world.games).toHaveLength(1);
+  await dialog.getByRole('button',{name:'Повторить',exact:true}).click();
+  await expect(dialog).toHaveCount(0);expect(world.games).toHaveLength(1);
+  const submitted=world.requests.filter(r=>r.path.endsWith('/results'));expect(submitted).toHaveLength(2);expect(submitted[0].body).toEqual(submitted[1].body);
+  await expect(page.getByRole('heading',{name:'Игра 2',exact:true})).toBeVisible();
 });
 
-test('two organizers see a conflict rather than transferring an old result to a new pair',async({page,context})=>{
+test('two organizers: a record sheet opened before the other phone\'s result never moves this score onto the next pair',async({page,context})=>{
   const world=gameStatisticsWorld({started:true});await world.attach(page);await page.goto('/event/7/game');
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();await setScore(page,'Красные',1);
-  // The game screen polls the match; hold this phone's refresh so the stale draft reaches the server and gets its 409.
-  const held:(()=>Promise<void>)[]=[];
-  await page.route('**/api/events/7',route=>{if(route.request().method()!=='GET')return route.fallback();held.push(()=>route.fallback());});
+  await goal(page,0);
+  await page.getByRole('button',{name:'Действия',exact:true}).click();await page.getByRole('button',{name:'К следующей игре',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Записать игру 1?',exact:true});
   const second=await context.newPage();await world.attach(second,{userId:2});await second.goto('/event/7/game');await result(second,[1,0]);
-  await page.getByRole('button',{name:'Сохранить результат',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Данные матча изменились');expect(world.games).toHaveLength(1);
-  await page.unroute('**/api/events/7');for(const release of held)await release();
-  await expect(page.getByRole('button',{name:'Сохранить результат',exact:true})).toBeDisabled();await second.close();
+  // Whether this phone's poll lands first (the sheet blocks itself) or the click does (the server answers 409), nothing is recorded.
+  const record=dialog.getByRole('button',{name:'Записать и перейти',exact:true});
+  if(await record.isEnabled())await record.click();
+  await expect(dialog.getByRole('alert')).toContainText('Данные матча изменились');
+  expect(world.games).toHaveLength(1);await second.close();
 });
 
-test('the game screen poll warns about the other organizer\'s result before a stale draft is saved',async({page,context})=>{
+test('the game screen poll brings the other organizer\'s result and starts the next game from zero',async({page,context})=>{
   const world=gameStatisticsWorld({started:true});await world.attach(page);await page.goto('/event/7/game');
-  await page.getByRole('button',{name:'Внести результат',exact:true}).click();await setScore(page,'Красные',1);
+  await goal(page,0);
   const second=await context.newPage();await world.attach(second,{userId:2});await second.goto('/event/7/game');await result(second,[1,0]);
-  // Within one poll the open sheet learns of the new game: the draft stays for review and cannot be moved onto the next pair.
-  const sheet=page.getByRole('dialog',{name:'Результат игры',exact:true});
-  await expect(sheet.getByText(/Данные матча изменились\. Сохранён черновик другой игры/)).toBeVisible();
-  await expect(sheet.getByRole('button',{name:'Сохранить результат',exact:true})).toBeDisabled();
+  await expect(page.getByRole('heading',{name:'Игра 2',exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Текущая игра'}).locator('output')).toHaveText(['0','0']);
   expect(world.games).toHaveLength(1);expect(world.requests.filter(r=>r.path.endsWith('/results'))).toHaveLength(1);await second.close();
 });
 
@@ -188,7 +192,7 @@ test('lost finish response preserves participants, survives closing, and reconci
   await expect(page.getByRole('button',{name:'Отменить последнюю запись',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Проверить завершение',exact:true}).click();await page.getByRole('button',{name:'Повторить завершение',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);const sends=world.requests.filter(r=>r.path.endsWith('/finish'));expect(sends).toHaveLength(2);expect(sends[0].body).toEqual(sends[1].body);
-  await page.reload();await expect(page.getByText('Итоги матча',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Внести результат',exact:true})).toHaveCount(0);
+  await page.reload();await expect(page.getByText('Итоги матча',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Открыть игру',exact:true})).toHaveCount(0);
 });
 
 test('closed payment still allows results and sport completion, with history corrections and undo',async({page})=>{
@@ -203,7 +207,7 @@ test('closed payment still allows results and sport completion, with history cor
   await page.getByRole('button',{name:'Действия',exact:true}).click();await page.getByRole('button',{name:'Отменить последнюю запись',exact:true}).click();await page.getByRole('button',{name:'Убрать результат игры 2?',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);expect(world.games).toHaveLength(1);
   await page.getByRole('button',{name:'Действия',exact:true}).click();await page.getByRole('button',{name:'Завершить матч',exact:true}).click();await page.getByRole('button',{name:'Подтвердить завершение',exact:true}).click();
-  await expect(page.getByText('Итоги матча', {exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Внести результат',exact:true})).toHaveCount(0);
+  await expect(page.getByText('Итоги матча', {exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Открыть игру',exact:true})).toHaveCount(0);
 });
 
 for(const theme of ['dark','light'] as const)for(const width of [320,390])test(`game protocol and form fit ${width}px ${theme}`,async({page})=>{
@@ -227,26 +231,32 @@ for(const theme of ['dark','light'] as const)for(const width of [320,390])test(`
     const html=(await page.content()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*rel="stylesheet"[^>]*>/gi,'');
     await writeFile(`artifacts/games/protocol-${theme}-snapshot.html`,html.replace('</head>',`<style>${css}</style></head>`));
   }
-  await openGame(page);await page.getByRole('button',{name:'Внести результат',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await noOverflow(page);
-  const scoreLayout=await page.locator('.game-score-side').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{top:r.top,left:r.left,right:r.right};}));
+  await openGame(page);await expect(page.locator('.live-score-side')).toHaveCount(2);await noOverflow(page);
+  const scoreLayout=await page.locator('.live-score-frame').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return{top:r.top,left:r.left,right:r.right};}));
   expect(scoreLayout[0].top).toBe(scoreLayout[1].top);
-  expect(scoreLayout[1].left-scoreLayout[0].right).toBeGreaterThanOrEqual(width===320?48:88);
-  await page.screenshot({path:`artifacts/games/result-${theme}-${width}.png`,fullPage:true});
+  expect(scoreLayout[1].left-scoreLayout[0].right).toBeGreaterThanOrEqual(width===320?24:48);
+  await goal(page,0);
+  await page.screenshot({path:`artifacts/games/live-${theme}-${width}.png`,fullPage:true});
   if(width===390)expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
-  const firstTeam=world.pair[0]===0?'Красные':world.pair[0]===1?'Синие':'Жёлтые';
-  await setScore(page,firstTeam,2);
-  await page.getByRole('button',{name:`Гол 2 команды ${firstTeam}: выбрать автора`,exact:true}).click();
-  await noOverflow(page);await page.screenshot({path:`artifacts/games/goal-picker-${theme}-${width}.png`,fullPage:true});
+  await page.getByRole('region',{name:'Текущая игра'}).locator('.live-score-plus').nth(1).click();
+  const goalSheet=page.getByRole('dialog',{name:/^Гол /});await expect(goalSheet).toBeVisible();await noOverflow(page);
+  await page.screenshot({path:`artifacts/games/goal-sheet-${theme}-${width}.png`});
+  if(width===390)expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await goalSheet.getByRole('button',{name:'Засчитать гол',exact:true}).click();await expect(goalSheet).toHaveCount(0);
+  await page.getByRole('button',{name:'Действия',exact:true}).click();await page.getByRole('button',{name:'К следующей игре',exact:true}).click();
+  const recordSheet=page.getByRole('dialog',{name:/^Записать игру/});await expect(recordSheet).toBeVisible();await noOverflow(page);
+  await page.screenshot({path:`artifacts/games/record-sheet-${theme}-${width}.png`});
   if(width===390)expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   expect(errors).toEqual([]);
 });
 
 for(const width of [320,390])test(`result sheet keeps its height and goal rows replace their outlines in place at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:width===320?568:844});await page.emulateMedia({reducedMotion:'reduce'});
-  const world=gameStatisticsWorld({started:true});world.add({score:[1,0],scorers:[]});await world.attach(page);
-  await page.goto('/event/7/game');await page.getByRole('button',{name:'Внести результат',exact:true}).click();
-  const sheet=page.getByRole('dialog',{name:'Результат игры',exact:true});
-  const [first,second]=world.pair.map(t=>['Красные','Синие','Жёлтые'][t]);
+  const world=gameStatisticsWorld({started:true});world.add({score:[0,0],scorers:[],firstRestTeamIndex:0});world.add({score:[1,0],scorers:[]});await world.attach(page);
+  // The result sheet now serves played games: game 1, 0:0, has both outlines to replace.
+  await page.goto('/event/7?tab=games');await page.getByRole('button',{name:'Изменить результат игры 1',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Результат игры 1',exact:true});
+  const [first,second]=world.games[0].pair.map(t=>['Красные','Синие','Жёлтые'][t]);
   const outlines=sheet.locator('.game-goal-placeholder');await expect(outlines).toHaveCount(2);
   const outline=(await outlines.first().boundingBox())!;
   const secondTeam=sheet.getByRole('region',{name:`Авторы голов: ${second}`});
@@ -281,4 +291,20 @@ for(const [count,hint] of [[3,'кто отдыхает'],[2,'кто начина
   },{content:true});
   await expect(sheet.getByText(`Подбрось монету — здесь появится, ${hint}`)).toHaveCount(0);
   await noOverflow(page);
+});
+
+test('the games tab shows the game time on «Открыть игру» and follows a pause from the game screen within 10 s',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const now=Date.parse('2026-11-08T16:00:00Z');await page.clock.install({time:now});
+  const world=gameStatisticsWorld({started:true});
+  world.setTimer({gameSequence:1,durationSec:360,startedAt:now-83_000,pausedAt:null,pausedMs:0,updatedAt:now-83_000});
+  world.setLive({gameSequence:1,updatedAt:now,runs:[[{signupId:1,assist:null,goals:1}],[]]});
+  await world.attach(page);await page.goto('/event/7?tab=games');
+  const current=page.getByRole('region',{name:'Текущая игра'});
+  await expect(current.getByRole('link',{name:/^Открыть игру, осталось 4:3\d$/})).toBeVisible();
+  await expect(current.getByRole('img',{name:'Счёт 1:0'})).toBeVisible();
+  world.setTimer({gameSequence:1,durationSec:360,startedAt:now-83_000,pausedAt:now+1000,pausedMs:0,updatedAt:now+1000});
+  await page.clock.runFor(10_500);
+  await expect(current.getByRole('link',{name:/^Открыть игру, пауза, 4:3\d$/})).toBeVisible();
+  await page.screenshot({path:'artifacts/games/tab-clock-390.png'});
 });

@@ -5,6 +5,7 @@ import { requireRole, type AppEnv } from '../auth/middleware';
 import { getGameProtocol, startGameSession, type GameCommandResult } from '../domain/gameStart';
 import { body, idParam } from './validate';
 import { setGameTimer } from '../domain/gameTimer';
+import { setGameLive } from '../domain/gameLive';
 import { recordGameResult, editGameResult, undoLastGame, finishGameSession } from '../domain/games';
 
 export const gamesApi = new Hono<AppEnv>();
@@ -63,5 +64,14 @@ gamesApi.put('/events/:id/games/timer', requireRole('organizer'), body(timerBody
   const id = idParam(c.req.param('id'));
   const result = id === null ? { kind: 'not_found' as const } : await setGameTimer(c.get('deps'), id, c.req.valid('json'));
   if (result.kind === 'ok') return c.json({ timer: result.timer });
+  return c.json({ error: result.kind }, result.kind === 'invalid' ? 400 : result.kind === 'not_found' ? 404 : 409);
+});
+
+const goalRun = z.object({ signupId: safeInteger.positive().nullable(), assist: safeInteger.positive().nullable().optional(), goals: safeInteger.positive() }).strict();
+const liveBody = z.object({ gameSequence: safeInteger.positive(), updatedAt: safeInteger, runs: z.tuple([z.array(goalRun).max(100), z.array(goalRun).max(100)]) }).strict();
+gamesApi.put('/events/:id/games/live', requireRole('organizer'), body(liveBody), async c => {
+  const id = idParam(c.req.param('id'));
+  const result = id === null ? { kind: 'not_found' as const } : await setGameLive(c.get('deps'), id, c.req.valid('json'));
+  if (result.kind === 'ok') return c.json({ live: result.live });
   return c.json({ error: result.kind }, result.kind === 'invalid' ? 400 : result.kind === 'not_found' ? 404 : 409);
 });

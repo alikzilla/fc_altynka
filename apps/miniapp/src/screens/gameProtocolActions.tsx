@@ -1,4 +1,4 @@
-import type { EventDetailDto, GameProtocolDto } from '@altynka/core';
+import { runsScore, type EventDetailDto, type GameProtocolDto, type GameScore } from '@altynka/core';
 import { useEffect, useRef, useState } from 'react';
 import { ActionSheet } from '../components/ActionSheet';
 import { api, ApiError } from '../lib/api';
@@ -64,10 +64,26 @@ export function useGameProtocolActions(ev: EventDetailDto, reload: () => void, c
 
 export type GameProtocolActions = ReturnType<typeof useGameProtocolActions>;
 
+/** The current game's live score when it has goals: undo and finishing would drop it. */
+export function unsavedGame(protocol: GameProtocolDto): { sequence: number; score: GameScore } | null {
+  const live = protocol.live;
+  if (!live) return null;
+  const score = runsScore(live.runs);
+  return score[0] + score[1] > 0 ? { sequence: live.gameSequence, score } : null;
+}
+
+/** «Отменить последнюю запись» asks this; a live score of the next game goes away with the undo and says so. */
+export function undoLabel(protocol: GameProtocolDto): string {
+  const last = protocol.games.at(-1)?.sequence;
+  const unsaved = unsavedGame(protocol);
+  return unsaved ? `Убрать результат игры ${last}? Счёт игры ${unsaved.sequence} (${unsaved.score.join(':')}) тоже пропадёт.` : `Убрать результат игры ${last}?`;
+}
+
 /** «Завершить матч»: who played gets the survey; the command survives closing and an ambiguous answer. */
-export function FinishMatchSheet({ protocol, actions }: { protocol: GameProtocolDto; actions: GameProtocolActions }) {
+export function FinishMatchSheet({ protocol, actions, unsaved = unsavedGame(protocol) }: { protocol: GameProtocolDto; actions: GameProtocolActions; unsaved?: { sequence: number; score: GameScore } | null }) {
   const { busy, pendingFinish, selected, setSelected, error } = actions;
   return <ActionSheet title="Завершить матч" onClose={actions.closeFinish} busy={busy} footer={<button className="btn primary wide" disabled={busy || protocol.games.length>0 && !selected.length} onClick={actions.finish}>{busy?'Завершаем…':pendingFinish?'Повторить завершение':'Подтвердить завершение'}</button>}>
+    {unsaved && <p className="finish-unsaved" role="note">Игра {unsaved.sequence} ({unsaved.score.join(':')}) не записана — она не попадёт в таблицу.</p>}
     <p className="muted">Отметь тех, кто играл. Им откроется опрос. Составы и оплата сохранятся.</p>
     <fieldset className="form-fields finish-roster" disabled={busy || pendingFinish!==null}>{protocol.roster.map(person=><label className="finish-person" key={person.signupId}><input type="checkbox" checked={selected.includes(person.signupId)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,person.signupId]:ids.filter(id=>id!==person.signupId))}/><span>{person.name}{person.userId===null && <small className="muted"> · гость</small>}</span></label>)}</fieldset>
     {!protocol.games.length && <p className="muted">Если никто не играл, убери все отметки — матч завершится без опроса.</p>}

@@ -1,4 +1,4 @@
-import { calculateAssists, plural, teamAppearance, type EventDetailDto, type GameProtocolDto, type GameResult } from '@altynka/core';
+import { calculateAssists, plural, runsScore, teamAppearance, type EventDetailDto, type GameProtocolDto, type GameResult } from '@altynka/core';
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { ActionSheet } from '../components/ActionSheet';
@@ -11,7 +11,10 @@ import { ConfirmButton, EmptyState } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { GameResultSheet } from './GameResultSheet';
 import { gamePlayerName } from '../lib/gamePlayerName';
-import { FinishMatchSheet, useGameProtocolActions } from './gameProtocolActions';
+import { FinishMatchSheet, undoLabel, useGameProtocolActions } from './gameProtocolActions';
+import { clockText } from '../components/GameTimer';
+import { useGamePoll } from '../hooks/useGamePoll';
+import { useTimerClock, type TimerClock } from '../hooks/useTimerClock';
 import { useMe } from '../state/me';
 
 /** One line per run of goals with the same author and pass: «Али ×2 (Дамир)». */
@@ -72,9 +75,25 @@ function GameLeaders({protocol,ev}:{protocol:GameProtocolDto;ev:EventDetailDto})
   </section>;
 }
 
+/** «Открыть игру», or while the game has a timer its time: ▶ 4:37 running, ❚❚ 2:05 paused, «Время +0:23» after the whistle. */
+function OpenGame({ ev, clock, primary }: { ev: EventDetailDto; clock: TimerClock | null; primary: boolean }) {
+  const className=`btn wide${primary?' primary':''}`;
+  if(!clock) return <Link className={className} href={`/event/${ev.id}/game`}>Открыть игру</Link>;
+  const over=clock.status==='running' && clock.remainingSec<=0;
+  const left=clockText(Math.ceil(Math.max(clock.remainingSec,0)));
+  const added=clockText(Math.floor(Math.max(-clock.remainingSec,0)));
+  const label=over?`Открыть игру, добавленное время ${added}`:clock.status==='paused'?`Открыть игру, пауза, ${left}`:`Открыть игру, осталось ${left}`;
+  return <Link className={`${className} game-open-clock`} href={`/event/${ev.id}/game`} aria-label={label}>
+    {over?<span>Время +{added}</span>:<><Icon name={clock.status==='paused'?'pause':'play'}/><span>{left}</span></>}
+  </Link>;
+}
+
 export function MatchGames({ ev, reload }: { ev: EventDetailDto; reload: () => void }) {
   const protocol=ev.gameProtocol;
   const me=useMe();
+  // The tab follows the game every 10 s while it is played and visible; the time ticks on the phone between polls.
+  useGamePoll(ev.id,protocol?.state==='playing',10_000);
+  const clock=useTimerClock(ev);
   const [result,setResult]=useState<GameResult|null|undefined>(undefined);
   const [menu,setMenu]=useState(false);
   const [history,setHistory]=useState(false);
@@ -86,13 +105,15 @@ export function MatchGames({ ev, reload }: { ev: EventDetailDto; reload: () => v
   // The time itself lives on the game screen; here a blinking mark only says the clock is running right now.
   const live=!!protocol.timer && protocol.timer.pausedAt===null;
   const openMenu=()=>{actions.clearError();setMenu(true);};
+  const score=protocol.live?runsScore(protocol.live.runs):null;
+  const liveScore=score && score[0]+score[1]>0 ? <span className="game-live-score" role="img" aria-label={`Счёт ${score[0]}:${score[1]}`}>{score[0]}<span aria-hidden="true">:</span>{score[1]}</span> : undefined;
   return <div className="match-games">
     {active && protocol.currentPair ? <section className="card material-blue game-current game-current-compact" aria-label="Текущая игра">
-      <CurrentPair protocol={protocol} colors={ev.teams?.colors} lead={<p className="game-current-meta">Игра {protocol.games.length+1}{live && <span className="game-live" role="img" aria-label="Игра идёт"/>}</p>}/>
+      <CurrentPair protocol={protocol} colors={ev.teams?.colors} center={liveScore} lead={<p className="game-current-meta">Игра {protocol.games.length+1}{live && <span className="game-live" role="img" aria-label="Игра идёт"/>}</p>}/>
       {!protocol.canRecord && (protocol.canFinish
-        ? <div className="match-action-pair"><Link className="btn wide" href={`/event/${ev.id}/game`}>Открыть игру</Link><button className="btn match-action-more" aria-label="Действия" onClick={openMenu}><Icon name="more" /></button></div>
-        : <Link className="btn wide" href={`/event/${ev.id}/game`}>Открыть игру</Link>)}
-      {protocol.canRecord && <MatchAction><div className="match-action-pair"><Link className="btn primary wide" href={`/event/${ev.id}/game`}>Открыть игру</Link>{protocol.canFinish && <button className="btn match-action-more" aria-label="Действия" onClick={openMenu}><Icon name="more" /></button>}</div></MatchAction>}
+        ? <div className="match-action-pair"><OpenGame ev={ev} clock={clock} primary={false}/><button className="btn match-action-more" aria-label="Действия" onClick={openMenu}><Icon name="more" /></button></div>
+        : <OpenGame ev={ev} clock={clock} primary={false}/>)}
+      {protocol.canRecord && <MatchAction><div className="match-action-pair"><OpenGame ev={ev} clock={clock} primary/>{protocol.canFinish && <button className="btn match-action-more" aria-label="Действия" onClick={openMenu}><Icon name="more" /></button>}</div></MatchAction>}
     </section> : protocol.games.length ? <MatchPodium protocol={protocol} colors={ev.teams?.colors} userId={me.userId}/>
       : <div className="game-completed"><h2>Итоги матча</h2><p className="muted">Результаты не записывались</p></div>}
     <section className="card material-graphite game-standings-section" aria-labelledby="game-table-heading"><div className="game-standings-head"><h2 id="game-table-heading">Таблица</h2><PointsHint/></div><div className="game-table-scroll" role="region" aria-label="Статистика команд" tabIndex={0}><table className="game-standings" aria-label="Таблица команд">
@@ -110,7 +131,7 @@ export function MatchGames({ ev, reload }: { ev: EventDetailDto; reload: () => v
     {result!==undefined && <GameResultSheet ev={ev} protocol={protocol} game={result} onClose={()=>setResult(undefined)} onSaved={()=>{setResult(undefined);reload();}} reload={reload}/>}
     {menu && <ActionSheet title="Протокол матча" onClose={()=>setMenu(false)} busy={busy}>
       {protocol.canFinish && <button className="sheet-action" onClick={actions.openFinish}>{pendingFinish?'Проверить завершение':'Завершить матч'}</button>}
-      {protocol.canUndo && !pendingFinish && <ConfirmButton className="sheet-action danger-text" label="Отменить последнюю запись" confirmLabel={`Убрать результат игры ${protocol.games.at(-1)?.sequence}?`} disabled={busy} onConfirm={actions.undo}/>}
+      {protocol.canUndo && !pendingFinish && <ConfirmButton className="sheet-action danger-text" label="Отменить последнюю запись" confirmLabel={undoLabel(protocol)} disabled={busy} onConfirm={actions.undo}/>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </ActionSheet>}
     {actions.finishing && <FinishMatchSheet protocol={protocol} actions={actions}/>}

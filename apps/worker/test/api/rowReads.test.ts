@@ -63,3 +63,27 @@ test('the game screen poll reads the match row and the access check, nothing els
     expect(touching(rec.statements, table), table).toEqual([]);
   }
 });
+
+test('a live score write reads no more than a timer write: the match row and the access check', async () => {
+  const eventId = await upcomingMatch();
+  await db().update(events).set({ status: 'scheduled', startTime: '20:00', durationHours: 2 }).where(eq(events.id, eventId));
+  const rows = await db().select().from(signups).where(eq(signups.eventId, eventId));
+  await saveTeams(d(), eventId, { teamCount: 2, teams: rows.map(p => [p.id]), guestLevels: {} });
+  await publishTeams(d(), eventId);
+  await apiRequest(`/api/events/${eventId}/games/start`, { as: w.org, at: w.clock.now, method: 'POST', body: { requestId: 'start', expectedRevision: 0 } });
+  const reads = () => rec.statements.filter(s => /^\s*select/i.test(s));
+  const put = (path: string, body: object) => apiRequest(`/api/events/${eventId}/games/${path}`, { as: w.org, at: w.clock.now, method: 'PUT', body });
+
+  rec.reset();
+  expect((await request(`/api/events/${eventId}/games`, w.org)).status).toBe(200);
+  const poll = reads();
+  rec.reset();
+  expect((await put('timer', { gameSequence: 1, durationSec: 360, startedAt: w.clock.now, pausedAt: null, pausedMs: 0, updatedAt: w.clock.now })).status).toBe(200);
+  const timer = reads();
+  rec.reset();
+  expect((await put('live', { gameSequence: 1, updatedAt: w.clock.now, runs: [[{ signupId: rows[0].id, assist: null, goals: 1 }], []] })).status).toBe(200);
+  const live = reads();
+
+  expect(live.length).toBeLessThanOrEqual(timer.length);
+  expect(live.filter(s => !poll.includes(s))).toEqual([]);
+});

@@ -9,7 +9,8 @@ type Colors = Parameters<typeof teamAppearance>[1];
  * with the live mark) and the rest or kickoff chip on the top line, then both teams on one line with a small kit
  * disc, name and points, «VS» between them.
  */
-export function CurrentPair({ protocol, colors, lead }: { protocol: GameProtocolDto; colors: Colors; lead?: ReactNode }) {
+/** `center` replaces «VS» (the games tab puts the live score there). */
+export function CurrentPair({ protocol, colors, lead, center }: { protocol: GameProtocolDto; colors: Colors; lead?: ReactNode; center?: ReactNode }) {
   const pointsOf = (team: number) => protocol.standings.find(t => t.teamIndex === team)?.points ?? 0;
   const kickoff = protocol.teamCount === 2 && !protocol.games.length ? protocol.kickoffTeamIndex ?? null : null;
   const chip = protocol.restingTeamIndex !== null ? { team: protocol.restingTeamIndex, text: 'Отдыхают' } : kickoff !== null ? { team: kickoff, text: 'С мячом начинают' } : null;
@@ -19,7 +20,7 @@ export function CurrentPair({ protocol, colors, lead }: { protocol: GameProtocol
       {chip && <p className={`game-rest team-${teamAppearance(chip.team, colors).key}`}><span className="team-dot" aria-hidden="true" />{chip.text} {teamAppearance(chip.team, colors).name}</p>}
     </div>}
     <div className="game-versus">{protocol.currentPair!.map((team, i) => <Fragment key={team}>
-      {i === 1 && <span className="game-vs" aria-hidden="true">VS</span>}
+      {i === 1 && (center ?? <span className="game-vs" aria-hidden="true">VS</span>)}
       <div className={`game-side team-${teamAppearance(team, colors).key}`}>
         <span className="game-kit" aria-hidden="true" />
         <span className="game-side-name"><b>{teamAppearance(team, colors).name}</b><small>{pointsOf(team)} {plural(pointsOf(team), 'очко', 'очка', 'очков')}</small></span>

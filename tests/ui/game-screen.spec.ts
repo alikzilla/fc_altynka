@@ -107,10 +107,14 @@ test('the organizer runs a game: start, phases by the clock, pause, overtime and
 
   expect((await axe(page)).violations).toEqual([]);
 
-  await page.getByRole('button', { name: 'Внести результат', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Результат игры', exact: true });
-  await dialog.locator('.game-score-side').nth(0).getByRole('button', { name: /Добавить гол команды/ }).click();
-  await dialog.getByRole('button', { name: 'Сохранить результат', exact: true }).click();
+  await page.getByRole('button', { name: 'Гол команды Красные', exact: true }).click();
+  const goalSheet = page.getByRole('dialog', { name: 'Гол Красных', exact: true });
+  await goalSheet.getByRole('button', { name: 'Засчитать гол', exact: true }).click();
+  await expect(goalSheet).toHaveCount(0);
+  // The time is over, so «К следующей игре» waits in the action bar.
+  await page.getByRole('button', { name: 'К следующей игре', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Записать игру 1?', exact: true });
+  await dialog.getByRole('button', { name: 'Записать и перейти', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Игра 2', exact: true })).toBeVisible();
   await expect(phase(page)).toHaveText('Ждём старта');
@@ -145,7 +149,7 @@ test('a participant sees the running timer from the server and no controls', asy
   const [m, s] = (await digits(page).textContent())!.split(':').map(Number);
   expect(m * 60 + s).toBeLessThanOrEqual(325);
   expect(m * 60 + s).toBeGreaterThanOrEqual(318);
-  for (const name of ['Старт игры', 'Пауза', 'Продолжить', 'Внести результат']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  for (const name of ['Старт игры', 'Пауза', 'Продолжить', 'К следующей игре', 'Гол команды Красные']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Длительность игры' })).toHaveCount(0);
 
   const listen = page.getByRole('button', { name: 'Слышать сигналы', exact: true });

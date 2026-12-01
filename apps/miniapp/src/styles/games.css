@@ -211,3 +211,9 @@ body:has(.nav-shell) .match-screen:has(.game-current .match-action) { padding-bo
 .game-scorer-identity small .team-dot { width: 7px; height: 7px; margin-right: 5px; }
 .game-scorers-list > li + li { border-top-color: #ffffff14; }
 @media (prefers-contrast: more) { .game-kit { box-shadow: none; border: 2px solid currentColor; } }
+
+/* Games tab: while the game has a timer, «Открыть игру» shows its time; the live score takes the place of «VS». */
+.game-open-clock { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.game-open-clock svg { width: 16px; height: 16px; flex: 0 0 16px; }
+.game-live-score { flex-shrink: 0; font-size: 30px; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.game-live-score > span { margin: 0 4px; color: var(--blue-ink); }

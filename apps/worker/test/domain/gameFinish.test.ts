@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm';
+import type { GameLive } from '@altynka/core';
 import { events, matchReviews } from '../../src/db/schema';
 import { getEvent } from '../../src/domain/events';
-import { startGameSession } from '../../src/domain/gameStart';
+import { getGameProtocol, startGameSession } from '../../src/domain/gameStart';
+import { setGameLive } from '../../src/domain/gameLive';
 import { recordGameResult, finishGameSession } from '../../src/domain/games';
 import { closeBill, upsertBill } from '../../src/domain/bills';
 import { eventDetail, listEvents, matchArchive } from '../../src/domain/eventView';
@@ -55,4 +57,13 @@ test('played protocol cannot finish with nobody, open bill stays open after spor
   expect((await upsertBill(w.d,w.eventId,{receiverUserId:w.actorId,receiverKaspiPhone:'+77071234567',fieldAmount:12000,extras:[],participantSignupIds:w.ids},w.actorId)).kind).toBe('ok');
   expect((await finishGameSession(w.d,w.eventId,w.actorId,{requestId:'finish',expectedRevision:2},w.ids)).kind).toBe('ok');
   expect((await getEvent(w.d.db,w.eventId))?.status).toBe('billing');
+});
+
+test('finishing clears the live score', async () => {
+  const w=await gameFixture(); await startGameSession(w.d,w.eventId,w.actorId,{requestId:'start',expectedRevision:0});
+  const live: GameLive={gameSequence:1,updatedAt:w.d.now,runs:[[{signupId:null,assist:null,goals:1}],[]]};
+  expect((await setGameLive(w.d,w.eventId,live)).kind).toBe('ok');
+  expect((await finishGameSession(w.d,w.eventId,w.actorId,{requestId:'finish',expectedRevision:1},w.ids)).kind).toBe('ok');
+  expect((await getEvent(w.d.db,w.eventId))?.gameLiveJson).toBeNull();
+  expect((await getGameProtocol(w.d,w.eventId,true))?.live).toBeNull();
 });
