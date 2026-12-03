@@ -10,6 +10,7 @@ import { FakeSync } from '../fakes/fakeSync';
 import { db, seedUser, setMemberProfile } from '../helpers';
 import { groupCommand, makeTestBot } from '../bot/helpers';
 import { doSyncPort } from '../../src/sync/port';
+import { futureDate, futureTime } from '../futureClock';
 
 afterEach(() => __setTgClientForTests(null));
 
@@ -58,7 +59,7 @@ test('two-team delivery uses each match chat, local receiver and local subscript
 });
 
 test('a consumed alarm resumes after verified bot reconnection without duplicate reminders', async () => {
-  const kickoff = Date.parse('2026-12-01T16:00:00Z');
+  const kickoff = futureTime('16:00');
   let now = kickoff - 3 * 3600_000;
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
   try {
@@ -67,7 +68,7 @@ test('a consumed alarm resumes after verified bot reconnection without duplicate
     await setMemberProfile(u.id, { notificationsEnabled: true, pmAvailable: true });
     const tg = new FakeTg(); tg.members.add(501); __setTgClientForTests(tg);
     const d = { db: db(), now, sync: new FakeSync() };
-    const event = await createEvent(d, { communityId: c.id, createdBy: u.id, date: '2026-12-01', comment: null });
+    const event = await createEvent(d, { communityId: c.id, createdBy: u.id, date: futureDate(), comment: null });
     await joinEvent(d, event, u.id);
     await scheduleEvent(d, event, { startTime: '21:00', durationHours: 1, place: 'Поле' });
     const stub = env.EVENT_SYNC.get(env.EVENT_SYNC.idFromName(`event:${event}`));
