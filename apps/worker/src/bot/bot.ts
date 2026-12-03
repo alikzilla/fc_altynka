@@ -9,6 +9,7 @@ import { bindCommunity, communityByChat, confirmedMembership, ensureMembership, 
 import type { Env } from '../env';
 import type { SyncPort } from '../sync/port';
 import { makeTgClient } from '../telegram/client';
+import { registerMentionCommands } from './mentions';
 import { registerPrivateCommands } from './private';
 import { joinAnswer, leaveAnswer } from './presentation';
 import { recordIncident } from '../ops/alerts';
@@ -62,6 +63,7 @@ export function createBot(env: Env, deps: BotDeps, botInfo?: UserFromGetMe): Bot
     }
   });
   registerPrivateCommands(bot, env, deps);
+  registerMentionCommands(bot, env, deps);
 
   bot.chatType(['group', 'supergroup']).command('bind', async ctx => {
     if (!ctx.from || ctx.from.is_bot || ctx.message.sender_chat) return void await ctx.reply('Отправь /bind от своего личного аккаунта администратора.');

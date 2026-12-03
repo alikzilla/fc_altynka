@@ -50,7 +50,7 @@ export const groupCommand = (fromId: number, text: string, chatId = -100777): Up
     message_id: uid, date: 0, text,
     chat: { id: chatId, type: 'supergroup', title: 'Футбол' },
     from: { id: fromId, is_bot: false, first_name: 'Кто-то' },
-    entities: [{ type: 'bot_command', offset: 0, length: text.length }],
+    entities: [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }],
   },
 });
 
@@ -60,6 +60,6 @@ export const privateCommand = (fromId: number, text: string): Update => ({
     message_id: uid, date: 0, text,
     chat: { id: fromId, type: 'private', first_name: 'Кто-то' },
     from: { id: fromId, is_bot: false, first_name: 'Кто-то' },
-    entities: [{ type: 'bot_command', offset: 0, length: text.length }],
+    entities: [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }],
   },
 });
