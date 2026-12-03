@@ -279,7 +279,8 @@ describe('crown flag', () => {
     for (const w of groups) await mvpMatch(w, NOW - HOUR, w.a.id);
     await refreshCrowns(db(), NOW);
     expect(await crowned(groups[99].c.id)).toEqual([groups[99].a.id]);
-  });
+    // Seeding 100 groups takes 5–9 s on a CI runner; the default 5 s limit made it flaky.
+  }, 30_000);
 
   it('closing a vote early crowns its MVP at once', async () => {
     const w = await trio();
