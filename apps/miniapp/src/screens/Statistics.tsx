@@ -1,4 +1,4 @@
-import { formatRating, leaderboardValue, mergeLeaderboard, plural, rankLeaderboard, type LeaderboardBoard, type LeaderboardDto, type LeaderboardRowDto } from '@altynka/core';
+import { AVERAGE_BOARDS, AVERAGE_MIN_MEETINGS, formatLeaderboardAverage, formatRating, leaderboardValue, mergeLeaderboard, plural, rankLeaderboard, type LeaderboardBoard, type LeaderboardDto, type LeaderboardMode, type LeaderboardRowDto } from '@altynka/core';
 import { useState } from 'react';
 import { EmptyState, ErrorNote, Screen, useReveal } from '../components/ui';
 import { StatisticsSkeleton } from '../components/skeletons';
@@ -10,6 +10,8 @@ import { PlayerProfileSheet } from './PlayerProfile';
 
 export const BOARDS: [LeaderboardBoard, string][] = [['goals', 'Голы'], ['assists', 'Пасы'], ['points', 'Гол+пас'], ['games', 'Игры'], ['wins', 'Победы'], ['mvps', 'MVP']];
 
+const MODES: [LeaderboardMode, string][] = [['total', 'Всего'], ['average', 'За матч']];
+
 const MEDALS = ['gold', 'silver', 'bronze'] as const;
 
 export function Statistics() {
@@ -17,15 +19,24 @@ export function Statistics() {
   const { data, error, loading, reload } = useResource<LeaderboardDto>('/api/statistics');
   const [communityId, setCommunityId] = useState<number | null>(null);
   const [board, setBoard] = useState<LeaderboardBoard>('goals');
+  const [mode, setMode] = useState<LeaderboardMode>('total');
   const [opened, setOpened] = useState<number | null>(null);
   const reveal = useReveal(loading && !data);
   const groups = data?.groups ?? [];
   // A group the person has just left must not keep an empty filter selected.
   const selected = groups.some(g => g.community.id === communityId) ? communityId : null;
-  const rows = rankLeaderboard(mergeLeaderboard(groups, selected), board);
-  const podium = rows.length >= 3 ? rows.slice(0, 3) : [];
-  const value = (row: LeaderboardRowDto) => leaderboardValue(row, board) ?? '—';
-  const label = BOARDS.find(([key]) => key === board)![1];
+  // «За матч» есть только у голов и пасов; на других показателях выбор просто не действует.
+  const averages = AVERAGE_BOARDS.includes(board);
+  const effective: LeaderboardMode = averages ? mode : 'total';
+  const rows = rankLeaderboard(mergeLeaderboard(groups, selected), board, effective);
+  // Подиум без «—»: если у тройки лидеров нет значения, все остаются в таблице.
+  const top = rows.slice(0, 3);
+  const podium = top.length === 3 && top.every(row => leaderboardValue(row, board, effective) !== null) ? top : [];
+  const value = (row: LeaderboardRowDto) => {
+    const number = leaderboardValue(row, board, effective);
+    return number === null ? '—' : effective === 'average' ? formatLeaderboardAverage(number) : number;
+  };
+  const label = BOARDS.find(([key]) => key === board)![1] + (effective === 'average' ? ' за матч' : '');
   return <Screen title="Статистика" back="/">
     {groups.length > 1 && <div className="stat-groups" role="group" aria-label="Группа">
       <button type="button" className={`chip-btn ${selected === null ? 'on' : ''}`} aria-pressed={selected === null} onClick={() => setCommunityId(null)}>Все игроки</button>
@@ -35,6 +46,9 @@ export function Statistics() {
     <div className="tabs stat-boards" role="group" aria-label="Показатель">
       {BOARDS.map(([key, text]) => <button type="button" key={key} className={board === key ? 'on' : ''} aria-pressed={board === key} onClick={() => setBoard(key)}>{text}</button>)}
     </div>
+    {averages && <div className="tabs stat-mode" role="group" aria-label="Подсчёт">
+      {MODES.map(([key, text]) => <button type="button" key={key} className={mode === key ? 'on' : ''} aria-pressed={mode === key} onClick={() => setMode(key)}>{text}</button>)}
+    </div>}
     {loading && !data && <StatisticsSkeleton />}
     {error && <ErrorNote text="Не получилось загрузить статистику" retry={reload} />}
     {data && !rows.length && <EmptyState className={reveal} title="Статистики пока нет" text="Она появится после первого матча, где организатор записал результаты игр." />}
@@ -59,6 +73,7 @@ export function Statistics() {
       </li>)}
     </ol>}
     {rows.length > 0 && <p className="muted stat-note">Считаются короткие игры из протоколов матчей. Пасы записываются не с самого начала: у тех, чьи игры были раньше, стоит «—».</p>}
+    {rows.length > 0 && effective === 'average' && <p className="muted stat-note">Среднее за матч считается у тех, кто сыграл от {AVERAGE_MIN_MEETINGS} матчей. Пасы делятся только на матчи, где их записывали.</p>}
     {opened !== null && <PlayerProfileSheet key={opened} userId={opened} onClose={() => setOpened(null)} />}
   </Screen>;
 }

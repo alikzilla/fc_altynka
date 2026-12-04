@@ -18,6 +18,7 @@
 .stat-groups .chip-btn i { width: 8px; height: 8px; border-radius: 50%; }
 .tabs.stat-boards { display: flex; overflow-x: auto; scrollbar-width: none; }
 .stat-boards > * { flex: 1 0 auto; padding-inline: 14px; white-space: nowrap; }
+.tabs.stat-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stat-podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .stat-podium li { min-width: 0; }
 .stat-podium .first { order: 2; } .stat-podium .second { order: 1; } .stat-podium .third { order: 3; }

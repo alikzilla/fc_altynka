@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { leaderboardValue, mergeLeaderboard, rankLeaderboard, type LeaderboardDto, type LeaderboardRowDto } from '../src';
+import { formatLeaderboardAverage, leaderboardValue, mergeLeaderboard, rankLeaderboard, type LeaderboardDto, type LeaderboardRowDto } from '../src';
 
 const row = (userId: number, displayName: string, over: Partial<LeaderboardRowDto> = {}): LeaderboardRowDto =>
-  ({ userId, displayName, photoUrl: null, rating: 5, meetings: 1, games: 4, goals: 0, assists: 0, assistsTracked: true, wins: 0, mvps: 0, ...over });
+  ({ userId, displayName, photoUrl: null, rating: 5, meetings: 1, games: 4, goals: 0, assists: 0, assistsTracked: true, assistMeetings: 1, wins: 0, mvps: 0, ...over });
 const groups: LeaderboardDto['groups'] = [
   { community: { id: 1, title: 'A' }, players: [row(1, 'Алихан', { goals: 5, assists: 2, wins: 3 }), row(2, 'Дамир', { goals: 6, assists: 0, assistsTracked: false })] },
   { community: { id: 2, title: 'B' }, players: [row(1, 'Алихан', { goals: 2, assists: 1, games: 3, wins: 1, meetings: 2 }), row(3, 'Ернар', { goals: 6, assists: 4 })] },
@@ -38,4 +38,24 @@ test('the MVP board sums awards across groups and ranks by them', () => {
   ];
   const merged = mergeLeaderboard(awarded, null);
   expect(rankLeaderboard(merged, 'mvps').map(r => [r.userId, leaderboardValue(r, 'mvps')])).toEqual([[7, 3], [8, 2]]);
+});
+
+test('per-match averages divide assists only by matches where they were recorded and need three matches', () => {
+  const rows = [
+    row(1, 'Алихан', { meetings: 4, goals: 6, assists: 3, assistMeetings: 3 }),
+    row(2, 'Дамир', { meetings: 2, goals: 8, assists: 4, assistMeetings: 2 }),
+    row(3, 'Ернар', { meetings: 5, goals: 5, assists: 0, assistsTracked: false, assistMeetings: 0 }),
+  ];
+  const merged = mergeLeaderboard([{ community: { id: 1, title: 'A' }, players: rows.slice(0, 1) }, { community: { id: 2, title: 'B' }, players: rows.slice(0, 1) }], null);
+  expect(merged[0]).toMatchObject({ meetings: 8, assistMeetings: 6 });
+  expect(leaderboardValue(rows[0], 'goals', 'average')).toBe(1.5);
+  expect(leaderboardValue(rows[0], 'assists', 'average')).toBe(1);
+  expect(leaderboardValue(rows[0], 'points', 'average')).toBe(2.5);
+  expect(leaderboardValue(rows[1], 'goals', 'average')).toBeNull();
+  expect(leaderboardValue(rows[2], 'assists', 'average')).toBeNull();
+  expect(leaderboardValue(rows[2], 'points', 'average')).toBe(1);
+  expect(leaderboardValue(rows[0], 'wins', 'average')).toBe(0);
+  expect(rankLeaderboard(rows, 'goals', 'average').map(r => r.userId)).toEqual([1, 3, 2]);
+  expect(rankLeaderboard(rows, 'goals').map(r => r.userId)).toEqual([2, 1, 3]);
+  expect(formatLeaderboardAverage(4 / 3)).toBe('1,33');
 });

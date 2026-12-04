@@ -37,8 +37,10 @@ export async function leaderboard(db: Db, groups: { id: number; title: string }[
     players: played.filter(m => m.communityId === community.id).flatMap(m => {
       const person = people.get(m.userId);
       if (!person) return [];
-      const { meetings, games, goals, assists, assistsTracked, wins } = aggregatePlayerStatistics(summaries.get(`${community.id}:${m.userId}`)!);
-      return [{ userId: m.userId, displayName: person.displayName, photoUrl: person.photoUrl ?? null, rating: person.rating.value, meetings, games, goals, assists, assistsTracked, wins, mvps: mvps.get(`${community.id}:${m.userId}`) ?? 0 }];
+      const rows = summaries.get(`${community.id}:${m.userId}`)!;
+      const { meetings, games, goals, assists, assistsTracked, wins } = aggregatePlayerStatistics(rows);
+      const assistMeetings = rows.filter(r => r.assistsTracked).length;
+      return [{ userId: m.userId, displayName: person.displayName, photoUrl: person.photoUrl ?? null, rating: person.rating.value, meetings, games, goals, assists, assistsTracked, assistMeetings, wins, mvps: mvps.get(`${community.id}:${m.userId}`) ?? 0 }];
     }).sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru') || a.userId - b.userId),
   })) };
 }
