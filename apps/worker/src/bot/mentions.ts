@@ -10,7 +10,7 @@ import type { Env } from '../env';
 import { timeRange } from '../render/eventMessage';
 import { signupOpen } from '../render/personal';
 import { loadEventView } from '../sync/parts';
-import { makeTgClient } from '../telegram/client';
+import { classifyTgError, makeTgClient, TgRateLimited } from '../telegram/client';
 import type { BotDeps } from './bot';
 
 export interface Mentioned { tgId: number; username: string | null; displayName: string }
@@ -20,8 +20,11 @@ export const mention = (p: Mentioned): string => p.username
   ? `@${escapeHtml(p.username)}`
   : `<a href="tg://user?id=${p.tgId}">${escapeHtml(p.displayName)}</a>`;
 
-/** Упоминаний в одном сообщении: длинный список уходит несколькими сообщениями. */
-export const MENTIONS_PER_MESSAGE = 25;
+/**
+ * Упоминаний в одном сообщении. Telegram уведомляет и ставит «@» в списке чатов только первым пяти
+ * упомянутым, остальные видят тег без уведомления, поэтому длинный список уходит несколькими сообщениями.
+ */
+export const MENTIONS_PER_MESSAGE = 5;
 const NOTE_LIMIT = 300;
 
 /** Заголовок идёт в первое сообщение, упоминания делятся на части по MENTIONS_PER_MESSAGE. */
@@ -56,9 +59,7 @@ export function registerMentionCommands(bot: Bot, env: Env, deps: BotDeps): void
       if (!ctx.from || ctx.from.is_bot || ctx.message.sender_chat) return void await ctx.reply('Отправь команду от своего личного аккаунта.');
       const caller = await upsertTgUser(deps.db, ctx.from, deps.now());
       const membership = await confirmedMembership(deps.db, makeTgClient(env), community, caller, deps.now(), env.ADMIN_TG_ID);
-      if (!membership || membership.role !== 'organizer' && !membership.telegramAdmin) {
-        return void await ctx.reply('Звать игроков могут организаторы и администраторы группы.');
-      }
+      if (!membership) return void await ctx.reply('Звать игроков могут участники группы.');
       const note = ctx.match.trim().slice(0, NOTE_LIMIT);
       const everyone = (await members(community.id)).filter(p => p.userId !== caller.id);
 
@@ -96,11 +97,20 @@ export function registerMentionCommands(bot: Bot, env: Env, deps: BotDeps): void
       const header = note ? `${title}\n${escapeHtml(note)}` : title;
       const messages = mentionMessages(header, people);
       for (const [i, text] of messages.entries()) {
-        await ctx.reply(text, {
-          parse_mode: 'HTML',
-          link_preview_options: { is_disabled: true },
-          ...(keyboard && i === messages.length - 1 ? { reply_markup: keyboard } : {}),
-        });
+        try {
+          await ctx.reply(text, {
+            parse_mode: 'HTML',
+            link_preview_options: { is_disabled: true },
+            ...(keyboard && i === messages.length - 1 ? { reply_markup: keyboard } : {}),
+          });
+        } catch (e) {
+          // A bot may send ~20 messages a minute to one group; waiting out the limit would outlast the webhook.
+          if (classifyTgError(e) instanceof TgRateLimited) {
+            console.warn(`mentions: flood limit in chat ${ctx.chat.id}, sent ${i} of ${messages.length}`);
+            return;
+          }
+          throw e;
+        }
       }
     });
   }
