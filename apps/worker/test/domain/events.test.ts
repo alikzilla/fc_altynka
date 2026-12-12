@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { events } from '../../src/db/schema';
 import {
-  addGuest, cancelEvent, createEvent, joinEvent, leaveEvent, loadQueue, removeSignup, scheduleEvent,
+  addGuest, cancelEvent, createEvent, joinEvent, leaveEvent, loadQueue, moveEvent, removeSignup, scheduleEvent,
   type Deps,
 } from '../../src/domain/events';
 import { MAX_GUESTS_PER_PLAYER } from '@altynka/core';
@@ -110,9 +110,43 @@ test('saving the same schedule again emits no notice; editing carries the origin
   await scheduleEvent(d, ev, first);
   expect(d.sync.calls).toHaveLength(calls);
   await scheduleEvent(d, ev, { ...first, startTime: '22:00' });
-  expect(lastReq().notices).toContainEqual({ kind: 'scheduled', previous: first });
+  expect(lastReq().notices).toContainEqual({ kind: 'scheduled', previous: { date: '2026-11-07', ...first } });
 });
 
+
+test('moving a collecting match changes only the day and tells what it was', async () => {
+  const ev = await seedEvent();
+  const [u] = await seedUsers(1);
+  await joinEvent(d, ev, u.id);
+  expect(await moveEvent(d, ev, '2026-11-08')).toBe('ok');
+  const [row] = await d.db.select().from(events).where(eq(events.id, ev));
+  expect(row).toMatchObject({ date: '2026-11-08', status: 'collecting', startTime: null });
+  expect(lastReq()).toEqual({ parts: ['event'], notices: [{ kind: 'scheduled', previous: { date: '2026-11-07', startTime: null, durationHours: null, place: null } }] });
+  expect((await loadQueue(d.db, ev)).main.map(s => s.userId)).toEqual([u.id]);
+  const calls = d.sync.calls.length;
+  expect(await moveEvent(d, ev, '2026-11-08')).toBe('ok');
+  expect(d.sync.calls).toHaveLength(calls);
+});
+
+test('a scheduled match moves with its time; past days and started or cancelled matches are refused', async () => {
+  const ev = await seedEvent();
+  await scheduleEvent(d, ev, { startTime: '21:00', durationHours: 1, place: 'Поле' });
+  const late = { ...d, now: Date.parse('2026-11-07T15:30:00Z') }; // 21:30 в Алматы
+  expect(await moveEvent(late, ev, '2026-11-06')).toBe('past_date');
+  expect(await moveEvent(d, ev, '2026-11-14')).toBe('ok');
+  expect(lastReq().notices).toEqual([{ kind: 'scheduled', previous: { date: '2026-11-07', startTime: '21:00', durationHours: 1, place: 'Поле' } }]);
+  const [row] = await d.db.select().from(events).where(eq(events.id, ev));
+  expect(row).toMatchObject({ date: '2026-11-14', startTime: '21:00', status: 'scheduled' });
+  const other = await seedEvent();
+  await scheduleEvent(d, other, { startTime: '20:00', durationHours: 1, place: null });
+  expect(await moveEvent({ ...d, now: Date.parse('2026-11-07T10:00:00Z') }, other, '2026-11-07')).toBe('ok');
+  await d.db.update(events).set({ date: '2026-11-08' }).where(eq(events.id, other));
+  // Сегодня, но время начала уже прошло.
+  expect(await moveEvent({ ...d, now: Date.parse('2026-11-07T16:00:00Z') }, other, '2026-11-07')).toBe('past_start');
+  await cancelEvent(d, other);
+  expect(await moveEvent(d, other, '2026-11-21')).toBe('closed');
+  expect(await moveEvent(d, 9999, '2026-11-21')).toBe('not_found');
+});
 
 test('guest queues like a player; inviter or organizer can remove, others cannot', async () => {
   const ev = await seedEvent();

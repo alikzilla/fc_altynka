@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { feedPosts, users } from '../../src/db/schema';
-import { cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, scheduleEvent } from '../../src/domain/events';
+import { cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, scheduleEvent } from '../../src/domain/events';
 import { awardsToPublish, hideFeedPost, listFeed, setFeedReaction } from '../../src/domain/feed';
 import { env } from 'cloudflare:test';
 import { startGameSession } from '../../src/domain/gameStart';
@@ -37,6 +37,18 @@ test('news before the match: signup, time, teams; a new time replaces the old wo
   expect(after).toHaveLength(1);
   expect(after[0].text).toContain('21:30');
   expect(after[0].createdAt).toBe(w.d.now);
+});
+
+test('moving a match rewrites the dates in its pre-match news and keeps their order', async () => {
+  const w = await gameFixture(2);
+  w.d.now = Date.parse('2026-11-08T05:00:00Z');
+  const before = await feed(w);
+  expect(await moveEvent(w.d, w.eventId, '2026-11-15')).toBe('ok');
+  const after = await feed(w);
+  expect(after.map(p => [p.kind, p.createdAt, p.eventDate])).toEqual(before.map(p => [p.kind, p.createdAt, '2026-11-15']));
+  for (const p of after) expect(p.text).not.toMatch(/8 ноября|воскресенье, 8/i);
+  expect(after.find(p => p.kind === 'signup_open')!.text).toMatch(/15 ноября/);
+  expect(after.find(p => p.kind === 'scheduled')!.text).toContain('20:00');
 });
 
 test('«состав собран» appears when the main squad fills and leaves with the first free place', async () => {

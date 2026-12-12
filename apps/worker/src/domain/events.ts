@@ -1,10 +1,10 @@
 import { guardRosterMutation } from './rosterGuard';
-import { demotedIds, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
+import { demotedIds, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, todayAlmaty, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, events, memberships, signups, teamAssignments, type EventRow, type SignupRow } from '../db/schema';
 import type { Notice, SyncPort } from '../sync/port';
-import { clearEventFeed, feedSafely, publishUpcomingPost, refreshSquadPost } from './feed';
+import { clearEventFeed, feedSafely, publishUpcomingPost, refreshSquadPost, refreshUpcomingPosts } from './feed';
 
 export interface Deps {
   db: Db;
@@ -251,8 +251,26 @@ async function scheduleEventUnsafe(
     })
     .where(eq(events.id, eventId));
   const after = await loadQueue(d.db, eventId);
-  await syncEvent(d, eventId, [{ kind: 'scheduled', ...(ev.status === 'scheduled' ? { previous: { startTime: ev.startTime, durationHours: ev.durationHours, place: ev.place } } : {}) }, ...movesNotices(before, after)]);
+  await syncEvent(d, eventId, [{ kind: 'scheduled', ...(ev.status === 'scheduled' ? { previous: { date: ev.date, startTime: ev.startTime, durationHours: ev.durationHours, place: ev.place } } : {}) }, ...movesNotices(before, after)]);
   await feedSafely(() => publishUpcomingPost(d, eventId, 'scheduled'));
+  return 'ok';
+}
+
+/** Перенос на другой день: время, поле и запись остаются, участники получают «Матч перенесён». */
+async function moveEventUnsafe(d: Deps, eventId: number, date: string): Promise<'ok' | 'not_found' | 'closed' | 'past_date' | 'past_start'> {
+  const ev = await getEvent(d.db, eventId);
+  if (!ev) return 'not_found';
+  if (isClosed(ev, d.now)) return 'closed';
+  if (ev.date === date) return 'ok';
+  if (date < todayAlmaty(new Date(d.now))) return 'past_date';
+  if (ev.startTime) {
+    const start = matchStartsAt({ date, startTime: ev.startTime });
+    if (start === null || start <= d.now) return 'past_start';
+  }
+  const changed = await d.db.update(events).set({ date }).where(and(eq(events.id, eventId), eq(events.date, ev.date))).returning({ id: events.id });
+  if (!changed.length) return 'closed';
+  await syncEvent(d, eventId, [{ kind: 'scheduled', previous: { date: ev.date, startTime: ev.startTime, durationHours: ev.durationHours, place: ev.place } }]);
+  await feedSafely(() => refreshUpcomingPosts(d, eventId));
   return 'ok';
 }
 
@@ -272,4 +290,5 @@ export const leaveEvent = (...args: Parameters<typeof leaveEventUnsafe>): Return
 export const addGuest = (...args: Parameters<typeof addGuestUnsafe>): ReturnType<typeof addGuestUnsafe> => guardRosterMutation(() => addGuestUnsafe(...args), { kind: 'closed' } as Awaited<ReturnType<typeof addGuestUnsafe>>);
 export const removeSignup = (...args: Parameters<typeof removeSignupUnsafe>): ReturnType<typeof removeSignupUnsafe> => guardRosterMutation(() => removeSignupUnsafe(...args), 'closed' as Awaited<ReturnType<typeof removeSignupUnsafe>>);
 export const scheduleEvent = (...args: Parameters<typeof scheduleEventUnsafe>): ReturnType<typeof scheduleEventUnsafe> => guardRosterMutation(() => scheduleEventUnsafe(...args), 'closed' as Awaited<ReturnType<typeof scheduleEventUnsafe>>);
+export const moveEvent = (...args: Parameters<typeof moveEventUnsafe>): ReturnType<typeof moveEventUnsafe> => guardRosterMutation(() => moveEventUnsafe(...args), 'closed' as Awaited<ReturnType<typeof moveEventUnsafe>>);
 export const cancelEvent = (...args: Parameters<typeof cancelEventUnsafe>): ReturnType<typeof cancelEventUnsafe> => guardRosterMutation(() => cancelEventUnsafe(...args), 'closed' as Awaited<ReturnType<typeof cancelEventUnsafe>>);

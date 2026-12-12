@@ -27,6 +27,19 @@ test('player cannot create events or schedule', async () => {
   expect(r.status).toBe(403);
 });
 
+test('organizer moves a match to another day; players cannot, past days are refused', async () => {
+  const id = await newEvent();
+  const post = (as: typeof w.org, date: unknown) => apiRequest(`/api/events/${id}/date`, { method: 'POST', as, body: { date } });
+  expect((await post(w.player, '2026-11-08')).status).toBe(403);
+  expect((await post(w.org, '2026-11-06')).status).toBe(400);
+  expect((await post(w.org, '8 ноября')).status).toBe(400);
+  const r = await post(w.org, '2026-11-08');
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({ kind: 'ok' });
+  expect(((await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto).date).toBe('2026-11-08');
+  expect((await apiRequest('/api/events/999999/date', { method: 'POST', as: w.org, body: { date: '2026-11-08' } })).status).toBe(404);
+});
+
 test('player gets no levels in event detail, organizer does', async () => {
   const id = await newEvent();
   await apiRequest(`/api/events/${id}/join`, { method: 'POST', as: w.player });

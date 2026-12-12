@@ -89,6 +89,24 @@ export async function publishUpcomingPost(d: Deps, eventId: number, kind: FeedUp
     : insert.onConflictDoNothing());
 }
 
+/** A moved match rewrites the dates in its pre-match news, keeping each post's place in the feed. */
+export async function refreshUpcomingPosts(d: Deps, eventId: number): Promise<void> {
+  const ev = await event(d.db, eventId);
+  if (!ev || !registrationOpen(ev, d.now)) return;
+  const posts = await d.db.select({ id: feedPosts.id, kind: feedPosts.kind }).from(feedPosts)
+    .where(and(eq(feedPosts.eventId, eventId), inArray(feedPosts.kind, [...FEED_UPCOMING_KINDS])));
+  if (!posts.length) return;
+  const recent = await recentVariants(d.db, ev.communityId, eventId);
+  const [first, ...rest] = posts.map(p => {
+    const draft = composeUpcomingPost(p.kind as FeedUpcomingKind, {
+      eventId, date: ev.date, startTime: ev.startTime, place: ev.place, limit: ev.baseLimit, teamCount: ev.teamCount,
+      colors: ev.teamColors ? JSON.parse(ev.teamColors) as string[] : null, recent,
+    });
+    return d.db.update(feedPosts).set({ text: draft.text, variant: draft.variant, highlightsJson: JSON.stringify(draft.highlights) }).where(eq(feedPosts.id, p.id));
+  });
+  await d.db.batch([first, ...rest]);
+}
+
 /** «Состав собран» lives only while the main squad is really full and signup is still open. */
 export async function refreshSquadPost(d: Deps, eventId: number): Promise<void> {
   const ev = await event(d.db, eventId);

@@ -1,5 +1,6 @@
 export type Part = 'event' | 'teams' | 'bill';
-export interface ScheduleSnapshot { startTime: string | null; durationHours: 1 | 2 | null; place: string | null; }
+/** Детали до изменения. date нет в уведомлениях, сохранённых до появления переноса дня. */
+export interface ScheduleSnapshot { date?: string; startTime: string | null; durationHours: 1 | 2 | null; place: string | null; }
 
 export type Notice =
   | { kind: 'promoted'; signupIds: number[] }
