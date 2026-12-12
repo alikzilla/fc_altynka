@@ -37,6 +37,9 @@ test('organizer moves a match to another day; players cannot, past days are refu
   expect(r.status).toBe(200);
   expect(await r.json()).toEqual({ kind: 'ok' });
   expect(((await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto).date).toBe('2026-11-08');
+  await apiRequest(`/api/events/${id}/cancel`, { method: 'POST', as: w.org });
+  const closed = await post(w.org, '2026-11-09');
+  expect([closed.status, await closed.json()]).toEqual([409, { error: 'closed' }]);
   expect((await apiRequest('/api/events/999999/date', { method: 'POST', as: w.org, body: { date: '2026-11-08' } })).status).toBe(404);
 });
 
@@ -80,6 +83,8 @@ test('schedule validates time and duration', async () => {
   const post = (body: unknown) => apiRequest(`/api/events/${id}/schedule`, { method: 'POST', as: w.org, body });
   expect((await post({ startTime: '25:00', durationHours: 2 })).status).toBe(400);
   expect((await post({ startTime: '21:00', durationHours: 3 })).status).toBe(400);
+  const past = await post({ startTime: '09:00', durationHours: 1 });
+  expect([past.status, await past.json()]).toEqual([409, { error: 'past_start' }]);
   expect((await post({ startTime: '21:00', durationHours: 2, place: '  Шанырак ' })).status).toBe(200);
   const d = (await (await apiRequest(`/api/events/${id}`, { as: w.org })).json()) as EventDetailDto;
   expect(d).toMatchObject({ status: 'scheduled', startTime: '21:00', durationHours: 2, place: 'Шанырак', limit: 15 });
