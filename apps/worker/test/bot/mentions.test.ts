@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { mention, mentionMessages } from '../../src/bot/mentions';
+import { MENTIONS_PER_MESSAGE, mention, mentionMessages } from '../../src/bot/mentions';
 import { memberships, users } from '../../src/db/schema';
 import { createEvent, joinEvent } from '../../src/domain/events';
 import { __setTgClientForTests } from '../../src/telegram/client';
@@ -91,12 +91,45 @@ test('/signed without an active match says so', async () => {
   expect(sent(t).map(m => m.text)).toEqual(['Активных матчей нет.']);
 });
 
-test('a regular player cannot call everyone', async () => {
+test('Telegram notifies only the first five mentions, so each message carries at most five', async () => {
+  expect(MENTIONS_PER_MESSAGE).toBe(5);
+  for (let i = 0; i < 12; i++) await player(`Игрок ${String(i).padStart(2, '0')}`, 700 + i, `p${i}`);
+  const t = makeTestBot();
+  await t.bot.handleUpdate(groupCommand(501, '/all', CHAT));
+  const texts = sent(t).map(m => String(m.text));
+  expect(texts).toHaveLength(3);
+  expect(texts.map(text => (text.match(/@p\d+/g) ?? []).length)).toEqual([5, 5, 2]);
+  expect(texts[0]).toContain('Общий сбор');
+});
+
+test('a regular player can call everyone too', async () => {
   await player('Арман', 601, 'arman');
   await player('Берик', 602, 'berik');
   const t = makeTestBot();
   await t.bot.handleUpdate(groupCommand(601, '/all', CHAT));
-  expect(sent(t).map(m => m.text)).toEqual(['Звать игроков могут организаторы и администраторы группы.']);
+  const [msg] = sent(t);
+  expect(msg.text).toContain('@berik');
+  expect(msg.text).toContain('@org_501');
+  expect(msg.text).not.toContain('@arman');
+});
+
+test('someone who is not in the group cannot call players', async () => {
+  await player('Арман', 601, 'arman');
+  const t = makeTestBot();
+  await t.bot.handleUpdate(groupCommand(888, '/all', CHAT));
+  expect(sent(t).map(m => m.text)).toEqual(['Звать игроков могут участники группы.']);
+});
+
+test('a Telegram flood limit stops the list instead of failing the update', async () => {
+  for (let i = 0; i < 12; i++) await player(`Игрок ${String(i).padStart(2, '0')}`, 700 + i, `p${i}`);
+  const t = makeTestBot();
+  let n = 0;
+  t.bot.api.config.use(async (prev, method, payload, signal) => {
+    if (method === 'sendMessage' && ++n === 2) return { ok: false, error_code: 429, description: 'Too Many Requests: retry after 30', parameters: { retry_after: 30 } } as never;
+    return prev(method, payload, signal);
+  });
+  await expect(t.bot.handleUpdate(groupCommand(501, '/all', CHAT))).resolves.toBeUndefined();
+  expect(n).toBe(2);
 });
 
 test('a group admin who is not an organizer can call everyone', async () => {
