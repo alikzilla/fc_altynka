@@ -134,7 +134,8 @@ test('organizer screens and their sheets never scroll sideways with long names a
   await visit(page, '/event/1');
   await sheet(page, page.getByRole('button', { name: `Действия: ${name(2)}` }), name(2));
   await close(page);
-  await sheet(page, page.getByRole('button', { name: 'Действия матча' }), 'Действия матча');
+  const menu = await sheet(page, page.getByRole('button', { name: 'Действия матча' }), 'Действия матча');
+  await sheet(page, menu.getByRole('button', { name: 'Перенести на другой день' }), 'Перенести матч');
   await close(page);
   await visit(page, '/event/1/schedule');
   const venue = page.getByRole('button', { name: /площадк|Место/i }).first();

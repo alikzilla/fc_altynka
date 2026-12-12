@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import {
-  addGuest, canManage, cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, removeSignup, scheduleEvent,
+  addGuest, canManage, cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
 } from '../domain/events';
 import { activeMemberships, confirmedMembership, effectiveRole, getCommunity } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
@@ -115,9 +115,18 @@ eventsApi.post(
     if (id === null) return c.json({ error: 'not_found' }, 404);
     const v = c.req.valid('json');
     const r = await scheduleEvent(c.get('deps'), id, { startTime: v.startTime, durationHours: v.durationHours, place: v.place || null, limit: v.limit ?? limitFor(v.durationHours) });
-    return c.json({ kind: r }, statusFor(r));
+    // Мини-апп читает причину отказа из error.
+    return c.json(r === 'ok' ? { kind: r } : { error: r }, statusFor(r));
   },
 );
+
+eventsApi.post('/events/:id/date', requireRole('organizer'), body(z.object({ date: z.iso.date() }).strict()), async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  const r = await moveEvent(c.get('deps'), id, c.req.valid('json').date);
+  if (r === 'past_date') return c.json({ error: 'past_date' }, 400);
+  return c.json(r === 'ok' ? { kind: r } : { error: r }, statusFor(r));
+});
 
 eventsApi.post('/events/:id/cancel', requireRole('organizer'), async c => {
   const id = await ownEvent(c);

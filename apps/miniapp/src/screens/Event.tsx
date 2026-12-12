@@ -14,6 +14,7 @@ import { matchOrigin } from '../lib/navHistory';
 import { Icon } from '../components/Icon';
 import { GroupTag } from '../components/GroupTag';
 import { ActionSheet } from '../components/ActionSheet';
+import { MoveDateSheet } from '../components/MoveDateSheet';
 import { ConfirmButton, ErrorNote, Screen, Sk, useReveal, useToast } from '../components/ui';
 import { EventSkeleton, EventTabSkeleton } from '../components/skeletons';
 import { useResource } from '../hooks/useResource';
@@ -50,6 +51,7 @@ export function Event() {
   const phaseTab: Tab = !ev ? 'list' : ev.status === 'billing' ? 'bill' : ev.protocolVersion === 1 && (ev.status === 'playing' || ev.status === 'closed') && ev.startedAt != null ? 'games' : 'list';
   const tab: Tab = TABS.some(([key]) => key === requestedTab) ? requestedTab as Tab : phaseTab;
   const [menu, setMenu] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   useEffect(() => {
@@ -121,8 +123,10 @@ export function Event() {
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className={`tab-panel ${reveal}`}><Suspense fallback={<EventTabSkeleton tab={tab} />}>{View && <View key={`${id}-${tab}`} ev={ev} reload={reload} actionBlocked={actionBlocked} />}</Suspense></div>
       {menu && manage && <ActionSheet title="Действия матча" onClose={() => setMenu(false)} busy={busy}>
         <Link className="sheet-action" href={`/event/${ev.id}/schedule`} aria-disabled={busy} tabIndex={busy ? -1 : 0} onClick={e => { if (busy) e.preventDefault(); else setMenu(false); }}>{ev.status === 'scheduled' ? 'Изменить время и поле' : 'Назначить матч'}<Icon name="arrow" /></Link>
+        <button type="button" className="sheet-action" disabled={busy} onClick={() => { setMenu(false); setMoving(true); }}>Перенести на другой день<Icon name="arrow" /></button>
         <ConfirmButton className="sheet-action danger-text" label="Отменить матч" confirmLabel="Точно отменить матч?" disabled={busy} onConfirm={cancel} />
       </ActionSheet>}
+      {moving && manage && <MoveDateSheet ev={ev} onClose={() => setMoving(false)} onMoved={reload} />}
     </>}
   </Screen>;
 }
