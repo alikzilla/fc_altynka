@@ -5,7 +5,7 @@ import type { Db } from '../db/client';
 import { billLines, communities, memberships, users, type UserRow } from '../db/schema';
 import { billDto, getBill, markPaid } from '../domain/bills';
 import { getEvent, joinEvent, leaveEvent, type Deps } from '../domain/events';
-import { bindCommunity, communityByChat, confirmedMembership, ensureMembership, moveCommunityChat, upsertTgUser } from '../domain/members';
+import { bindCommunity, communityByChat, confirmedMembership, ensureMembership, moveCommunityChat, renameCommunity, upsertTgUser } from '../domain/members';
 import type { Env } from '../env';
 import type { SyncPort } from '../sync/port';
 import { makeTgClient } from '../telegram/client';
@@ -61,6 +61,13 @@ export function createBot(env: Env, deps: BotDeps, botInfo?: UserFromGetMe): Bot
       await recordIncident(deps.db, 'bot_update_failed', message, deps.now());
       if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: 'Не получилось. Попробуй ещё раз.' }).catch(() => {});
     }
+  });
+  // Every group update carries the chat's current title: a rename (`new_chat_title`) or one missed earlier is picked up
+  // here, so the mini app and the bot's messages show the group's name as it is in Telegram now.
+  bot.use(async (ctx, next) => {
+    const chat = ctx.chat;
+    if ((chat?.type === 'group' || chat?.type === 'supergroup') && chat.title) await renameCommunity(deps.db, chat.id, chat.title);
+    await next();
   });
   registerPrivateCommands(bot, env, deps);
   registerMentionCommands(bot, env, deps);
