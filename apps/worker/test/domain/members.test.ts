@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { users } from '../../src/db/schema';
-import { effectiveRole, ensureMembership, upsertTgUser } from '../../src/domain/members';
+import { bindCommunity, effectiveRole, ensureMembership, getCommunity, refreshCommunityTitles, upsertTgUser } from '../../src/domain/members';
+import { FakeTg } from '../fakes/fakeTg';
 import { db, seedCommunity } from '../helpers';
 
 test('upsertTgUser sets default display name once and never overwrites a custom one', async () => {
@@ -28,4 +29,17 @@ test('a new user keeps the plain Telegram name, no numbering', async () => {
   const b = await upsertTgUser(db(), { id: 8, first_name: 'данияр' }, 1);
   expect(a.displayName).toBe('Данияр');
   expect(b.displayName).toBe('данияр');
+});
+
+test('hourly title refresh takes the current Telegram title and skips groups the bot no longer sees', async () => {
+  const a = await seedCommunity();
+  const b = await bindCommunity(db(), -100600, 'Старая');
+  const tg = new FakeTg();
+  tg.titles.set(-100500, 'Алтынка по средам');
+  const hour = Date.UTC(2026, 11, 14, 10, 0);
+  expect(await refreshCommunityTitles(db(), tg, hour + 7 * 60_000)).toBe(0);
+  expect((await getCommunity(db(), a.id))!.title).toBe('Футбол');
+  expect(await refreshCommunityTitles(db(), tg, hour + 60_000)).toBe(1);
+  expect((await getCommunity(db(), a.id))!.title).toBe('Алтынка по средам');
+  expect((await getCommunity(db(), b.id))!.title).toBe('Старая');
 });

@@ -6,6 +6,7 @@ export class FakeTg implements TgClient {
   edited: { chatId: number; messageId: number; html: string; keyboard?: InlineKeyboardMarkup }[] = [];
   pinned: { chatId: number; messageId: number }[] = [];
   members = new Set<number>();
+  titles = new Map<number, string>();
   admins = new Set<number>();
   chatMembers = new Map<number, Set<number>>();
   chatAdmins = new Map<number, Set<number>>();
@@ -38,5 +39,9 @@ export class FakeTg implements TgClient {
   async memberStatus(chatId: number, tgUserId: number): Promise<'admin' | 'member' | 'left'> {
     if ((this.chatAdmins.get(chatId) ?? this.admins).has(tgUserId)) return 'admin';
     return (this.chatMembers.get(chatId) ?? this.members).has(tgUserId) ? 'member' : 'left';
+  }
+  async chatTitle(chatId: number) {
+    this.maybeFail();
+    return this.titles.get(chatId) ?? null;
   }
 }

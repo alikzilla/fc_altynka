@@ -8,6 +8,8 @@ export interface TgClient {
   pinMessage(chatId: number, messageId: number): Promise<void>;
   isMember(chatId: number, tgUserId: number): Promise<boolean>;
   memberStatus(chatId: number, tgUserId: number): Promise<'admin' | 'member' | 'left'>;
+  /** Текущее название группы; null — бот её больше не видит. */
+  chatTitle(chatId: number): Promise<string | null>;
 }
 
 export class TgRateLimited extends Error {
@@ -88,6 +90,15 @@ class GrammyTgClient implements TgClient {
       return m.status === 'member' || (m.status === 'restricted' && m.is_member) ? 'member' : 'left';
     } catch (e) {
       if (e instanceof GrammyError && (e.error_code === 400 || e.error_code === 403)) return 'left';
+      translate(e);
+    }
+  }
+  async chatTitle(chatId: number): Promise<string | null> {
+    try {
+      const chat = await this.api.getChat(chatId);
+      return 'title' in chat && chat.title ? chat.title : null;
+    } catch (e) {
+      if (e instanceof GrammyError && (e.error_code === 400 || e.error_code === 403)) return null;
       translate(e);
     }
   }
