@@ -8,7 +8,8 @@ export type MergedNotice =
   | { kind: 'moves'; promoted: number[]; demoted: number[]; scheduled: boolean; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
   | { kind: 'announced' }
-  | { kind: 'reminder'; billId: number };
+  | { kind: 'reminder'; billId: number }
+  | { kind: 'added'; signupIds: number[]; byUserId: number };
 
 export function nextAlarmAt(now: number, lastSentAt: number | null): number {
   return Math.max(now + BURST_MS, (lastSentAt ?? -Infinity) + MIN_GAP_MS);
@@ -22,12 +23,14 @@ export function mergeNotices(pending: Notice[], mainIds: Set<number>): MergedNot
   let scheduled = false;
   let previous: ScheduleSnapshot | undefined;
   const reminders: number[] = [];
+  const added = new Map<number, number[]>();
   const announced = pending.some(n => n.kind === 'announced');
   for (const n of pending) {
     if (n.kind === 'promoted') n.signupIds.forEach(id => promoted.add(id));
     else if (n.kind === 'demoted') n.signupIds.forEach(id => demoted.add(id));
     else if (n.kind === 'scheduled') { if (!scheduled) previous = n.previous; scheduled = true; }
     else if (n.kind === 'reminder' && !reminders.includes(n.billId)) reminders.push(n.billId);
+    else if (n.kind === 'added') added.set(n.byUserId, [...new Set([...(added.get(n.byUserId) ?? []), ...n.signupIds])]);
   }
   const up = [...promoted].filter(id => mainIds.has(id) && !demoted.has(id));
   const down = [...demoted].filter(id => !mainIds.has(id) && !promoted.has(id));
@@ -35,6 +38,7 @@ export function mergeNotices(pending: Notice[], mainIds: Set<number>): MergedNot
   if (scheduled || up.length || down.length) out.push({ kind: 'moves', promoted: up, demoted: down, scheduled, ...(previous ? { previous } : {}) });
   if (announced) out.push({ kind: 'announced' });
   for (const billId of reminders) out.push({ kind: 'reminder', billId });
+  for (const [byUserId, signupIds] of added) out.push({ kind: 'added', signupIds, byUserId });
   return out;
 }
 

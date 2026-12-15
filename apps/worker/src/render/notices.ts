@@ -7,7 +7,8 @@ export type OutNotice =
   | { kind: 'moves'; promoted: PersonView[]; demoted: PersonView[]; scheduled: boolean; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
   | { kind: 'announced' }
-  | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> };
+  | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> }
+  | { kind: 'added'; people: PersonView[]; byName: string };
 
 /** Отметка человека; для гостя отмечается пригласивший. */
 export function personMention(p: PersonView): string {
@@ -41,6 +42,7 @@ export function renderNotice(n: OutNotice, v: EventView): string {
   switch (n.kind) {
     // Группа уже видит карточку матча: объявление уходит только лично.
     case 'announced':
+    case 'added':
       return '';
     case 'cancelled':
       return `<b>Матч отменён · ${date}</b>\nЗапись закрыта.`;

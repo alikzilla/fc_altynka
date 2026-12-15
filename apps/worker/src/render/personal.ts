@@ -34,6 +34,20 @@ export function personalMovement(env: LinkEnv, view: EventView, person: PersonVi
   };
 }
 
+/** Участника записал на матч другой человек. */
+export function personalAdded(env: LinkEnv, view: EventView, person: PersonView, byName: string): Rendered {
+  const inMain = view.main.some(p => p.signupId === person.signupId);
+  const position = (inMain ? view.main : view.reserve).findIndex(p => p.signupId === person.signupId) + 1;
+  const when = view.startTime && view.durationHours ? timeRange(view.startTime, view.durationHours) : 'Время пока не назначено';
+  return {
+    html: [...teamTitle(view), `<b>${escapeHtml(byName)} записал тебя на матч · ${formatDateRu(view.date)}</b>`,
+      `Ты ${inMain ? 'в основе' : 'в резерве'}, №${position}.`,
+      `${when}${view.place ? ` · ${escapeHtml(view.place)}` : ''}`, '',
+      'Не сможешь — открой матч и нажми «Не иду».'].join('\n'),
+    keyboard: { inline_keyboard: [[{ text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) }]] },
+  };
+}
+
 export function personalMatchReminder(env: LinkEnv, view: EventView, playing: boolean, guests: string[]): Rendered {
   return {
     html: [

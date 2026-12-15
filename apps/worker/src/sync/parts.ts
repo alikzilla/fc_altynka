@@ -108,5 +108,10 @@ export async function resolveNotice(db: Db, view: EventView, n: MergedNotice): P
   if (n.kind === 'reminder') return reminderResolver(db, n.billId);
   const all = [...view.main, ...view.reserve];
   const pick = (ids: number[]) => ids.map(id => all.find(p => p.signupId === id)).filter((p): p is PersonView => !!p);
+  // Кто успел выйти до отправки, сообщения не получает.
+  if (n.kind === 'added') {
+    const [by] = await db.select({ name: users.displayName }).from(users).where(eq(users.id, n.byUserId));
+    return { kind: 'added', people: pick(n.signupIds), byName: by?.name ?? 'Участник' };
+  }
   return { kind: 'moves', promoted: pick(n.promoted), demoted: pick(n.demoted), scheduled: n.scheduled && view.status === 'scheduled', ...(n.previous ? { previous: n.previous } : {}) };
 }

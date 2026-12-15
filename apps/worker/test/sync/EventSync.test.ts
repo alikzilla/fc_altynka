@@ -2,7 +2,7 @@ import { FUTURE_START, futureDate, futureTime } from '../futureClock';
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { events } from '../../src/db/schema';
-import { createEvent, joinEvent, leaveEvent, loadQueue, scheduleEvent, type Deps } from '../../src/domain/events';
+import { addMembers, createEvent, joinEvent, leaveEvent, loadQueue, scheduleEvent, type Deps } from '../../src/domain/events';
 import { __setTgClientForTests, TgRateLimited, TgRejected } from '../../src/telegram/client';
 import { FakeSync } from '../fakes/fakeSync';
 import { FakeTg } from '../fakes/fakeTg';
@@ -245,4 +245,20 @@ test('a network error keeps the part for a retry and still sends notices', async
   await runDurableObjectAlarm(stub()).catch(() => {});
   expect(tg.sent.at(-1)!.html).toContain('Игра назначена');
   expect(await runInDurableObject(stub(), (_i, st) => st.storage.get('dirty'))).toEqual(['event']);
+});
+
+test('an added player gets a private message, the group gets nothing new', async () => {
+  await stub().request(ev, { parts: ['event'] });
+  await runDurableObjectAlarm(stub());
+  const [adder, added, left] = await Promise.all([seedMember('Тимур'), seedMember('Айдос'), seedMember('Ерлан')]);
+  for (const u of [added, left]) { await setMemberProfile(u.id, { pmAvailable: true, notificationsEnabled: true }); tg.members.add(u.tgId); }
+  await addMembers(d, ev, adder.id, [added.id, left.id]);
+  await leaveEvent(d, ev, left.id);
+  const groupBefore = tg.sent.filter(m => m.chatId === -100500).length;
+  for (const c of d.sync.calls.filter(c => c.req.notices?.some(n => n.kind === 'added'))) await stub().request(ev, c.req);
+  await runDurableObjectAlarm(stub());
+  const personal = tg.sent.filter(m => m.chatId !== -100500);
+  expect(personal.map(m => m.chatId)).toEqual([added.tgId]);
+  expect(personal[0].html).toContain('Тимур записал тебя на матч');
+  expect(tg.sent.filter(m => m.chatId === -100500)).toHaveLength(groupBefore);
 });

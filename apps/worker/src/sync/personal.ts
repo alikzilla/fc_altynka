@@ -6,7 +6,7 @@ import { communityByChat } from '../domain/members';
 import type { Env } from '../env';
 import type { EventView, PersonView, Rendered } from '../render/eventMessage';
 import { scheduleChange, type OutNotice } from '../render/notices';
-import { AVAILABLE_NOTE, matchCard, personalCancelled, personalMovement, personalPayment, personalSchedule, placeIn, signupOpen } from '../render/personal';
+import { AVAILABLE_NOTE, matchCard, personalAdded, personalCancelled, personalMovement, personalPayment, personalSchedule, placeIn, signupOpen } from '../render/personal';
 import { getEvent } from '../domain/events';
 import { availabilityOn } from '../domain/availability';
 import { TgForbidden, TgMessageGone, TgRateLimited, TgRejected, type TgClient } from '../telegram/client';
@@ -139,6 +139,11 @@ export class PersonalDelivery {
       return n;
     }
     if (n.kind === 'announced') { await this.announce(view); return n; }
+    if (n.kind === 'added') {
+      if (view.status !== 'collecting' && view.status !== 'scheduled') return n;
+      for (const p of n.people) if (p.tgId !== null) await this.deliver(p.tgId, `pm:added:${p.signupId}`, personalAdded(this.env, view, p, n.byName));
+      return n;
+    }
     if (n.kind === 'moves') {
       if (view.status !== 'collecting' && view.status !== 'scheduled') return { ...n, promoted: [], demoted: [] };
       const route = async (people: PersonView[], promoted: boolean) => {
