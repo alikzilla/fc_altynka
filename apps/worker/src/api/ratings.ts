@@ -1,4 +1,4 @@
-import { MVP_PLACES, SKILLS, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, SKILLS, type ChemistryDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import { activeMemberships } from '../domain/members';
 import { canManage, getEvent } from '../domain/events';
 import { closeReview, finishMatch, matchReview, playerProfile, playerRatings, submitReview, submitReviewAwards } from '../domain/ratings';
 import { leaderboard } from '../domain/leaderboard';
+import { chemistry } from '../domain/chemistry';
 import { body, idParam } from './validate';
 
 export const ratingsApi = new Hono<AppEnv>();
@@ -52,6 +53,11 @@ ratingsApi.get('/statistics', async c => {
   const { db, now } = c.get('deps');
   const groups = await activeMemberships(db, c.env, c.get('user'));
   return c.json<LeaderboardDto>(await leaderboard(db, groups.map(g => g.community), now));
+});
+/** Связки, тройки и дуэли по тем же группам, что и таблица статистики. */
+ratingsApi.get('/statistics/chemistry', async c => {
+  const groups = await activeMemberships(c.get('deps').db, c.env, c.get('user'));
+  return c.json<ChemistryDto>(await chemistry(c.get('deps').db, groups.map(g => g.community)));
 });
 ratingsApi.get('/players/:userId', async c => {
   const userId = idParam(c.req.param('userId'));

@@ -1,4 +1,4 @@
-import type { LeaderboardDto, LeaderboardRowDto } from '@altynka/core';
+import type { ChemistryDto, LeaderboardDto, LeaderboardRowDto } from '@altynka/core';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Mock } from 'vitest';
@@ -14,9 +14,18 @@ const row = (userId: number, displayName: string, over: Partial<LeaderboardRowDt
 const first = { community: { id: 1, title: 'FC Altynka' }, players: [row(2, 'Игрок', { goals: 5, assists: 1 }), row(3, 'Дамир', { goals: 9, assistsTracked: false }), row(4, 'Ернар', { goals: 4, assists: 6 }), row(5, 'Тимур', { goals: 1 })] };
 const second = { community: { id: 2, title: 'Футбол по средам' }, players: [row(2, 'Игрок', { goals: 6, assists: 2 }), row(6, 'Бекзат', { goals: 3 })] };
 let data: LeaderboardDto;
+const record = (games: number, wins: number) => ({ meetings: 2, games, wins, draws: 0 });
+const boards = { links: [{ players: [3, 2] as [number, number], passes: [5, 2] as [number, number], together: record(10, 7) }],
+  trios: [{ players: [2, 3, 4] as [number, number, number], record: record(9, 6), winPercentage: 67 }],
+  duels: [{ players: [4, 5] as [number, number], wins: [5, 2] as [number, number], draws: 1, meetings: 3, games: 8 }] };
+const empty = { links: [], trios: [], duels: [] };
+let chemistry: ChemistryDto;
 beforeEach(() => {
   data = { groups: [first, second] };
-  (api.get as Mock).mockImplementation((path: string) => path === '/api/statistics' ? Promise.resolve(data) : new Promise(() => {}));
+  chemistry = { people: [[2, 'Игрок'], [3, 'Дамир'], [4, 'Ернар'], [5, 'Тимур']].map(([userId, displayName]) => ({ userId: userId as number, displayName: displayName as string, photoUrl: null })),
+    all: boards, groups: [{ community: first.community, boards }, { community: second.community, boards: empty }] };
+  (api.get as Mock).mockImplementation((path: string) => path === '/api/statistics' ? Promise.resolve(data)
+    : path === '/api/statistics/chemistry' ? Promise.resolve(chemistry) : new Promise(() => {}));
 });
 const podium = () => within(screen.getByRole('list', { name: /Лидеры/ })).getAllByRole('button').map(b => b.textContent);
 const table = () => within(screen.getByRole('list', { name: /Таблица/ })).getAllByRole('button').map(b => b.textContent);
@@ -80,4 +89,23 @@ test('the per-match filter ranks goals and assists by average and is hidden on o
   expect(screen.queryByRole('button', { name: 'За матч' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Голы' }));
   expect(screen.getByRole('button', { name: 'За матч' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('chemistry shows links, trios and duels for the chosen group and is loaded only when opened', async () => {
+  renderWithApp(<Statistics />, { me: twoGroups });
+  await screen.findByRole('list', { name: /Лидеры/ });
+  expect((api.get as Mock).mock.calls.map(call => call[0])).not.toContain('/api/statistics/chemistry');
+  await userEvent.click(screen.getByRole('button', { name: 'Химия' }));
+  const rows = () => within(screen.getByRole('list', { name: /Химия:/ })).getAllByRole('listitem').map(li => li.textContent);
+  expect(screen.getByRole('button', { name: 'Связки' })).toHaveAttribute('aria-pressed', 'true');
+  expect(rows()).toEqual(['1ДИДамир →отдаёт Игрок5 + 2 в ответ · 70% побед вместе7 голов вместе']);
+  expect(screen.getByRole('list', { name: 'Химия: Связки' }).querySelector('.is-me')).not.toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Тройки' }));
+  expect(rows()).toEqual(['1ИДЕИгрок, Дамир, Ернар6\u00a0из\u00a09\u00a0игр · 2\u00a0матча67%']);
+  await userEvent.click(screen.getByRole('button', { name: 'Дуэли' }));
+  expect(rows()).toEqual(['1ЕТЕрнар — Тимурничьих 1 · 3\u00a0матча5:2 по победам']);
+  await userEvent.click(screen.getByRole('button', { name: 'Футбол по средам' }));
+  expect(screen.getByRole('heading', { name: 'Дуэлей пока нет' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Таблица' }));
+  expect(screen.getByRole('button', { name: 'Голы' })).toHaveAttribute('aria-pressed', 'true');
 });

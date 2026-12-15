@@ -13,6 +13,7 @@
 .team-bar-fill { display:block; height:100%; border-radius:4px; background:var(--kit); transition:width 420ms var(--ease-out); }
 .team-bar b { font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
 .team-gap { color:var(--blue-ink); font-size:13px; font-variant-numeric:tabular-nums; }
+.team-chemistry small { display:block; margin-top:4px; font-size:12px; line-height:1.45; opacity:.78; }
 .team-shuffle { background:#babcec24; color:#fff; }
 .team-shuffle-icon { display:inline-grid; place-items:center; transform-origin:50% 50%; }
 .team-shuffle-icon svg { width:18px; height:18px; }
