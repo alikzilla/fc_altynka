@@ -89,11 +89,11 @@
 
 ## Документы
 
-- Дизайн: `docs/superpowers/specs/2026-11-03-football-sbor-bot-design.md`
-- План: `docs/superpowers/plans/2026-11-03-football-sbor-bot.md`
-- Текущий интерфейс: [`DESIGN.md`](DESIGN.md), [брендбук](docs/brandbook.md), [план переноса Airofit](docs/superpowers/plans/2026-11-04-airofit-app.md).
-- Игровые характеристики и анонимные оценки: [правила](docs/superpowers/specs/2026-11-05-player-ratings-design.md), [проверка реализации](docs/player-ratings-review.md).
-- Сообщения и команды бота: [сценарии](docs/bot-copy-draft.md), [реализация и доставка](docs/bot-delivery-review.md).
+- Дизайн: `openspec/changes/archive/2026-11-03-football-sbor-bot/design.md`
+- План: `openspec/changes/archive/2026-11-03-football-sbor-bot/plan.md`
+- Текущий интерфейс: [`DESIGN.md`](DESIGN.md), [брендбук](docs/brandbook.md), [план переноса Airofit](openspec/changes/archive/2026-11-04-airofit-redesign/plan.md).
+- Игровые характеристики и анонимные оценки: [правила](openspec/changes/archive/2026-11-05-player-ratings/design.md), [проверка реализации](openspec/changes/archive/2026-11-05-player-ratings/review.md).
+- Сообщения и команды бота: [сценарии](openspec/changes/archive/2026-11-04-bot-delivery/copy.md), [реализация и доставка](openspec/changes/archive/2026-11-04-bot-delivery/review.md).
 
 ## Структура
 
@@ -181,7 +181,7 @@ WebKit). В CI Playwright повторяет упавший тест до дву
 пустой default scope сам по себе не означает, что команды не настроены.
 
 Разбор архитектуры, обновление UI, состояние интеграций и ограничения проверки:
-[`docs/project-audit.md`](docs/project-audit.md). Визуальные правила: [`DESIGN.md`](DESIGN.md).
+[`openspec/changes/archive/2026-11-04-airofit-redesign/project-audit.md`](openspec/changes/archive/2026-11-04-airofit-redesign/project-audit.md). Визуальные правила: [`DESIGN.md`](DESIGN.md).
 
 ## Игровые рейтинги
 
@@ -372,7 +372,7 @@ serverNow }`, на сервере только строка матча): кар�
 
 Нужна добавочная миграция **`0022_game_timer.sql` (колонка `events.game_timer_json`) перед новым Worker**;
 `pnpm release` применяет миграции до деплоя. Спека:
-[`docs/superpowers/specs/2026-11-25-game-timer-design.md`](docs/superpowers/specs/2026-11-25-game-timer-design.md).
+[`openspec/changes/archive/2026-11-25-game-timer/design.md`](openspec/changes/archive/2026-11-25-game-timer/design.md).
 
 Завершение всего матча — отдельное действие в меню «⋯» на экране игры и во вкладке «Игры».
 Оно открывает существующий опрос фактическим участникам; закрытие оплаты сам матч не завершает.
@@ -380,7 +380,7 @@ serverNow }`, на сервере только строка матча): кар�
 правила старта по времени и не получают вымышленную статистику.
 
 Нужна добавочная миграция **`0011_game_statistics.sql` перед новым Worker**.
-Проверки и порядок будущего обновления: [игровой протокол](docs/game-statistics-review.md).
+Проверки и порядок будущего обновления: [игровой протокол](openspec/changes/archive/2026-11-06-game-statistics/review.md).
 
 ### Страница «Статистика»
 
@@ -583,7 +583,7 @@ Cloudflare требует OAuth (`codex mcp login cloudflare`); после до�
 - **Размещение** — Worker выполняется во Франкфурте (`placement: { mode: "targeted", region: "aws:eu-central-1" }`),
   рядом с D1 (EEUR) и Bot API Telegram, а не в Алматы, куда приходят запросы игроков: так страница матча с
   десятками обращений к базе открывается вдвое быстрее. Smart Placement здесь не срабатывает — почти весь трафик
-  из одного места. Замеры: `docs/security-hardening-deployment.md`.
+  из одного места. Замеры: `openspec/changes/archive/2026-11-24-security-hardening/deployment.md`.
 
 ## Деплой (сначала — в тестовой группе)
 
@@ -628,7 +628,7 @@ Cloudflare требует OAuth (`codex mcp login cloudflare`); после до�
 ### Удаление данных
 
 Профиль → «Системные настройки» → «Удалить мои данные» (`DELETE /api/me` с `{ "confirm": "delete" }`,
-`domain/privacy.ts`, дизайн — `docs/superpowers/specs/2026-11-24-delete-my-data-design.md`). Профиль обезличивается
+`domain/privacy.ts`, дизайн — `openspec/changes/archive/2026-11-24-delete-my-data/design.md`). Профиль обезличивается
 («Удалённый игрок», `tg_id = -id`, `deleted_at`), повторный вход того же Telegram-аккаунта создаёт новый пустой
 профиль. Удаляются анкета, календарь, реакции, посты ленты о человеке; будущие записи отменяются через обычный
 выход из очереди; членства выключаются. Имя вычищается из снимков: `match_participants`, `roster_json`,

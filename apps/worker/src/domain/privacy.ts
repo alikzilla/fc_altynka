@@ -36,7 +36,7 @@ function rewriteJson(json: string, userId: number, scrub: (s: string) => string)
 }
 
 /**
- * «Удалить мои данные» (docs/superpowers/specs/2026-11-24-delete-my-data-design.md): профиль обезличивается и
+ * «Удалить мои данные» (openspec/changes/archive/2026-11-24-delete-my-data/design.md): профиль обезличивается и
  * отвязывается от Telegram, личное удаляется, история матчей остаётся под именем «Удалённый игрок».
  */
 export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResult> {
