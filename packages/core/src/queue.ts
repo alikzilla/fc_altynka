@@ -2,6 +2,8 @@ export const DEFAULT_LIMIT = 10 as const;
 export const RESTORE_WINDOW_MS = 120_000;
 /** Сколько друзей игрок может привести на один матч; организатор записывает гостей без ограничения. */
 export const MAX_GUESTS_PER_PLAYER = 3;
+/** Сколько приглашение по ссылке держит место в очереди. */
+export const INVITE_TTL_MS = 10 * 60_000;
 
 export type Duration = 1 | 2;
 
