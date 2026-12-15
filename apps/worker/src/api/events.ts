@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MATCH_LIMITS, limitFor, todayAlmaty, type MatchLimit } from '@altynka/core';
+import { MATCH_LIMITS, limitFor, todayAlmaty, type AddMembersDto, type MatchLimit } from '@altynka/core';
 import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import {
-  addGuest, canManage, cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
+  addGuest, addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
 } from '../domain/events';
 import { activeMemberships, confirmedMembership, effectiveRole, getCommunity } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
@@ -96,6 +96,21 @@ eventsApi.post('/events/:id/guests', body(z.object({ name: trimmed(1, 24) })), a
   if (r.kind === 'duplicate') return c.json({ error: 'guest_exists' }, 409);
   if (r.kind === 'guest_limit') return c.json({ error: 'guest_limit' }, 409);
   return c.json(r, statusFor(r.kind));
+});
+
+eventsApi.get('/events/:id/members', async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  return c.json(await groupmatesToAdd(c.get('deps').db, id));
+});
+
+const userIds = z.array(z.number().int().positive()).min(1).max(20).refine(ids => new Set(ids).size === ids.length);
+eventsApi.post('/events/:id/members', body(z.object({ userIds })), async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  const r = await addMembers(c.get('deps'), id, c.get('user').id, c.req.valid('json').userIds);
+  if (r.kind !== 'ok') return c.json({ error: r.kind }, statusFor(r.kind));
+  return c.json<AddMembersDto>({ added: r.added.map(({ userId, kind, position }) => ({ userId, kind, position })), skipped: r.skipped });
 });
 
 eventsApi.post(

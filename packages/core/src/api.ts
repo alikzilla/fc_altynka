@@ -46,6 +46,15 @@ export interface VenueDto {
 export interface VenuesDto { venues: VenueDto[] }
 export const VENUES_MAX = 30;
 
+/** Участник группы матча, которого ещё можно записать. */
+export interface EventMemberDto { userId: number; displayName: string; photoUrl: string | null }
+
+/** Ответ `POST /events/:id/members`. */
+export interface AddMembersDto {
+  added: { userId: number; kind: 'main' | 'reserve'; position: number }[];
+  skipped: { userId: number; reason: 'already_signed_up' | 'not_found' | 'self' }[];
+}
+
 export interface SignupDto {
   id: number;
   seq: number;
@@ -55,6 +64,9 @@ export interface SignupDto {
   photoUrl?: string | null;
   guestOfName: string | null;
   invitedByUserId: number | null;
+  /** Кто записал участника («Добавить» → «Участника группы»); null — записался сам. */
+  addedByName?: string | null;
+  addedByUserId?: number | null;
   /** Только для организатора и админа: уровень игрока или гостя (guestLevel ?? 5). */
   level?: number;
   /** Только для организатора и админа, только у игроков: сохранённый номер Kaspi (получатель счёта). */

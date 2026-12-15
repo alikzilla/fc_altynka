@@ -127,7 +127,7 @@ export async function eventDetail(
   if (!ev || ev.communityId !== viewer.community.id) return null;
   const q = await loadQueue(db, eventId, ev.baseLimit);
   const all = [...q.main, ...q.reserve];
-  const byId = await usersById(db, all.flatMap(s => [s.userId, s.invitedBy]).filter((x): x is number => x !== null));
+  const byId = await usersById(db, all.flatMap(s => [s.userId, s.invitedBy, s.addedBy]).filter((x): x is number => x !== null));
   const showLevels = viewer.role !== 'player';
   const playerIds = all.flatMap(s => s.userId === null ? [] : [s.userId]);
   // Травма и корона — флаги членства в группе матча: одна выборка, без пересчёта голосов прошлых матчей.
@@ -149,6 +149,8 @@ export async function eventDetail(
       userId: s.userId,
       guestOfName: s.userId === null && s.invitedBy !== null ? (byId.get(s.invitedBy)?.displayName ?? null) : null,
       invitedByUserId: s.userId === null ? s.invitedBy : null,
+      addedByName: s.addedBy !== null ? (byId.get(s.addedBy)?.displayName ?? null) : null,
+      addedByUserId: s.addedBy,
     };
     if (s.userId !== null) base.photoUrl = byId.get(s.userId)?.photoUrl ?? null;
     if (showLevels) base.level = s.userId !== null ? (levels.get(s.userId) ?? 5) : (s.guestLevel ?? 5);

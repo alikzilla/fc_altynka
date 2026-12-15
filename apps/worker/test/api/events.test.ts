@@ -1,5 +1,6 @@
-import type { EventDetailDto, EventsListDto } from '@altynka/core';
-import { apiRequest, setMemberProfile } from '../helpers';
+import type { EventDetailDto, EventMemberDto, EventsListDto } from '@altynka/core';
+import { apiRequest, db, seedUser, setMemberProfile } from '../helpers';
+import { communities, events } from '../../src/db/schema';
 import { setupApiWorld, teardownApiWorld, type ApiWorld } from './setup';
 
 let w: ApiWorld;
@@ -146,4 +147,48 @@ test('nobody can pull a reservist into main out of turn', async () => {
   const d = (await (await apiRequest(`/api/events/${id}`, { as: w.org })).json()) as EventDetailDto;
   const r = await apiRequest(`/api/signups/${d.main[0].id}/promote`, { method: 'POST', as: w.org });
   expect(r.status).toBe(404);
+});
+
+describe('adding groupmates', () => {
+  const list = async (id: number) => (await (await apiRequest(`/api/events/${id}/members`, { as: w.player })).json()) as EventMemberDto[];
+  const add = (id: number, userIds: unknown) => apiRequest(`/api/events/${id}/members`, { method: 'POST', as: w.player, body: { userIds } });
+
+  test('a player lists groupmates not yet signed up and adds two of them', async () => {
+    const id = await newEvent();
+    const b = await seedUser('Бауыржан', { communityId: w.communityId });
+    const a = await seedUser('Айдос', { communityId: w.communityId });
+    await apiRequest(`/api/events/${id}/join`, { method: 'POST', as: w.player });
+    expect((await list(id)).map(m => m.displayName)).toEqual(['Админ', 'Айдос', 'Бауыржан', 'Орг']);
+    const r = await add(id, [b.id, a.id]);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ added: [
+      { userId: b.id, kind: 'main', position: 2 }, { userId: a.id, kind: 'main', position: 3 },
+    ], skipped: [] });
+    expect((await list(id)).map(m => m.displayName)).toEqual(['Админ', 'Орг']);
+    const detail = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
+    expect(detail.main.find(s => s.userId === b.id)).toMatchObject({ addedByName: 'Игрок', addedByUserId: w.playerUserId });
+    expect(detail.main.find(s => s.userId === w.playerUserId)).toMatchObject({ addedByName: null, addedByUserId: null });
+  });
+
+  test('adding validates the body and the match', async () => {
+    const id = await newEvent();
+    const b = await seedUser('Бауыржан', { communityId: w.communityId });
+    expect((await add(id, [])).status).toBe(400);
+    expect((await add(id, Array.from({ length: 21 }, (_, i) => i + 1))).status).toBe(400);
+    expect((await add(id, [b.id, b.id])).status).toBe(400);
+    const [other] = await db().insert(communities).values({ tgChatId: -100777, title: 'Другая' }).returning();
+    w.tg.chatMembers.set(-100777, new Set());
+    const [foreign] = await db().insert(events).values({ communityId: other.id, date: '2026-11-07', createdBy: w.orgUserId, createdAt: 0 }).returning();
+    expect((await add(foreign.id, [b.id])).status).toBe(404);
+    expect((await apiRequest(`/api/events/${foreign.id}/members`, { as: w.player })).status).toBe(404);
+    await apiRequest(`/api/events/${id}/cancel`, { method: 'POST', as: w.org });
+    const closed = await add(id, [b.id]);
+    expect([closed.status, await closed.json()]).toEqual([409, { error: 'closed' }]);
+  });
+
+  test('an outsider in userIds is skipped as not_found', async () => {
+    const id = await newEvent();
+    const outsider = await seedUser('Чужой');
+    expect(await (await add(id, [outsider.id])).json()).toEqual({ added: [], skipped: [{ userId: outsider.id, reason: 'not_found' }] });
+  });
 });

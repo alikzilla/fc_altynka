@@ -1,5 +1,5 @@
 import { guardRosterMutation } from './rosterGuard';
-import { demotedIds, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, todayAlmaty, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
+import { type EventMemberDto, demotedIds, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, todayAlmaty, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, events, memberships, signups, teamAssignments, type EventRow, type SignupRow } from '../db/schema';
@@ -249,6 +249,17 @@ async function addMembersUnsafe(d: Deps, eventId: number, actorId: number, userI
     return { userId: row.userId!, signupId, kind: p.inMain ? 'main' as const : 'reserve' as const, position: p.position };
   });
   return { kind: 'ok', added, skipped };
+}
+
+/** Активные участники группы матча без активной записи на него, по имени. */
+export async function groupmatesToAdd(db: Db, eventId: number): Promise<EventMemberDto[]> {
+  const rows = await db.all<EventMemberDto>(sql`
+    SELECT u.id AS userId, u.display_name AS displayName, u.photo_url AS photoUrl
+    FROM events e JOIN memberships m ON m.community_id = e.community_id AND m.active = 1
+    JOIN users u ON u.id = m.user_id
+    WHERE e.id = ${eventId} AND u.deleted_at IS NULL AND NOT EXISTS (
+      SELECT 1 FROM signups s WHERE s.event_id = e.id AND s.user_id = u.id AND s.left_at IS NULL)`);
+  return rows.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru') || a.userId - b.userId);
 }
 
 async function eventMember(db: Db, communityId: number, userId: number): Promise<boolean> {
