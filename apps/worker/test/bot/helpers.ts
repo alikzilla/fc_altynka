@@ -15,13 +15,13 @@ export function makeTestBot(now = () => Date.now()) {
   const bot = createBot(env, { db: db(), sync, now }, botInfo);
   const calls: { method: string; payload: Record<string, unknown> }[] = [];
   const admins = new Set([1]);
-  const rights = { canPin: true };
+  const rights = { canPin: true, canInvite: false };
   bot.api.config.use(async (_prev, method, payload) => {
     calls.push({ method, payload: payload as Record<string, unknown> });
     if (method === 'getChatMember') {
       const p = payload as { user_id: number };
       return { ok: true, result: { status: p.user_id === 999 || admins.has(p.user_id) ? 'administrator' : 'member',
-        user: { id: p.user_id, is_bot: p.user_id === 999, first_name: 'Пользователь' }, can_pin_messages: rights.canPin } } as never;
+        user: { id: p.user_id, is_bot: p.user_id === 999, first_name: 'Пользователь' }, can_pin_messages: rights.canPin, can_invite_users: rights.canInvite } } as never;
     }
     return { ok: true, result: true } as never;
   });
@@ -62,4 +62,21 @@ export const privateCommand = (fromId: number, text: string): Update => ({
     from: { id: fromId, is_bot: false, first_name: 'Кто-то' },
     entities: [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }],
   },
+});
+
+export const joinRequest = (fromId: number, chatId = -100500): Update => ({
+  update_id: uid++,
+  chat_join_request: {
+    chat: { id: chatId, type: 'supergroup', title: 'Футбол' }, from: { id: fromId, is_bot: false, first_name: 'Ержан' },
+    user_chat_id: fromId, date: 0,
+  } as never,
+});
+
+export const memberChanged = (userId: number, status: 'member' | 'left', chatId = -100500): Update => ({
+  update_id: uid++,
+  chat_member: {
+    chat: { id: chatId, type: 'supergroup', title: 'Футбол' }, from: { id: 1, is_bot: false, first_name: 'Админ' }, date: 0,
+    old_chat_member: { status: status === 'member' ? 'left' : 'member', user: { id: userId, is_bot: false, first_name: 'Ержан' } },
+    new_chat_member: { status, user: { id: userId, is_bot: false, first_name: 'Ержан' } },
+  } as never,
 });

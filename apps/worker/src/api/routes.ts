@@ -21,6 +21,8 @@ import { venuesApi } from './venues';
 import { clientErrorsApi } from './clientErrors';
 import { feedbackApi } from './feedback';
 import { invitesApi } from './invites';
+import { joinRequestsApi } from './joinRequests';
+import { joinRequestCommunity } from '../domain/joinRequests';
 import { venueCommunity } from '../domain/venues';
 import { isMatchGuest } from '../domain/guests';
 import { idParam } from './validate';
@@ -60,6 +62,10 @@ const groupOf = {
   venue: async (c: C) => {
     const id = param(c, 'id');
     return id === null ? null : venueCommunity(c.get('deps').db, id);
+  },
+  joinRequest: async (c: C) => {
+    const id = param(c, 'id');
+    return id === null ? null : joinRequestCommunity(c.get('deps').db, id);
   },
   /** Group management names its group explicitly: `?communityId=`. */
   query: async (c: C) => idParam(c.req.query('communityId') ?? ''),
@@ -110,6 +116,7 @@ api.use('/members/:userId', scopeCommunity(groupOf.query, 403));
 api.use('/availability/summary', scopeCommunity(groupOf.query, 403));
 api.use('/venues', scopeCommunity(groupOf.query, 403));
 api.use('/venues/:id', scopeCommunity(groupOf.venue));
+api.use('/join-requests/:id/*', scopeCommunity(groupOf.joinRequest));
 api.route('/', communitiesApi);
 api.route('/', eventsApi);
 api.route('/', membersApi);
@@ -125,3 +132,4 @@ api.route('/', clientErrorsApi);
 api.route('/', feedbackApi);
 // Открывший ссылку-приглашение ещё не в группе: маршруты по токену не требуют членства.
 api.route('/', invitesApi);
+api.route('/', joinRequestsApi);

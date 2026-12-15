@@ -23,6 +23,11 @@ function LeftGroupPayment({ task }: { task: PaymentTask }) {
 }
 
 export function TaskCard({ task, compact = false }: { task: NotificationTaskDto; compact?: boolean }) {
+  if (task.kind === 'join_request') return null;
+  return <EventTaskCard task={task} compact={compact} />;
+}
+
+function EventTaskCard({ task, compact }: { task: Exclude<NotificationTaskDto, { kind: 'join_request' }>; compact: boolean }) {
   const me = useMe();
   const payment = task.kind === 'payment';
   const leftGroup = payment && !isMyGroup(me, task.community.id);

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { MATCH_LIMITS, limitFor, todayAlmaty, type AddMembersDto, type InviteCreatedDto, type MatchLimit } from '@altynka/core';
 import { createInvite } from '../domain/invites';
+import { openJoinRequest } from '../domain/joinRequests';
 import { inviteMessage } from './invites';
 import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
@@ -116,6 +117,15 @@ eventsApi.post('/events/:id/members', body(z.object({ userIds })), async c => {
   const r = await addMembers(c.get('deps'), id, c.get('user').id, c.req.valid('json').userIds);
   if (r.kind !== 'ok') return c.json({ error: r.kind }, statusFor(r.kind));
   return c.json<AddMembersDto>({ added: r.added.map(({ userId, kind, position }) => ({ userId, kind, position })), skipped: r.skipped });
+});
+
+eventsApi.post('/events/:id/join-request', async c => {
+  const id = await ownEvent(c);
+  // Просится в группу только гость матча: участник группы уже в ней.
+  if (id === null || !c.get('guest')) return c.json({ error: 'not_found' }, 404);
+  const r = await openJoinRequest(c.get('deps'), makeTgClient(c.env), id, c.get('user').id);
+  if (r.kind === 'not_found') return c.json({ error: 'not_found' }, 404);
+  return r.kind === 'ok' ? c.json({ link: r.link }) : c.json({ error: r.kind }, 409);
 });
 
 eventsApi.post(

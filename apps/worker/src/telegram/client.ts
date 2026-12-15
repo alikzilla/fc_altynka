@@ -12,6 +12,10 @@ export interface TgClient {
   chatTitle(chatId: number): Promise<string | null>;
   /** Готовит сообщение с кнопкой, которое человек отправит из мини-аппа (`shareMessage`); отдаёт его id. */
   prepareShare(userId: number, o: { id: string; title: string; html: string; button: { text: string; url: string } }): Promise<string>;
+  /** Ссылка группы, по которой Telegram отправляет заявку на вступление. */
+  createJoinLink(chatId: number, name: string): Promise<string>;
+  approveJoinRequest(chatId: number, tgUserId: number): Promise<void>;
+  declineJoinRequest(chatId: number, tgUserId: number): Promise<void>;
 }
 
 export class TgRateLimited extends Error {
@@ -108,6 +112,19 @@ class GrammyTgClient implements TgClient {
     } catch (e) {
       translate(e);
     }
+  }
+  async createJoinLink(chatId: number, name: string): Promise<string> {
+    try {
+      return (await this.api.createChatInviteLink(chatId, { name, creates_join_request: true })).invite_link;
+    } catch (e) {
+      translate(e);
+    }
+  }
+  async approveJoinRequest(chatId: number, tgUserId: number): Promise<void> {
+    try { await this.api.approveChatJoinRequest(chatId, tgUserId); } catch (e) { translate(e); }
+  }
+  async declineJoinRequest(chatId: number, tgUserId: number): Promise<void> {
+    try { await this.api.declineChatJoinRequest(chatId, tgUserId); } catch (e) { translate(e); }
   }
   async chatTitle(chatId: number): Promise<string | null> {
     try {

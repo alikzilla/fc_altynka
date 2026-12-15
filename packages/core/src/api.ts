@@ -217,7 +217,9 @@ export type NotificationTaskDto =
   | { kind: 'skills'; id: string }
   | { kind: 'review'; id: string; eventId: number; date: string; place: string | null; closesAt: number; community: CommunityDto }
   | { kind: 'payment'; id: string; eventId: number; billId: number; date: string; place: string | null; due: number; receiverName: string; receiverKaspiPhone: string; community: CommunityDto }
-  | { kind: 'schedule'; id: string; eventId: number; date: string; place: string | null; community: CommunityDto };
+  | { kind: 'schedule'; id: string; eventId: number; date: string; place: string | null; community: CommunityDto }
+  /** Гость матча просится в группу: решает организатор или администратор. */
+  | { kind: 'join_request'; id: string; requestId: number; userId: number; name: string; photoUrl: string | null; community: CommunityDto };
 
 export interface NotificationsDto {
   tasks: NotificationTaskDto[];
