@@ -76,6 +76,7 @@ async function longWorld(page: Page, role: 'admin' | 'player') {
     ] });
     if (path === '/api/players') return json({ groups: [{ community: group, role, players: [1, 2, 3, 4].map(player) }, { community: other, role: 'player', players: [1, 5].map(player) }] });
     if (/^\/api\/players\/\d+$/.test(path)) return json(profile(Number(path.split('/').at(-1))));
+    if (/^\/api\/events\/\d+\/members$/.test(path)) return json([1, 2, 3, 4].map(i => ({ userId: i + 10, displayName: name(i), photoUrl: null })));
     if (path === '/api/members') return json([1, 2, 3, 4].map(i => ({ userId: i, displayName: name(i), role: i === 1 ? 'admin' : 'player', level: 5, injured: i === 3 })));
     if (path === '/api/venues') return json({ venues: [{ id: 1, name: place, address: 'УлицаДлиннаяулицаБезПробелов150КорпусДлинный', mapUrl: 'https://go.2gis.com/abc', hourlyRate: 10_000_000 }, { id: 2, name: `${LONG}Арена`, address: null, mapUrl: null, hourlyRate: null }] });
     if (path === '/api/availability') return json({ markedThisWeek: true, days: Array.from({ length: 7 }, (_, i) => ({ date: day(i), past: false, mark: i === 1 ? { status: 'yes', parts: ['morning', 'noon', 'afternoon', 'evening', 'night'] } : null })) });
@@ -135,7 +136,17 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await visit(page, '/event/2');
   await sheet(page, page.getByRole('button', { name: 'Изменить', exact: true }), 'Твоё участие');
   await close(page);
-  await sheet(page, page.getByRole('button', { name: 'Добавить друга' }), 'Привести друга');
+  await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');
+  await page.getByRole('button', { name: 'Друга', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Привести друга' })).toBeVisible();
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');
+  await page.getByRole('button', { name: 'Участника группы', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Записать участников' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.pick-row').first()).toBeVisible();
+  for (const row of await picker.locator('.pick-row').all()) await row.click();
+  await expect(picker.getByRole('button', { name: /^Добавить \d+ участник/ })).toBeVisible();
   await close(page);
 });
 

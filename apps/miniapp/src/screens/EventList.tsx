@@ -9,6 +9,7 @@ import { withoutSignup } from '../lib/roster';
 import { canManageEvent, useMe } from '../state/me';
 import { PlayerProfileSheet } from './PlayerProfile';
 import { AddGuestSheet } from './AddGuest';
+import { AddChoiceSheet, AddMembersSheet } from './AddMembers';
 import { ConfirmButton, useToast } from '../components/ui';
 
 export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => void }) {
@@ -19,7 +20,7 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
   const [busy, setBusy] = useState(false);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [selected, setSelected] = useState<SignupDto | null>(null);
-  const [addingGuest, setAddingGuest] = useState(false);
+  const [adding, setAdding] = useState<'choice' | 'members' | 'friend' | null>(null);
   // Once teams are published every row ends with its team's colour: a dot only, the name is for screen readers.
   const teamOf = new Map(ev.teams?.publishedAt ? ev.teams.teams.flatMap((ids, team) => ids.map(id => [id, team] as const)) : []);
   const teamMark = (signupId: number) => {
@@ -28,7 +29,7 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
     const team = teamAppearance(index, ev.teams?.colors);
     return <span className={`row-team team-${team.key}`}><span className="team-dot" aria-hidden="true" /><span className="sr-only">{team.name}</span></span>;
   };
-  const canRemove = (s: SignupDto) => open && (canManageEvent(ev) || s.userId === null && s.invitedByUserId === me.userId);
+  const canRemove = (s: SignupDto) => open && (canManageEvent(ev) || s.userId === null && s.invitedByUserId === me.userId || s.userId !== null && s.userId !== me.userId && s.addedByUserId === me.userId);
   async function remove(s: SignupDto) {
     if (locked.current || !canRemove(s)) return;
     locked.current = true; setBusy(true);
@@ -44,16 +45,18 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
     <span className="name">{canRemove(s)
       // Whoever may remove this row taps the row itself: one sheet holds the profile and the removal, no «⋯» on every line.
       ? <button className="btn-plain player-row-button" aria-label={`Действия: ${s.name}`} aria-haspopup="dialog" onClick={() => setSelected(s)} disabled={busy}>{s.name}</button>
-      : s.userId !== null ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{s.guestOfName && <small className="match-guest muted">(друг: {s.guestOfName})</small>}</span>
+      : s.userId !== null ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{s.guestOfName && <small className="match-guest muted">(друг: {s.guestOfName})</small>}{s.addedByName && <small className="match-guest muted">записал: {s.addedByName}</small>}</span>
     {teamMark(s.id)}
   </li>;
   return <>
     <section>
-      <div className="section-heading match-list-heading"><h2>Основа <span className="match-count">{ev.main.length}/{ev.limit}</span></h2>{open && <button type="button" aria-haspopup="dialog" onClick={() => setAddingGuest(true)}><Icon name="plus" />Добавить друга</button>}</div>
+      <div className="section-heading match-list-heading"><h2>Основа <span className="match-count">{ev.main.length}/{ev.limit}</span></h2>{open && <button type="button" aria-haspopup="dialog" onClick={() => setAdding('choice')}><Icon name="plus" />Добавить</button>}</div>
       <ul className="card list material-graphite">{ev.main.length ? ev.main.map(row) : <li className="match-empty-row muted">Пока никого</li>}</ul>
     </section>
     {ev.reserve.length > 0 && <section><div className="section-heading"><h2>Резерв <span className="match-count">{ev.reserve.length}</span></h2></div><ul className="card list material-graphite">{ev.reserve.map(row)}</ul>{/* The queue rule matters to whoever waits in it; everyone else already reads the order from the numbers. */}{ev.my === 'reserve' && <p className="muted list-note">Освободится место в основе — его займёт первый в резерве.</p>}</section>}
-    {addingGuest && open && <AddGuestSheet eventId={ev.id} onClose={() => setAddingGuest(false)} onAdded={reload} />}
+    {adding === 'choice' && open && <AddChoiceSheet onMembers={() => setAdding('members')} onFriend={() => setAdding('friend')} onClose={() => setAdding(null)} />}
+    {adding === 'members' && open && <AddMembersSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
+    {adding === 'friend' && open && <AddGuestSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
     {profileId !== null && <PlayerProfileSheet userId={profileId} onClose={() => setProfileId(null)} />}
     {selected && canRemove(selected) && <ActionSheet title={selected.name} onClose={() => setSelected(null)} busy={busy}>{selected.userId !== null && <button className="sheet-action" disabled={busy} onClick={() => { const id = selected.userId; setSelected(null); setProfileId(id); }}>Профиль игрока</button>}<ConfirmButton className="sheet-action danger-text" label="Убрать из списка" confirmLabel="Точно убрать?" disabled={busy} onConfirm={() => remove(selected)} /></ActionSheet>}
   </>;
