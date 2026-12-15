@@ -1,4 +1,4 @@
-import { AWARDS, AWARD_SHORT_LABEL, plural, type AwardKey, type MatchAwardsDto } from '@altynka/core';
+import { AWARDS, AWARD_SHORT_LABEL, plural, pointsWord, type AwardKey, type MatchAwardsDto } from '@altynka/core';
 import { Fragment } from 'react';
 import { Link } from 'wouter';
 import { Avatar, Icon } from './Icon';
@@ -12,7 +12,10 @@ function Winners({ award }: { award: NonNullable<Award> }) {
   </Fragment>)}</span>;
 }
 
-const votes = (award: NonNullable<Award>) => <span className="match-award-votes">{award.votes} {plural(award.votes, 'голос', 'голоса', 'голосов')}</span>;
+/** У MVP — очки бюллетеня и сколько голосующих назвали победителя, у позиций — голоса. */
+const votes = (award: NonNullable<Award>) => <span className="match-award-votes">
+  {award.points !== undefined && `${pointsWord(award.points)} · `}{award.votes} {plural(award.votes, 'голос', 'голоса', 'голосов')}
+</span>;
 
 /**
  * Winners of a closed vote: the MVP in a gold card, the four positions as tiles below.

@@ -34,6 +34,16 @@ describe('late award picks', () => {
     expect(await submitReviewAwards(deps(), w.ev, w.a.id, { skipped: true })).toBe('conflict');
     expect(await awardRows(w.a.id)).toHaveLength(2);
   });
+  it('late awards accept an MVP ballot and write it place by place', async () => {
+    const w = await trio();
+    await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.b.id, w.b.id] } })).toBe('invalid');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.d.id, w.b.id] } })).toBe('ok');
+    expect((await env.DB.prepare("SELECT place, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY place").bind(w.a.id).all()).results)
+      .toEqual([{ place: 1, r: w.d.id }, { place: 2, r: w.b.id }]);
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.d.id, w.b.id] } })).toBe('ok');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.b.id, w.d.id] } })).toBe('conflict');
+  });
   it('skipping the late awards is stored and hides the offer', async () => {
     const w = await trio();
     await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));

@@ -11,15 +11,20 @@ import { backupName, pruneBackups, runBackup, toRestoreSql, verifyDump } from '.
 const MIGRATIONS = fileURLToPath(new URL('../apps/worker/migrations/', import.meta.url));
 
 /**
- * Схема из всех миграций и несколько строк в формате дампа wrangler: без PRAGMA миграций (в дампе D1 только CREATE)
- * и с триггерами в самом конце, после строк, как их выписывает `wrangler d1 export`.
+ * Итоговая схема всех миграций и несколько строк в формате дампа wrangler: в дампе D1 только CREATE текущих объектов
+ * (без PRAGMA миграций, без снятых и пересобранных) и триггеры в самом конце, после строк, как их выписывает
+ * `wrangler d1 export`. Поэтому миграции накатываются в SQLite в памяти, и схема берётся из sqlite_master.
  */
 async function dump(extra = '') {
   const files = (await readdir(MIGRATIONS)).filter(f => f.endsWith('.sql')).sort();
-  const migrations = (await Promise.all(files.map(f => readFile(join(MIGRATIONS, f), 'utf8')))).join('\n')
-    .replaceAll('--> statement-breakpoint', '').replace(/^PRAGMA foreign_keys\s*=.*$/gim, '');
-  const triggers = migrations.match(/CREATE TRIGGER[\s\S]*?\bEND;/g) ?? [];
-  const schema = triggers.reduce((s, t) => s.replace(t, ''), migrations);
+  const db = new DatabaseSync(':memory:');
+  let schema, triggers;
+  try {
+    for (const f of files) db.exec(await readFile(join(MIGRATIONS, f), 'utf8'));
+    const objects = type => db.prepare("SELECT sql FROM sqlite_master WHERE type = ? AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all(type).map(o => `${o.sql};`);
+    schema = [...objects('table'), ...objects('index')].join('\n');
+    triggers = [...objects('view'), ...objects('trigger')];
+  } finally { db.close(); }
   return `PRAGMA defer_foreign_keys=TRUE;
 CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);
 ${schema}

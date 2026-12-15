@@ -1,5 +1,5 @@
 import {
-  AWARDS, calculatePlayerRating, matchStartsAt, MIN_REVIEW_VOTES, normalizeAwardPicks, REVIEW_WINDOW_MS,
+  AWARDS, calculatePlayerRating, matchStartsAt, MIN_REVIEW_VOTES, normalizeAwardPicks, pickedUserIds, REVIEW_WINDOW_MS, validMvpBallot,
   selfAssessmentRating, SKILLS, summarizePlayerProtocol, type AwardPicks, type MatchAwardsDto, type MatchReviewDto, type PlayerProfileDto,
   type PlayerSummaryDto, type RatedMatch, type ReviewAwardsInput, type ReviewInput, type ReviewPlayerStats, type SkillAnswers,
 } from '@altynka/core';
@@ -162,7 +162,7 @@ export async function matchReview(db: Db, ev: EventRow, userId: number, manage: 
   // Nothing awarded (or a match closed before awards existed) reads as "no awards", not five empty rows.
   const awards: MatchAwardsDto | null = results && AWARDS.some(key => results[key]) ? Object.fromEntries(AWARDS.map(key => {
     const result = results[key];
-    return [key, result && { votes: result.votes, winners: result.winners.map(userId => ({ userId, name: nameOf.get(userId) ?? 'Игрок', photoUrl: people.get(userId)?.photoUrl ?? null })) }];
+    return [key, result && { votes: result.votes, ...result.points === undefined ? {} : { points: result.points }, winners: result.winners.map(userId => ({ userId, name: nameOf.get(userId) ?? 'Игрок', photoUrl: people.get(userId)?.photoUrl ?? null })) }];
   })) as MatchAwardsDto : null;
   const voted = new Map(voters.map(v => [v.userId, passedAwardStep(v)]));
   const progress = manage && !closed;
@@ -211,7 +211,7 @@ export async function submitReview(d: Deps, ev: EventRow, userId: number, input:
   const ids = new Set(participants.flatMap(p => p.userId === null ? [] : [p.userId]));
   if (!ids.has(userId)) return 'forbidden';
   if (new Set(input.scores.map(s => s.userId)).size !== input.scores.length || input.scores.some(s => s.userId === userId || !ids.has(s.userId))) return 'invalid';
-  if (Object.values(picks ?? {}).some(id => id === userId || !ids.has(id))) return 'invalid';
+  if (!validMvpBallot(picks) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
   // Inserting one immutable submission also inserts its votes via trigger, atomically.
   await d.db.run(sql`INSERT INTO review_submissions(event_id, user_id, payload_json, skipped, game_score, created_at)
     SELECT r.event_id, ${userId}, ${payload}, ${input.skipped ? 1 : 0}, ${input.gameScore}, ${d.now}
@@ -280,7 +280,7 @@ export async function submitReviewAwards(d: Deps, ev: EventRow, userId: number, 
   }
   const participants = await d.db.select().from(matchParticipants).where(eq(matchParticipants.eventId, ev.id));
   const ids = new Set(participants.flatMap(p => p.userId === null ? [] : [p.userId]));
-  if (Object.values(picks ?? {} as AwardPicks).some(id => id === userId || !ids.has(id))) return 'invalid';
+  if (!validMvpBallot(picks) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
   // Only the untouched answer of an open poll is extended; a concurrent different pick loses the race.
   await d.db.run(sql`UPDATE review_submissions SET payload_json = ${next}
     WHERE event_id = ${ev.id} AND user_id = ${userId} AND payload_json = ${own.payloadJson}
@@ -295,8 +295,12 @@ export async function submitReviewAwards(d: Deps, ev: EventRow, userId: number, 
 
 /** Голоса наград выводятся из сохранённого ответа; повторный вызов ничего не дублирует. */
 async function writeAwardVotes(d: Deps, eventId: number, userId: number, payload: string): Promise<void> {
-  await d.db.run(sql`INSERT INTO award_votes(event_id, author_id, award, recipient_id)
-    SELECT s.event_id, s.user_id, j.key, j.value FROM review_submissions s, json_each(s.payload_json, '$.awards') j
-    WHERE s.event_id = ${eventId} AND s.user_id = ${userId} AND s.payload_json = ${payload}
+  // The same expansion as the review_submission_awards trigger: a number is a first place, an MVP array is a ballot.
+  await d.db.run(sql`INSERT INTO award_votes(event_id, author_id, award, place, recipient_id)
+    SELECT s.event_id, s.user_id, j.key, 1, j.value FROM review_submissions s, json_each(s.payload_json, '$.awards') j
+    WHERE s.event_id = ${eventId} AND s.user_id = ${userId} AND s.payload_json = ${payload} AND j.type = 'integer'
+    UNION ALL
+    SELECT s.event_id, s.user_id, j.key, p.key + 1, p.value FROM review_submissions s, json_each(s.payload_json, '$.awards') j, json_each(j.value) p
+    WHERE s.event_id = ${eventId} AND s.user_id = ${userId} AND s.payload_json = ${payload} AND j.type = 'array'
     ON CONFLICT DO NOTHING`);
 }

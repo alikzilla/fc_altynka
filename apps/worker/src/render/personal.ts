@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_TIER_LABEL, ACHIEVEMENT_TIER_TO, AWARD_LABEL, escapeHtml, formatDateRu, formatKzPhone, formatTenge, plural, type BillDto, type BillLineDto, type AchievementTier, type AwardKey, type CeremonyStats, type PlayerAchievement, type PlayerProtocolSummary } from '@altynka/core';
+import { ACHIEVEMENT_TIER_LABEL, ACHIEVEMENT_TIER_TO, AWARD_LABEL, escapeHtml, formatDateRu, formatKzPhone, formatTenge, plural, pointsWord, type BillDto, type BillLineDto, type AchievementTier, type AwardKey, type CeremonyStats, type PlayerAchievement, type PlayerProtocolSummary } from '@altynka/core';
 import { miniAppLink, type LinkEnv } from '../telegram/links';
 import { timeRange, type EventView, type PersonView, type Rendered } from './eventMessage';
 
@@ -183,17 +183,18 @@ function seedHash(text: string): number {
 /** Поздравление победителю наград матча: одно сообщение на матч, даже если наград несколько. */
 export function personalAwards(env: LinkEnv, view: EventView, v: {
   seed: string;
-  awards: { award: AwardKey; votes: number; sharedWith: string[] }[];
+  awards: { award: AwardKey; votes: number; points?: number; sharedWith: string[] }[];
   stats: CeremonyStats | null;
   progress: { ladder: 'mvp' | 'position-best'; total: number; raised: AchievementTier | null; nextTier: AchievementTier | null; remaining: number | null }[];
 }): Rendered {
   const [main] = v.awards;
   const votes = (n: number) => `${n} ${plural(n, 'голос', 'голоса', 'голосов')}`;
+  const points = (n: number | undefined) => n === undefined ? '' : `, ${pointsWord(n)}`;
   const title = v.awards.length > 1 ? `${COUNTED[v.awards.length] ?? v.awards.length} наград${v.awards.length > 4 ? '' : 'ы'} за матч` : AWARD_HEADLINE[main.award];
   const openings = AWARD_OPENING[main.award];
   const lines: string[] = [...teamTitle(view), `<b>🏆 ${title} · ${formatDateRu(view.date)}</b>`, openings[seedHash(v.seed) % openings.length]];
-  if (v.awards.length > 1) lines.push(...v.awards.map(a => `${AWARD_LABEL[a.award]} — ${votes(a.votes)}`));
-  else lines.push(`За тебя проголосовали ${main.votes} ${plural(main.votes, 'партнёр', 'партнёра', 'партнёров')}.`);
+  if (v.awards.length > 1) lines.push(...v.awards.map(a => `${AWARD_LABEL[a.award]} — ${votes(a.votes)}${points(a.points)}`));
+  else lines.push(`За тебя проголосовали ${main.votes} ${plural(main.votes, 'партнёр', 'партнёра', 'партнёров')}${main.points === undefined ? '' : ` — ${pointsWord(main.points)} в бюллетенях`}.`);
   for (const a of v.awards) if (a.sharedWith.length) {
     const names = ['ты', ...a.sharedWith.map(escapeHtml)];
     lines.push(`Награда ${SHARED[names.length] ?? `на ${names.length}`}: ${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}.`);

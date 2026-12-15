@@ -18,11 +18,11 @@ export async function reviewedMatch(communityId: number, userIds: number[], opts
 }
 
 /** Writes the submission row directly, as the domain does; the database triggers fan it out. */
-export async function insertSubmission(eventId: number, userId: number, payload: Omit<ReviewInput, 'awards'> & { awards?: Record<string, number> }) {
+export async function insertSubmission(eventId: number, userId: number, payload: Omit<ReviewInput, 'awards'> & { awards?: Record<string, number | number[]> }) {
   await env.DB.prepare('INSERT INTO review_submissions(event_id, user_id, payload_json, skipped, game_score, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(eventId, userId, JSON.stringify(payload), payload.skipped ? 1 : 0, payload.gameScore, NOW).run();
 }
 
 /** One voter rates `scores` and picks `awards`. */
-export const vote = (eventId: number, userId: number, scores: Record<number, number>, awards?: Record<string, number>) =>
+export const vote = (eventId: number, userId: number, scores: Record<number, number>, awards?: Record<string, number | number[]>) =>
   insertSubmission(eventId, userId, { scores: Object.entries(scores).map(([id, score]) => ({ userId: Number(id), score })), gameScore: null, skipped: false, ...(awards ? { awards } : {}) });

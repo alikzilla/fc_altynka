@@ -148,11 +148,11 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   await reviewSheet.getByRole('button', { name: 'Пропустить игрока', exact: true }).click();
   // Five award steps sit between the players and the match rating.
   await expect(reviewSheet.getByRole('heading', { name: 'MVP матча', exact: true })).toBeVisible();
-  await expect(reviewSheet.getByRole('radio', { name: /Данияр/ })).toHaveCount(0);
-  await expect(reviewSheet.getByRole('radio', { name: /Арман/ })).toBeVisible();
+  await expect(reviewSheet.getByRole('checkbox', { name: /Данияр/ })).toHaveCount(0);
+  await expect(reviewSheet.getByRole('checkbox', { name: /Арман/ })).toBeVisible();
   await expect(reviewSheet.getByText('твоя оценка 8', { exact: true })).toBeVisible();
   await expect(reviewSheet.getByRole('button', { name: 'Далее', exact: true })).toBeDisabled();
-  await reviewSheet.getByRole('radio', { name: /Арман/ }).check();
+  await reviewSheet.getByRole('checkbox', { name: /Арман/ }).check();
   await reviewSheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await reviewSheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/ratings/award-step-dark-390.png', fullPage: true });
@@ -378,9 +378,9 @@ for (const theme of ['dark', 'light']) test(`late award steps show match stats a
   await page.getByRole('button', { name: 'Выбрать лучших', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Лучшие игроки матча' });
   await expect(sheet.getByRole('heading', { name: 'MVP матча', exact: true })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: /Арман/ }).locator('xpath=ancestor::label')).toContainText('3 гола · 2 паса');
-  await expect(sheet.getByRole('radio', { name: /Руслан/ }).locator('xpath=ancestor::label')).toContainText('1 пас');
-  await sheet.getByRole('radio', { name: /Арман/ }).check();
+  await expect(sheet.getByRole('checkbox', { name: /Арман/ }).locator('xpath=ancestor::label')).toContainText('3 гола · 2 паса');
+  await expect(sheet.getByRole('checkbox', { name: /Руслан/ }).locator('xpath=ancestor::label')).toContainText('1 пас');
+  await sheet.getByRole('checkbox', { name: /Арман/ }).check();
   await sheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: `artifacts/ratings/late-awards-step-${theme}-360.png` });

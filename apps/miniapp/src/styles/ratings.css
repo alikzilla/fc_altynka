@@ -137,6 +137,11 @@
 .award-option-name { min-width: 0; font-size: 16px; font-weight: 550; overflow-wrap: anywhere; }
 .award-option-score { font-size: 12px; opacity: .78; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .award-picker:disabled .award-option { cursor: default; opacity: .6; }
+/* Бюллетень MVP: вместо точки в кружке — номер места. */
+.award-place { position: relative; display: grid; place-items: center; width: 22px; height: 22px; }
+.award-place > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.award-ballot .award-option input:checked { border-color: currentColor; background: none; }
+.award-ballot .award-option:has(input:disabled) { cursor: default; opacity: .55; }
 
 /* Winners of a closed vote. */
 /* Награды матча: MVP — золотая карточка, как первое место подиума; позиции — четыре плитки 2×2. */

@@ -1,4 +1,4 @@
-import { SKILLS, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, SKILLS, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -15,7 +15,9 @@ export const ratingsApi = new Hono<AppEnv>();
 const score = z.number().int().min(1).max(10);
 const skillsBody = z.object({ teamwork: score, dribbling: score, technique: score, shooting: score, stamina: score, physical: score, passing: score, defending: score }).strict();
 const pick = z.number().int().positive().optional();
-const awardPicks = z.object({ mvp: pick, forward: pick, midfielder: pick, defender: pick, goalkeeper: pick }).strict();
+/** MVP — число (старый мини-апп) или бюллетень до трёх игроков по местам; повторы отсекает домен. */
+const mvpPick = z.union([z.number().int().positive(), z.array(z.number().int().positive()).min(1).max(MVP_PLACES)]).optional();
+const awardPicks = z.object({ mvp: mvpPick, forward: pick, midfielder: pick, defender: pick, goalkeeper: pick }).strict();
 const reviewBody = z.object({ scores: z.array(z.object({ userId: z.number().int().positive(), score }).strict()).max(100), gameScore: score.nullable(), skipped: z.boolean(), awards: awardPicks.optional(), awardsSkipped: z.literal(true).optional() }).strict()
   .refine(v => v.skipped ? v.scores.length === 0 && v.gameScore === null && !Object.keys(v.awards ?? {}).length : v.scores.length > 0 || v.gameScore !== null);
 
