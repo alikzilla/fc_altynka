@@ -88,6 +88,19 @@ export const claimInvite = (...args: Parameters<typeof claimInviteUnsafe>): Prom
 export const expireInvites = (...args: Parameters<typeof expireInvitesUnsafe>): Promise<Notice[] | null> =>
   guardRosterMutation(() => expireInvitesUnsafe(...args), null);
 
+/** Ждущие приглашения человека снимаются как выход (для «Удалить мои данные»): резерв продвигается. */
+export async function withdrawInvites(d: Deps, inviterId: number): Promise<void> {
+  const mine = and(eq(signups.invitedBy, inviterId), isNotNull(signups.inviteToken), isNull(signups.userId), isNull(signups.leftAt));
+  const due = await d.db.selectDistinct({ eventId: signups.eventId }).from(signups).where(mine);
+  for (const { eventId } of due) {
+    await guardRosterMutation(async () => {
+      const before = await loadQueue(d.db, eventId);
+      await d.db.update(signups).set({ leftAt: d.now }).where(and(eq(signups.eventId, eventId), mine));
+      await syncEvent(d, eventId, movesNotices(before, await loadQueue(d.db, eventId)));
+    }, undefined);
+  }
+}
+
 /** Срок ближайшего ждущего приглашения матча — дедлайн будильника EventSync. */
 export async function nextInviteExpiry(db: Db, eventId: number): Promise<number | null> {
   const [r] = await db.select({ at: min(signups.inviteExpiresAt) }).from(signups)

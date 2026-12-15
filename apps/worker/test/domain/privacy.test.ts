@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { availabilityDays, billLines, bills, events, feedPosts, feedReactions, matchParticipants, memberships, playerVotes, signups, skillAssessments, users } from '../../src/db/schema';
+import { availabilityDays, billLines, bills, events, feedPosts, feedReactions, joinRequests, matchParticipants, memberships, playerVotes, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
+import { claimInvite, createInvite } from '../../src/domain/invites';
 import { FakeSync } from '../fakes/fakeSync';
 import { db, seedCommunity, seedUser, setMemberProfile } from '../helpers';
 import { reviewedMatch, vote } from './awardsFixture';
@@ -140,4 +141,40 @@ test('deleting the adder clears added_by on signups they made', async () => {
   expect(await deleteMyData(deps(), adder.id)).toEqual({ kind: 'deleted' });
   const [row] = await db().select().from(signups).where(eq(signups.userId, added.id));
   expect(row).toMatchObject({ leftAt: null, addedBy: null });
+});
+
+test('deleting an inviter releases their pending invite like leaving; accepted guests stay; their join requests are gone', async () => {
+  const inviter = await player('Тимур', 701);
+  const ev = await createEvent(deps(), { communityId, date: '2026-11-28', comment: null, createdBy: inviter.id });
+  const others = await Promise.all(Array.from({ length: 9 }, (_, i) => player(`Игрок${i}`, 710 + i)));
+  for (const p of others) await joinEvent(deps(), ev, p.id);
+  const pending = await createInvite(deps(), ev, others[0].id, 'Ержан', { unlimited: false });
+  const accepted = await createInvite(deps(), ev, inviter.id, 'Данияр', { unlimited: false });
+  const mine = await createInvite(deps(), ev, inviter.id, 'Мади', { unlimited: false });
+  if (!('token' in accepted) || !('token' in mine) || !('token' in pending)) throw new Error('no invite');
+  const guest = await seedUser('Данияр', { tgId: 799 });
+  await claimInvite(deps(), accepted.token, guest.id);
+  expect(mine.kind).toBe('reserve');
+  await db().insert(joinRequests).values({ communityId, userId: inviter.id, eventId: ev, status: 'pending', createdAt: NOW });
+  sync.calls = [];
+  expect(await deleteMyData(deps(), inviter.id)).toEqual({ kind: 'deleted' });
+  const rows = await db().select().from(signups).where(eq(signups.eventId, ev));
+  expect(rows.find(s => s.id === mine.signupId)!.leftAt).toBe(NOW);
+  expect(rows.find(s => s.id === accepted.signupId)).toMatchObject({ userId: guest.id, invitedBy: inviter.id, leftAt: null });
+  expect(rows.find(s => s.id === pending.signupId)!.leftAt).toBeNull();
+  expect(await db().select().from(joinRequests).where(eq(joinRequests.userId, inviter.id))).toEqual([]);
+  expect(sync.calls.some(c => c.eventId === ev)).toBe(true);
+});
+
+test('deleting a guest removes their join requests and the decider mark of others', async () => {
+  const org = await player('Орг', 801);
+  const guest = await seedUser('Ержан', { tgId: 802 });
+  const other = await seedUser('Мади', { tgId: 803 });
+  await db().insert(joinRequests).values([
+    { communityId, userId: guest.id, status: 'pending', createdAt: NOW },
+    { communityId, userId: other.id, status: 'declined', createdAt: NOW, decidedBy: org.id, decidedAt: NOW },
+  ]);
+  await deleteMyData(deps(), guest.id);
+  await deleteMyData(deps(), org.id);
+  expect(await db().select({ userId: joinRequests.userId, decidedBy: joinRequests.decidedBy }).from(joinRequests)).toEqual([{ userId: other.id, decidedBy: null }]);
 });

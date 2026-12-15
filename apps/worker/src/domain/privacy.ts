@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-  availabilityDays, bills, events, feedHidden, feedPosts, feedReactions, matchParticipants, matchReviews, memberships, signups,
+  availabilityDays, bills, events, feedHidden, feedPosts, feedReactions, joinRequests, matchParticipants, matchReviews, memberships, signups,
   skillAssessments, users,
 } from '../db/schema';
 import { leaveEvent, type Deps } from './events';
+import { withdrawInvites } from './invites';
 
 /** Имя вместо удалённого человека везде, где он остаётся в истории. */
 export const DELETED_NAME = 'Удалённый игрок';
@@ -51,6 +52,10 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
   for (const { eventId } of active) await leaveEvent(d, eventId, userId);
   // Кого человек записал, остаётся записанным, но без отметки «записал: …».
   await d.db.update(signups).set({ addedBy: null }).where(eq(signups.addedBy, userId));
+  // Ждущие приглашения снимаются как выход; принявшие гости остаются, пригласивший у них — «Удалённый игрок».
+  await withdrawInvites(d, userId);
+  await d.db.delete(joinRequests).where(eq(joinRequests.userId, userId));
+  await d.db.update(joinRequests).set({ decidedBy: null }).where(eq(joinRequests.decidedBy, userId));
 
   // Все имена, под которыми человек мог попасть в тексты и снимки.
   const participantNames = await d.db.selectDistinct({ name: matchParticipants.name }).from(matchParticipants).where(eq(matchParticipants.userId, userId));
