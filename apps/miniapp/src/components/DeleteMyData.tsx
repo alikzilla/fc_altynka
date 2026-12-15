@@ -4,7 +4,7 @@ import { closeApp, haptic } from '../lib/tg';
 import { ActionSheet } from './ActionSheet';
 
 /**
- * «Удалить мои данные» (docs/superpowers/specs/2026-11-24-delete-my-data-design.md): что удалится, что останется
+ * «Удалить мои данные» (openspec/changes/archive/2026-11-24-delete-my-data/design.md): что удалится, что останется
  * обезличенным, и одно подтверждение. После удаления этот профиль больше не существует — остаётся закрыть приложение.
  */
 export function DeleteMyDataSheet({ onClose }: { onClose: () => void }) {

@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  Language: ru
+  All artifacts must be written in ru.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Проект: Telegram-бот и мини-апп для любительского футбола (см. CLAUDE.md, README.md, DESIGN.md).
+  Пользовательские тексты и документы — на русском. Перед заметным UI показываем макеты и ждём «имплементируй».
+  Изменение, которое хранит новые персональные данные или показывает их новым людям, обязано обновить
+  apps/miniapp/public/privacy.html (и дату редакции) и domain/privacy.ts с тестом.
+skillsScope: project
+
+rules:
+  design:
+    - Миграции D1 называть номером (`00NN_name.sql`) и отмечать, что их применяют до деплоя Worker.
+  tasks:
+    - Последние задачи — проверки (`pnpm test`, `pnpm typecheck`, при UI — `pnpm test:ui`) и выкладка через `pnpm release --staging`, затем `pnpm release`.
+
+operations:
+  archive:
+    guidance:
+      - Перед архивом положить запись о прод-релизе в папку изменения как `deployment.md` (коммит, версии Worker, миграция, тесты, проверки).
+      - Изменение без прод-релиза не архивировать, если пользователь не попросил явно.
