@@ -20,6 +20,7 @@ import { availabilityApi } from './availability';
 import { venuesApi } from './venues';
 import { clientErrorsApi } from './clientErrors';
 import { feedbackApi } from './feedback';
+import { invitesApi } from './invites';
 import { venueCommunity } from '../domain/venues';
 import { idParam } from './validate';
 
@@ -91,6 +92,7 @@ api.use('/events/:id/*', scopeCommunity(groupOf.event));
 api.use('/bills/:id/*', scopeCommunity(groupOf.bill, 404, ownBillPayment));
 api.use('/bill-lines/:id', scopeCommunity(groupOf.billLine, 404, ownLine));
 api.use('/signups/:id', scopeCommunity(groupOf.signup));
+api.use('/signups/:id/invite-message', scopeCommunity(groupOf.signup));
 api.use('/members', scopeCommunity(groupOf.query, 403));
 api.use('/members/:userId', scopeCommunity(groupOf.query, 403));
 api.use('/availability/summary', scopeCommunity(groupOf.query, 403));
@@ -109,3 +111,5 @@ api.route('/', availabilityApi);
 api.route('/', venuesApi);
 api.route('/', clientErrorsApi);
 api.route('/', feedbackApi);
+// Открывший ссылку-приглашение ещё не в группе: маршруты по токену не требуют членства.
+api.route('/', invitesApi);

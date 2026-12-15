@@ -131,7 +131,7 @@ describe('webhook', () => {
 
 describe('guests', () => {
   test('a player is held to the guest limit, an organizer is not', async () => {
-    const add = (as: typeof w.player, name: string) => apiRequest(`/api/events/${event}/guests`, { as, method: 'POST', body: { name } });
+    const add = (as: typeof w.player, name: string) => apiRequest(`/api/events/${event}/invites`, { as, method: 'POST', body: { name } });
     for (let i = 1; i <= MAX_GUESTS_PER_PLAYER; i++) expect((await add(w.player, `Друг${i}`)).status).toBe(200);
     const r = await add(w.player, 'Лишний');
     expect(r.status).toBe(409);

@@ -47,7 +47,7 @@ test('organizer moves a match to another day; players cannot, past days are refu
 test('player gets no levels in event detail, organizer does', async () => {
   const id = await newEvent();
   await apiRequest(`/api/events/${id}/join`, { method: 'POST', as: w.player });
-  await apiRequest(`/api/events/${id}/guests`, { method: 'POST', as: w.player, body: { name: 'Ержан' } });
+  await apiRequest(`/api/events/${id}/invites`, { method: 'POST', as: w.player, body: { name: 'Ержан' } });
   const asPlayer = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
   expect(asPlayer.main).toHaveLength(2);
   for (const s of asPlayer.main) expect(s).not.toHaveProperty('level');
@@ -64,7 +64,7 @@ test('organizer sees saved Kaspi numbers of participants (bill receiver), player
   await setMemberProfile(w.playerUserId, { kaspiPhone: '+77071234567' });
   await apiRequest(`/api/events/${id}/join`, { method: 'POST', as: w.player });
   await apiRequest(`/api/events/${id}/join`, { method: 'POST', as: w.org });
-  await apiRequest(`/api/events/${id}/guests`, { method: 'POST', as: w.player, body: { name: 'Ержан' } });
+  await apiRequest(`/api/events/${id}/invites`, { method: 'POST', as: w.player, body: { name: 'Ержан' } });
   const asPlayer = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
   for (const s of asPlayer.main) expect(s).not.toHaveProperty('kaspiPhone');
   const asOrg = (await (await apiRequest(`/api/events/${id}`, { as: w.org })).json()) as EventDetailDto;
@@ -107,7 +107,7 @@ test('the format sets the squad size independently of the duration', async () =>
 
 test('guest name is trimmed and length-checked', async () => {
   const id = await newEvent();
-  const post = (name: string) => apiRequest(`/api/events/${id}/guests`, { method: 'POST', as: w.player, body: { name } });
+  const post = (name: string) => apiRequest(`/api/events/${id}/invites`, { method: 'POST', as: w.player, body: { name } });
   expect((await post('   ')).status).toBe(400);
   expect((await post('x'.repeat(25))).status).toBe(400);
   expect((await post('  Ержан ')).status).toBe(200);
@@ -130,15 +130,6 @@ test('cancel by organizer, then join is 409', async () => {
   const list = (await (await apiRequest('/api/events', { as: w.player })).json()) as EventsListDto;
   expect(list.active).toHaveLength(0);
   expect(list.past.map(e => e.id)).toEqual([id]);
-});
-
-test('adding the same guest again answers 409 guest_exists', async () => {
-  const id = await newEvent();
-  const add = () => apiRequest(`/api/events/${id}/guests`, { method: 'POST', as: w.player, body: { name: 'Ержан' } });
-  expect((await add()).status).toBe(200);
-  const again = await add();
-  expect(again.status).toBe(409);
-  expect(await again.json()).toEqual({ error: 'guest_exists' });
 });
 
 test('nobody can pull a reservist into main out of turn', async () => {

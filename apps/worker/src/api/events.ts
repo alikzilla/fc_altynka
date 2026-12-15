@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MATCH_LIMITS, limitFor, todayAlmaty, type AddMembersDto, type MatchLimit } from '@altynka/core';
+import { MATCH_LIMITS, limitFor, todayAlmaty, type AddMembersDto, type InviteCreatedDto, type MatchLimit } from '@altynka/core';
+import { createInvite } from '../domain/invites';
+import { inviteMessage } from './invites';
 import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import {
-  addGuest, addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
+  addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
 } from '../domain/events';
 import { activeMemberships, confirmedMembership, effectiveRole, getCommunity } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
@@ -88,14 +90,16 @@ eventsApi.post('/events/:id/leave', async c => {
   return c.json(r, statusFor(r.kind));
 });
 
-eventsApi.post('/events/:id/guests', body(z.object({ name: trimmed(1, 24) })), async c => {
+eventsApi.post('/events/:id/invites', body(z.object({ name: trimmed(1, 24) })), async c => {
   const id = await ownEvent(c);
   if (id === null) return c.json({ error: 'not_found' }, 404);
-  // Organizers sign up guests for people without Telegram, so the per-player limit does not apply to them.
-  const r = await addGuest(c.get('deps'), id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
-  if (r.kind === 'duplicate') return c.json({ error: 'guest_exists' }, 409);
-  if (r.kind === 'guest_limit') return c.json({ error: 'guest_limit' }, 409);
-  return c.json(r, statusFor(r.kind));
+  const d = c.get('deps');
+  // Организатор зовёт гостей без лимита, игрок — не больше MAX_GUESTS_PER_PLAYER.
+  const r = await createInvite(d, id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
+  if (!('token' in r)) return r.kind === 'not_found' ? c.json({ error: 'not_found' }, 404) : c.json({ error: r.kind }, 409);
+  const [row] = await d.db.select().from(signups).where(eq(signups.id, r.signupId));
+  const message = await inviteMessage(d.db, c.env, c.get('user'), row);
+  return c.json<InviteCreatedDto>({ kind: r.kind, position: r.position, signupId: r.signupId, expiresAt: r.expiresAt, ...message });
 });
 
 eventsApi.get('/events/:id/members', async c => {

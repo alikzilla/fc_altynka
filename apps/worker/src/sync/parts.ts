@@ -37,6 +37,7 @@ export function personView(s: SignupRow, byId: Map<number, UserRow>): PersonView
     name: s.guestName ?? 'Гость',
     tgId: null,
     guestOf: inviter ? { name: inviter.displayName, tgId: inviter.tgId } : null,
+    ...(s.inviteToken !== null ? { pending: true } : {}),
   };
 }
 

@@ -46,6 +46,23 @@ export interface VenueDto {
 export interface VenuesDto { venues: VenueDto[] }
 export const VENUES_MAX = 30;
 
+/** Ответ на «Пригласить» и «Отправить ссылку ещё раз»: ссылка, текст и подготовленное сообщение Telegram. */
+export interface InviteMessageDto {
+  link: string;
+  /** Текст без разметки — для `t.me/share/url`, если подготовленное сообщение недоступно. */
+  text: string;
+  /** id для `Telegram.WebApp.shareMessage`; null — Telegram не подготовил сообщение. */
+  preparedMessageId: string | null;
+}
+
+/** Ответ `POST /events/:id/invites`. */
+export interface InviteCreatedDto extends InviteMessageDto {
+  kind: 'main' | 'reserve';
+  position: number;
+  signupId: number;
+  expiresAt: number;
+}
+
 /** Приглашение по ссылке глазами того, кто её открыл (`GET /invites/:token`). */
 export interface InvitePreviewDto {
   eventId: number;
@@ -79,6 +96,10 @@ export interface SignupDto {
   /** Кто записал участника («Добавить» → «Участника группы»); null — записался сам. */
   addedByName?: string | null;
   addedByUserId?: number | null;
+  /** Ждущее приглашение по ссылке: место держится до `expiresAt`. */
+  invite?: { expiresAt: number };
+  /** Гость, принявший приглашение: кто его позвал. */
+  invitedByName?: string | null;
   /** Только для организатора и админа: уровень игрока или гостя (guestLevel ?? 5). */
   level?: number;
   /** Только для организатора и админа, только у игроков: сохранённый номер Kaspi (получатель счёта). */

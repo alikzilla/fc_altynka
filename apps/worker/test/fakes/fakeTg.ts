@@ -40,6 +40,12 @@ export class FakeTg implements TgClient {
     if ((this.chatAdmins.get(chatId) ?? this.admins).has(tgUserId)) return 'admin';
     return (this.chatMembers.get(chatId) ?? this.members).has(tgUserId) ? 'member' : 'left';
   }
+  prepared: { userId: number; id: string; title: string; html: string; button: { text: string; url: string } }[] = [];
+  async prepareShare(userId: number, o: { id: string; title: string; html: string; button: { text: string; url: string } }) {
+    this.maybeFail();
+    this.prepared.push({ userId, ...o });
+    return `prepared-${this.prepared.length}`;
+  }
   async chatTitle(chatId: number) {
     this.maybeFail();
     return this.titles.get(chatId) ?? null;

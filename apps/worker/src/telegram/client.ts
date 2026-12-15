@@ -10,6 +10,8 @@ export interface TgClient {
   memberStatus(chatId: number, tgUserId: number): Promise<'admin' | 'member' | 'left'>;
   /** Текущее название группы; null — бот её больше не видит. */
   chatTitle(chatId: number): Promise<string | null>;
+  /** Готовит сообщение с кнопкой, которое человек отправит из мини-аппа (`shareMessage`); отдаёт его id. */
+  prepareShare(userId: number, o: { id: string; title: string; html: string; button: { text: string; url: string } }): Promise<string>;
 }
 
 export class TgRateLimited extends Error {
@@ -90,6 +92,20 @@ class GrammyTgClient implements TgClient {
       return m.status === 'member' || (m.status === 'restricted' && m.is_member) ? 'member' : 'left';
     } catch (e) {
       if (e instanceof GrammyError && (e.error_code === 400 || e.error_code === 403)) return 'left';
+      translate(e);
+    }
+  }
+  async prepareShare(userId: number, o: { id: string; title: string; html: string; button: { text: string; url: string } }): Promise<string> {
+    try {
+      const prepared = await this.api.savePreparedInlineMessage(userId, {
+        type: 'article',
+        id: o.id,
+        title: o.title,
+        input_message_content: { message_text: o.html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } },
+        reply_markup: { inline_keyboard: [[{ text: o.button.text, url: o.button.url }]] },
+      }, { allow_user_chats: true, allow_group_chats: true });
+      return prepared.id;
+    } catch (e) {
       translate(e);
     }
   }

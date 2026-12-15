@@ -152,6 +152,8 @@ export async function eventDetail(
       addedByName: s.addedBy !== null ? (byId.get(s.addedBy)?.displayName ?? null) : null,
       addedByUserId: s.addedBy,
     };
+    if (s.userId === null && s.inviteToken !== null && s.inviteExpiresAt !== null) base.invite = { expiresAt: s.inviteExpiresAt };
+    if (s.userId !== null && s.invitedBy !== null) base.invitedByName = byId.get(s.invitedBy)?.displayName ?? null;
     if (s.userId !== null) base.photoUrl = byId.get(s.userId)?.photoUrl ?? null;
     if (showLevels) base.level = s.userId !== null ? (levels.get(s.userId) ?? 5) : (s.guestLevel ?? 5);
     if (showLevels && s.userId !== null) base.kaspiPhone = byId.get(s.userId)?.kaspiPhone ?? null;
