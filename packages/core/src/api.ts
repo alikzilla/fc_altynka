@@ -46,6 +46,18 @@ export interface VenueDto {
 export interface VenuesDto { venues: VenueDto[] }
 export const VENUES_MAX = 30;
 
+/** Приглашение по ссылке глазами того, кто её открыл (`GET /invites/:token`). */
+export interface InvitePreviewDto {
+  eventId: number;
+  date: string;
+  startTime: string | null;
+  place: string | null;
+  communityTitle: string;
+  inviterName: string;
+  expiresAt: number;
+  state: 'open' | 'expired';
+}
+
 /** Участник группы матча, которого ещё можно записать. */
 export interface EventMemberDto { userId: number; displayName: string; photoUrl: string | null }
 

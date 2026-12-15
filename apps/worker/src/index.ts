@@ -1,3 +1,4 @@
+import { expireDueInvites } from './domain/invites';
 import { webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { Hono } from 'hono';
@@ -72,6 +73,7 @@ export default {
         await recordIncident(db, 'cron_failed', `game_review_recovery: ${result.failed} не восстановлено`, now);
       }
     });
+    await task('invite_expiry', async () => { await expireDueInvites({ db, now, sync: doSyncPort(env) }); });
     await task('availability_reminder', async () => { await sendAvailabilityReminders({ db, now, tg: makeTgClient(env), env }); });
     // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.
     await task('community_titles', async () => { await refreshCommunityTitles(db, makeTgClient(env), now); });

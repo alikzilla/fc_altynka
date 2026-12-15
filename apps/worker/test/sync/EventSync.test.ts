@@ -1,7 +1,9 @@
 import { FUTURE_START, futureDate, futureTime } from '../futureClock';
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { events } from '../../src/db/schema';
+import { events, signups } from '../../src/db/schema';
+import { INVITE_TTL_MS } from '@altynka/core';
+import { createInvite } from '../../src/domain/invites';
 import { addMembers, createEvent, joinEvent, leaveEvent, loadQueue, scheduleEvent, type Deps } from '../../src/domain/events';
 import { __setTgClientForTests, TgRateLimited, TgRejected } from '../../src/telegram/client';
 import { FakeSync } from '../fakes/fakeSync';
@@ -261,4 +263,33 @@ test('an added player gets a private message, the group gets nothing new', async
   expect(personal.map(m => m.chatId)).toEqual([added.tgId]);
   expect(personal[0].html).toContain('Тимур записал тебя на матч');
   expect(tg.sent.filter(m => m.chatId === -100500)).toHaveLength(groupBefore);
+});
+
+test('an unclaimed invite is released by the alarm and the promoted player gets a message', async () => {
+  const players = await Promise.all(Array.from({ length: 10 }, (_, i) => seedMember(`Игрок${i + 1}`)));
+  for (const p of players.slice(0, 9)) await joinEvent(d, ev, p.id);
+  const late = players[9];
+  await setMemberProfile(late.id, { pmAvailable: true, notificationsEnabled: true });
+  tg.members.add(late.tgId);
+  d.now = Date.now() - INVITE_TTL_MS - 1000;
+  const inv = await createInvite(d, ev, players[0].id, 'Ержан', { unlimited: false });
+  await joinEvent(d, ev, late.id);
+  expect((await loadQueue(d.db, ev)).reserve.map(s => s.userId)).toEqual([late.id]);
+  await stub().request(ev, { parts: ['event'] });
+  await runDurableObjectAlarm(stub());
+  await vi.waitFor(async () => expect((await loadQueue(d.db, ev)).main.map(s => s.userId)).toContain(late.id));
+  expect((await d.db.select().from(signups).where(eq(signups.id, (inv as { signupId: number }).signupId)))[0].leftAt).not.toBeNull();
+  await vi.waitFor(() => expect(tg.sent.filter(m => m.chatId === late.tgId)).toHaveLength(1));
+});
+
+test('a fresh invite keeps the alarm no later than its deadline', async () => {
+  const inviter = await seedMember('Игрок');
+  d.now = Date.now();
+  const inv = await createInvite(d, ev, inviter.id, 'Ержан', { unlimited: false }) as { expiresAt: number };
+  await stub().request(ev, { parts: ['event'] });
+  await runDurableObjectAlarm(stub());
+  await vi.waitFor(() => expect(tg.sent.length).toBeGreaterThan(0));
+  const alarm = await runInDurableObject(stub(), (_i, st) => st.storage.getAlarm());
+  expect(alarm).not.toBeNull();
+  expect(alarm!).toBeLessThanOrEqual(inv.expiresAt);
 });

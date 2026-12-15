@@ -34,13 +34,13 @@ export async function loadQueue(db: Db, eventId: number, baseLimit?: number): Pr
   return splitQueue(await activeSignups(db, eventId), limit);
 }
 
-function placeOf(q: QueueSplit<SignupRow>, signupId: number): { inMain: boolean; position: number } {
+export function placeOf(q: QueueSplit<SignupRow>, signupId: number): { inMain: boolean; position: number } {
   const m = q.main.findIndex(s => s.id === signupId);
   if (m >= 0) return { inMain: true, position: m + 1 };
   return { inMain: false, position: q.reserve.findIndex(s => s.id === signupId) + 1 };
 }
 
-function movesNotices(before: QueueSplit<SignupRow>, after: QueueSplit<SignupRow>): Notice[] {
+export function movesNotices(before: QueueSplit<SignupRow>, after: QueueSplit<SignupRow>): Notice[] {
   const out: Notice[] = [];
   const up = promotedIds(before, after);
   const down = demotedIds(before, after);
@@ -49,7 +49,7 @@ function movesNotices(before: QueueSplit<SignupRow>, after: QueueSplit<SignupRow
   return out;
 }
 
-async function syncEvent(d: Deps, eventId: number, notices: Notice[]): Promise<void> {
+export async function syncEvent(d: Deps, eventId: number, notices: Notice[]): Promise<void> {
   await d.sync.request(eventId, notices.length ? { parts: ['event'], notices } : { parts: ['event'] });
   await feedSafely(() => refreshSquadPost(d, eventId));
 }
@@ -68,21 +68,26 @@ async function insertSignup(
 }
 
 /**
- * Гость встаёт в очередь, только если у пригласившего нет активного гостя с тем же именем и не исчерпан лимит
- * (`maxGuests`, без него — без ограничения). Проверки — в том же запросе, поэтому двойное нажатие не обойдёт их.
+ * Гость встаёт в очередь, только если не исчерпан лимит пригласившего (`maxGuests`, без него — без ограничения:
+ * считаются все его активные гости — по имени, ждущие и принявшие приглашение) и, для гостя по имени, у него нет
+ * активного гостя с тем же именем. Проверки — в том же запросе, поэтому двойное нажатие не обойдёт их.
  */
-async function insertGuest(db: Db, v: { eventId: number; invitedBy: number; name: string; now: number; maxGuests?: number }): Promise<number | null> {
+export async function insertGuest(
+  db: Db,
+  v: { eventId: number; invitedBy: number; name: string; now: number; maxGuests?: number; invite?: { token: string; expiresAt: number } },
+): Promise<number | null> {
   const limit = v.maxGuests === undefined ? sql`` : sql`AND (
       SELECT count(*) FROM signups
-      WHERE event_id = ${v.eventId} AND user_id IS NULL AND invited_by = ${v.invitedBy} AND left_at IS NULL) < ${v.maxGuests}`;
-  const rows = await db.all<{ id: number }>(sql`
-    INSERT INTO signups (event_id, user_id, guest_name, invited_by, seq, manual, created_at)
-    SELECT ${v.eventId}, NULL, ${v.name}, ${v.invitedBy}, next, 0, ${v.now}
-    FROM (SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM signups WHERE event_id = ${v.eventId})
-    WHERE NOT EXISTS (
+      WHERE event_id = ${v.eventId} AND invited_by = ${v.invitedBy} AND left_at IS NULL) < ${v.maxGuests}`;
+  const unique = v.invite ? sql`` : sql`AND NOT EXISTS (
       SELECT 1 FROM signups
       WHERE event_id = ${v.eventId} AND user_id IS NULL AND invited_by = ${v.invitedBy}
-        AND guest_name = ${v.name} AND left_at IS NULL) ${limit}
+        AND guest_name = ${v.name} AND left_at IS NULL)`;
+  const rows = await db.all<{ id: number }>(sql`
+    INSERT INTO signups (event_id, user_id, guest_name, invited_by, seq, manual, created_at, invite_token, invite_expires_at)
+    SELECT ${v.eventId}, NULL, ${v.name}, ${v.invitedBy}, next, 0, ${v.now}, ${v.invite?.token ?? null}, ${v.invite?.expiresAt ?? null}
+    FROM (SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM signups WHERE event_id = ${v.eventId})
+    WHERE 1 ${unique} ${limit}
     RETURNING id`);
   return rows[0]?.id ?? null;
 }
@@ -178,6 +183,7 @@ async function leaveEventUnsafe(
   return { kind: 'left' };
 }
 
+/** Гость по имени. Через API больше не создаётся (только приглашение по ссылке); осталась для старых данных и тестов. */
 async function addGuestUnsafe(
   d: Deps,
   eventId: number,
@@ -262,7 +268,7 @@ export async function groupmatesToAdd(db: Db, eventId: number): Promise<EventMem
   return rows.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru') || a.userId - b.userId);
 }
 
-async function eventMember(db: Db, communityId: number, userId: number): Promise<boolean> {
+export async function eventMember(db: Db, communityId: number, userId: number): Promise<boolean> {
   return !!(await db.select({ id: memberships.userId }).from(memberships)
     .where(and(eq(memberships.communityId, communityId), eq(memberships.userId, userId), eq(memberships.active, true))).limit(1))[0];
 }
