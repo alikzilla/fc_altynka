@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { availabilityDays, billLines, bills, events, feedPosts, feedReactions, matchParticipants, memberships, playerVotes, signups, skillAssessments, users } from '../../src/db/schema';
-import { createEvent, joinEvent } from '../../src/domain/events';
+import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { FakeSync } from '../fakes/fakeSync';
 import { db, seedCommunity, seedUser, setMemberProfile } from '../helpers';
@@ -130,4 +130,14 @@ test('no new post is written about a deleted person when the votes close', async
   await publishClosedVotes(deps(), [communityId]);
   const top = (await db().select().from(feedPosts)).filter(p => p.kind === 'top_rated');
   expect(top.map(p => p.userId)).toEqual([a.id]);
+});
+
+test('deleting the adder clears added_by on signups they made', async () => {
+  const adder = await player('Тимур', 601);
+  const added = await player('Айдос', 602);
+  const ev = await createEvent(deps(), { communityId, date: '2026-11-28', comment: null, createdBy: adder.id });
+  await addMembers(deps(), ev, adder.id, [added.id]);
+  expect(await deleteMyData(deps(), adder.id)).toEqual({ kind: 'deleted' });
+  const [row] = await db().select().from(signups).where(eq(signups.userId, added.id));
+  expect(row).toMatchObject({ leftAt: null, addedBy: null });
 });

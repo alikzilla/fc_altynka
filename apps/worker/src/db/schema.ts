@@ -99,6 +99,8 @@ export const signups = sqliteTable(
     userId: integer('user_id').references(() => users.id),
     guestName: text('guest_name'),
     invitedBy: integer('invited_by').references(() => users.id),
+    /** Кто записал участника на матч; null — записался сам. */
+    addedBy: integer('added_by').references(() => users.id),
     seq: integer('seq').notNull(),
     /** Не используется: очередь строгая, ручного перевода в основу нет. Колонка осталась от первой версии. */
     manual: integer('manual', { mode: 'boolean' }).notNull().default(false),

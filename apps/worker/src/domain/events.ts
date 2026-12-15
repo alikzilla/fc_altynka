@@ -57,11 +57,11 @@ async function syncEvent(d: Deps, eventId: number, notices: Notice[]): Promise<v
 /** Одна атомарная вставка: следующий номер очереди считается внутри того же запроса. */
 async function insertSignup(
   db: Db,
-  v: { eventId: number; userId: number | null; guestName: string | null; invitedBy: number | null; now: number },
+  v: { eventId: number; userId: number | null; guestName: string | null; invitedBy: number | null; addedBy?: number; now: number },
 ): Promise<number> {
   const rows = await db.all<{ id: number }>(sql`
-    INSERT INTO signups (event_id, user_id, guest_name, invited_by, seq, manual, created_at)
-    SELECT ${v.eventId}, ${v.userId}, ${v.guestName}, ${v.invitedBy}, COALESCE(MAX(seq), 0) + 1, 0, ${v.now}
+    INSERT INTO signups (event_id, user_id, guest_name, invited_by, added_by, seq, manual, created_at)
+    SELECT ${v.eventId}, ${v.userId}, ${v.guestName}, ${v.invitedBy}, ${v.addedBy ?? null}, COALESCE(MAX(seq), 0) + 1, 0, ${v.now}
     FROM signups WHERE event_id = ${v.eventId}
     RETURNING id`);
   return rows[0].id;
@@ -200,6 +200,57 @@ async function addGuestUnsafe(
   return { kind: p.inMain ? 'main' : 'reserve', position: p.position, signupId };
 }
 
+export type AddMembersResult =
+  | {
+    kind: 'ok';
+    added: { userId: number; signupId: number; kind: 'main' | 'reserve'; position: number }[];
+    skipped: { userId: number; reason: 'already_signed_up' | 'not_found' | 'self' }[];
+  }
+  | { kind: 'closed' }
+  | { kind: 'not_found' };
+
+/**
+ * Участник записывает других участников той же группы под их профилями, по порядку выбора.
+ * Уже записанные, чужие и сам актор пропускаются; недавно вышедший возвращается на прежнее место.
+ */
+async function addMembersUnsafe(d: Deps, eventId: number, actorId: number, userIds: number[]): Promise<AddMembersResult> {
+  const ev = await getEvent(d.db, eventId);
+  if (!ev || !await eventMember(d.db, ev.communityId, actorId)) return { kind: 'not_found' };
+  if (isClosed(ev, d.now)) return { kind: 'closed' };
+  const before = await loadQueue(d.db, eventId);
+  const ids: number[] = [];
+  const skipped: Extract<AddMembersResult, { kind: 'ok' }>['skipped'] = [];
+  for (const userId of userIds) {
+    if (userId === actorId) { skipped.push({ userId, reason: 'self' }); continue; }
+    if (!await eventMember(d.db, ev.communityId, userId)) { skipped.push({ userId, reason: 'not_found' }); continue; }
+    const [existing] = await d.db.select().from(signups).where(and(eq(signups.eventId, eventId), eq(signups.userId, userId)));
+    if (existing && existing.leftAt === null) { skipped.push({ userId, reason: 'already_signed_up' }); continue; }
+    if (existing && canRestore(existing.leftAt, d.now)) {
+      const restored = await d.db.update(signups).set({ leftAt: null, addedBy: actorId })
+        .where(and(eq(signups.id, existing.id), sql`${signups.leftAt} IS NOT NULL`)).returning({ id: signups.id });
+      if (restored.length) ids.push(existing.id);
+      else skipped.push({ userId, reason: 'already_signed_up' });
+      continue;
+    }
+    if (existing) await d.db.delete(signups).where(eq(signups.id, existing.id));
+    try {
+      ids.push(await insertSignup(d.db, { eventId, userId, guestName: null, invitedBy: null, addedBy: actorId, now: d.now }));
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+      skipped.push({ userId, reason: 'already_signed_up' });
+    }
+  }
+  if (!ids.length) return { kind: 'ok', added: [], skipped };
+  const after = await loadQueue(d.db, eventId);
+  await syncEvent(d, eventId, [...movesNotices(before, after), { kind: 'added', signupIds: ids, byUserId: actorId }]);
+  const added = ids.map(signupId => {
+    const row = [...after.main, ...after.reserve].find(s => s.id === signupId)!;
+    const p = placeOf(after, signupId);
+    return { userId: row.userId!, signupId, kind: p.inMain ? 'main' as const : 'reserve' as const, position: p.position };
+  });
+  return { kind: 'ok', added, skipped };
+}
+
 async function eventMember(db: Db, communityId: number, userId: number): Promise<boolean> {
   return !!(await db.select({ id: memberships.userId }).from(memberships)
     .where(and(eq(memberships.communityId, communityId), eq(memberships.userId, userId), eq(memberships.active, true))).limit(1))[0];
@@ -215,8 +266,11 @@ async function removeSignupUnsafe(
   const ev = await getEvent(d.db, s.eventId);
   if (!ev) return 'not_found';
   if (isClosed(ev, d.now)) return 'closed';
-  const allowed = canManage(actor.role) || (s.userId === null && s.invitedBy === actor.userId);
+  const byAdder = !canManage(actor.role) && s.userId !== null && s.addedBy === actor.userId;
+  const allowed = canManage(actor.role) || byAdder || (s.userId === null && s.invitedBy === actor.userId);
   if (!allowed) return 'forbidden';
+  // Записавший снимает запись как обычный выход: у записанного остаётся окно восстановления места.
+  if (byAdder) return (await leaveEventUnsafe(d, s.eventId, s.userId!)).kind === 'left' ? 'ok' : 'not_found';
   const before = await loadQueue(d.db, s.eventId);
   await d.db.batch([
     d.db.delete(teamAssignments).where(eq(teamAssignments.signupId, s.id)),
@@ -288,6 +342,7 @@ async function cancelEventUnsafe(d: Deps, eventId: number): Promise<'ok' | 'not_
 export const joinEvent = (...args: Parameters<typeof joinEventUnsafe>): ReturnType<typeof joinEventUnsafe> => guardRosterMutation(() => joinEventUnsafe(...args), { kind: 'closed' } as Awaited<ReturnType<typeof joinEventUnsafe>>);
 export const leaveEvent = (...args: Parameters<typeof leaveEventUnsafe>): ReturnType<typeof leaveEventUnsafe> => guardRosterMutation(() => leaveEventUnsafe(...args), { kind: 'closed' } as Awaited<ReturnType<typeof leaveEventUnsafe>>);
 export const addGuest = (...args: Parameters<typeof addGuestUnsafe>): ReturnType<typeof addGuestUnsafe> => guardRosterMutation(() => addGuestUnsafe(...args), { kind: 'closed' } as Awaited<ReturnType<typeof addGuestUnsafe>>);
+export const addMembers = (...args: Parameters<typeof addMembersUnsafe>): ReturnType<typeof addMembersUnsafe> => guardRosterMutation(() => addMembersUnsafe(...args), { kind: 'closed' } as Awaited<ReturnType<typeof addMembersUnsafe>>);
 export const removeSignup = (...args: Parameters<typeof removeSignupUnsafe>): ReturnType<typeof removeSignupUnsafe> => guardRosterMutation(() => removeSignupUnsafe(...args), 'closed' as Awaited<ReturnType<typeof removeSignupUnsafe>>);
 export const scheduleEvent = (...args: Parameters<typeof scheduleEventUnsafe>): ReturnType<typeof scheduleEventUnsafe> => guardRosterMutation(() => scheduleEventUnsafe(...args), 'closed' as Awaited<ReturnType<typeof scheduleEventUnsafe>>);
 export const moveEvent = (...args: Parameters<typeof moveEventUnsafe>): ReturnType<typeof moveEventUnsafe> => guardRosterMutation(() => moveEventUnsafe(...args), 'closed' as Awaited<ReturnType<typeof moveEventUnsafe>>);

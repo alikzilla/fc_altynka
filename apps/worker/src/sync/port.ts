@@ -9,7 +9,9 @@ export type Notice =
   | { kind: 'cancelled' }
   /** Личные сообщения без дубля в группе: открыта запись. */
   | { kind: 'announced' }
-  | { kind: 'reminder'; billId: number };
+  | { kind: 'reminder'; billId: number }
+  /** Участника записал другой человек: только личное сообщение записанному. */
+  | { kind: 'added'; signupIds: number[]; byUserId: number };
 
 export interface SyncRequest {
   parts: Part[];

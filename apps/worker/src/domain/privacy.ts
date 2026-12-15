@@ -49,6 +49,8 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
   // Будущие записи — обычным выходом: резерв продвигается, сообщения группы обновляются. Закрытые матчи остаются.
   const active = await d.db.selectDistinct({ eventId: signups.eventId }).from(signups).where(and(eq(signups.userId, userId), isNull(signups.leftAt)));
   for (const { eventId } of active) await leaveEvent(d, eventId, userId);
+  // Кого человек записал, остаётся записанным, но без отметки «записал: …».
+  await d.db.update(signups).set({ addedBy: null }).where(eq(signups.addedBy, userId));
 
   // Все имена, под которыми человек мог попасть в тексты и снимки.
   const participantNames = await d.db.selectDistinct({ name: matchParticipants.name }).from(matchParticipants).where(eq(matchParticipants.userId, userId));
