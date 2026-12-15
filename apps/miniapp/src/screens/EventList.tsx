@@ -16,6 +16,8 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
   const me = useMe();
   const toast = useToast();
   const open = isOpen(ev.status);
+  // Гость матча видит только этот матч: без профилей игроков и без «Добавить».
+  const guest = !!ev.guest;
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [profileId, setProfileId] = useState<number | null>(null);
@@ -52,12 +54,12 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
     <span className="name">{canRemove(s)
       // Whoever may remove this row taps the row itself: one sheet holds the profile and the removal, no «⋯» on every line.
       ? <button className="btn-plain player-row-button" aria-label={`Действия: ${s.name}`} aria-haspopup="dialog" onClick={() => setSelected(s)} disabled={busy}>{s.name}</button>
-      : s.userId !== null ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{guestNote(s) && <small className="match-guest muted">{guestNote(s)}</small>}{s.addedByName && <small className="match-guest muted">записал: {s.addedByName}</small>}</span>
+      : s.userId !== null && !guest ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{guestNote(s) && <small className="match-guest muted">{guestNote(s)}</small>}{s.addedByName && <small className="match-guest muted">записал: {s.addedByName}</small>}</span>
     {teamMark(s.id)}
   </li>;
   return <>
     <section>
-      <div className="section-heading match-list-heading"><h2>Основа <span className="match-count">{ev.main.length}/{ev.limit}</span></h2>{open && <button type="button" aria-haspopup="dialog" onClick={() => setAdding('choice')}><Icon name="plus" />Добавить</button>}</div>
+      <div className="section-heading match-list-heading"><h2>Основа <span className="match-count">{ev.main.length}/{ev.limit}</span></h2>{open && !guest && <button type="button" aria-haspopup="dialog" onClick={() => setAdding('choice')}><Icon name="plus" />Добавить</button>}</div>
       <ul className="card list material-graphite">{ev.main.length ? ev.main.map(row) : <li className="match-empty-row muted">Пока никого</li>}</ul>
     </section>
     {ev.reserve.length > 0 && <section><div className="section-heading"><h2>Резерв <span className="match-count">{ev.reserve.length}</span></h2></div><ul className="card list material-graphite">{ev.reserve.map(row)}</ul>{/* The queue rule matters to whoever waits in it; everyone else already reads the order from the numbers. */}{ev.my === 'reserve' && <p className="muted list-note">Освободится место в основе — его займёт первый в резерве.</p>}</section>}

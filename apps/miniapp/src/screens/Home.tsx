@@ -9,7 +9,8 @@ import { ConnectGroupButton, CONNECT_BOT_TEXT } from '../components/ConnectGroup
 import { TaskCard } from '../components/TaskCard';
 import { ResultCard } from '../components/ResultCard';
 import { NewsFeed } from '../components/NewsFeed';
-import { todayAlmaty } from '@altynka/core';
+import { formatDateRu, todayAlmaty } from '@altynka/core';
+import { GroupTag } from '../components/GroupTag';
 import { Screen, EmptyState, ErrorNote, useReveal } from '../components/ui';
 import { HomeMatchSkeleton, HomeTasksSkeleton } from '../components/skeletons';
 import { useResource } from '../hooks/useResource';
@@ -25,6 +26,9 @@ export function Home() {
   const [index, setIndex] = useState(0);
   const upcoming = data?.active.filter(e => e.status === 'collecting' || e.status === 'scheduled' || e.status === 'playing').sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id) ?? [];
   const tasks = notifications.data?.tasks ?? [];
+  // Пришёл по приглашению и в группах не состоит: вместо «подключи бота» — его матчи.
+  const guestMatches = me.guestMatches ?? [];
+  const guestOnly = me.communities.length === 0 && guestMatches.length > 0;
   const latest = data ? [...data.active.filter(e => e.status === 'billing'), ...data.past].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 1) : [];
   // A match played in the last two days leads the screen with its result until the night is wrapped up.
   const recent = latest[0]?.myResult && latest[0].date >= daysAgo(2) ? latest[0] : null;
@@ -48,7 +52,11 @@ export function Home() {
         if (first) setIndex(Math.min(slides - 1, Math.round(el.scrollLeft / (first.offsetWidth + 12))));
       }}>{upcoming.map((event, i) => <MatchCard key={event.id} event={event} index={i} />)}{recent && <ResultCard event={recent} result={recent.myResult!} tasks={tasks} />}</div>
       {slides > 1 && <div className={`carousel-controls ${reveal}`}><button className="carousel-arrow" onClick={() => go(-1)} disabled={index === 0} aria-label="Предыдущий матч"><Icon name="back" /></button><span aria-live="polite">{index + 1} из {slides}</span><button className="carousel-arrow" onClick={() => go(1)} disabled={index === slides - 1} aria-label="Следующий матч"><Icon name="back" className="chevron-right" /></button></div>}
-    </> : <EmptyState className={reveal} title="Нет ближайших матчей" text={me.communities.length === 0 ? CONNECT_BOT_TEXT : canCreate ? 'Открой запись на следующий матч.' : 'Организатор ещё не открыл сбор.'} action={me.communities.length === 0 ? <ConnectGroupButton /> : canCreate && <Link className="btn primary" href="/new">Создать матч</Link>} />)}
+    </> : guestOnly ? null : <EmptyState className={reveal} title="Нет ближайших матчей" text={me.communities.length === 0 ? CONNECT_BOT_TEXT : canCreate ? 'Открой запись на следующий матч.' : 'Организатор ещё не открыл сбор.'} action={me.communities.length === 0 ? <ConnectGroupButton /> : canCreate && <Link className="btn primary" href="/new">Создать матч</Link>} />)}
+    {guestMatches.length > 0 && <section className={`home-section ${reveal}`} aria-labelledby="home-guest"><div className="section-heading"><h2 id="home-guest">Ты гость</h2></div>
+      <div className="card list material-graphite guest-matches">{guestMatches.map(g => <Link key={g.eventId} className="guest-match-row" href={`/event/${g.eventId}`}>
+        <span className="guest-match-copy"><GroupTag community={g.community} always /><span>{formatDateRu(g.date)}{g.startTime ? `, ${g.startTime}` : ''}</span></span><Icon name="back" className="chevron-right" />
+      </Link>)}</div></section>}
     {(notifications.loading && !notifications.data || notifications.error || otherTasks.length > 0) && <section className="home-section" aria-labelledby="home-tasks"><div className="section-heading"><h2 id="home-tasks">Нужно сделать</h2><Link href="/notifications">Все задачи<Icon name="arrow" /></Link></div>
       {notifications.loading && !notifications.data && <HomeTasksSkeleton groups={showGroups(me)} />}
       {notifications.error && <ErrorNote text="Не получилось обновить задачи" retry={notifications.reload} />}

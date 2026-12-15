@@ -168,3 +168,12 @@ body:has(.nav-shell) .match-action { bottom: calc(110px + var(--safe-bottom)); }
 .invite-note p { margin: 0; }
 .invite-screen .invite-go { margin-top: auto; }
 .invite-screen .subtitle, .invite-screen .match-detail-place span { overflow-wrap: anywhere; }
+/* Гость матча: список «Ты гость» на главной и заявка в «Задачах». */
+.guest-matches { padding: 0 16px; }
+.guest-match-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.guest-match-row:last-child { border-bottom: 0; }
+.guest-match-copy { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.join-request-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.join-request-person b { font-size: 18px; overflow-wrap: anywhere; }
+.join-request-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.guest-join h2 { overflow-wrap: anywhere; }
