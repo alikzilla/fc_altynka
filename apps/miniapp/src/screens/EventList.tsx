@@ -8,7 +8,7 @@ import { patchResource } from '../lib/resource';
 import { withoutSignup } from '../lib/roster';
 import { canManageEvent, useMe } from '../state/me';
 import { PlayerProfileSheet } from './PlayerProfile';
-import { AddGuestSheet } from './AddGuest';
+import { InviteSheet, minutesLeft, resendInvite } from './InviteFriend';
 import { AddChoiceSheet, AddMembersSheet } from './AddMembers';
 import { ConfirmButton, useToast } from '../components/ui';
 
@@ -40,12 +40,19 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
     catch { undo?.(); toast(`Не получилось убрать игрока ${s.name}. Попробуй ещё раз.`, { tone: 'error' }); }
     finally { locked.current = false; setBusy(false); reload(); }
   }
-  const row = (s: SignupDto, i: number) => <li key={s.id} className={`person ${s.userId === me.userId ? 'me' : ''}`}>
+  const guestNote = (s: SignupDto) => s.invite && s.guestOfName ? `друг: ${s.guestOfName} · ждём ответа, ${minutesLeft(s.invite.expiresAt)} мин`
+    : s.guestOfName ? `(друг: ${s.guestOfName})` : s.invitedByName ? `гость: ${s.invitedByName}` : null;
+  async function resend(s: SignupDto) {
+    setSelected(null);
+    try { await resendInvite(s.id); }
+    catch { toast('Не получилось отправить ссылку. Попробуй ещё раз.', { tone: 'error' }); reload(); }
+  }
+  const row = (s: SignupDto, i: number) => <li key={s.id} className={`person ${s.userId === me.userId ? 'me' : ''} ${s.invite ? 'pending-invite' : ''}`}>
     <span className="num">{i + 1}</span><Avatar name={s.name} photoUrl={s.photoUrl} injured={s.injured} crowned={s.reigningMvp} />
     <span className="name">{canRemove(s)
       // Whoever may remove this row taps the row itself: one sheet holds the profile and the removal, no «⋯» on every line.
       ? <button className="btn-plain player-row-button" aria-label={`Действия: ${s.name}`} aria-haspopup="dialog" onClick={() => setSelected(s)} disabled={busy}>{s.name}</button>
-      : s.userId !== null ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{s.guestOfName && <small className="match-guest muted">(друг: {s.guestOfName})</small>}{s.addedByName && <small className="match-guest muted">записал: {s.addedByName}</small>}</span>
+      : s.userId !== null ? <button className="btn-plain player-profile-link" onClick={() => setProfileId(s.userId)}>{s.name}</button> : s.name}{s.userId === me.userId && <span className="you">ты</span>}{guestNote(s) && <small className="match-guest muted">{guestNote(s)}</small>}{s.addedByName && <small className="match-guest muted">записал: {s.addedByName}</small>}</span>
     {teamMark(s.id)}
   </li>;
   return <>
@@ -56,8 +63,13 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
     {ev.reserve.length > 0 && <section><div className="section-heading"><h2>Резерв <span className="match-count">{ev.reserve.length}</span></h2></div><ul className="card list material-graphite">{ev.reserve.map(row)}</ul>{/* The queue rule matters to whoever waits in it; everyone else already reads the order from the numbers. */}{ev.my === 'reserve' && <p className="muted list-note">Освободится место в основе — его займёт первый в резерве.</p>}</section>}
     {adding === 'choice' && open && <AddChoiceSheet onMembers={() => setAdding('members')} onFriend={() => setAdding('friend')} onClose={() => setAdding(null)} />}
     {adding === 'members' && open && <AddMembersSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
-    {adding === 'friend' && open && <AddGuestSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
+    {adding === 'friend' && open && <InviteSheet eventId={ev.id} onClose={() => setAdding(null)} onInvited={reload} />}
     {profileId !== null && <PlayerProfileSheet userId={profileId} onClose={() => setProfileId(null)} />}
-    {selected && canRemove(selected) && <ActionSheet title={selected.name} onClose={() => setSelected(null)} busy={busy}>{selected.userId !== null && <button className="sheet-action" disabled={busy} onClick={() => { const id = selected.userId; setSelected(null); setProfileId(id); }}>Профиль игрока</button>}<ConfirmButton className="sheet-action danger-text" label="Убрать из списка" confirmLabel="Точно убрать?" disabled={busy} onConfirm={() => remove(selected)} /></ActionSheet>}
+    {selected && canRemove(selected) && selected.invite && <ActionSheet title={selected.name} onClose={() => setSelected(null)} busy={busy}>
+      <p className="muted">Ждём, пока друг откроет ссылку. Осталось {minutesLeft(selected.invite.expiresAt)} мин.</p>
+      <button type="button" className="sheet-action" disabled={busy} onClick={() => void resend(selected)}>Отправить ссылку ещё раз<Icon name="share" /></button>
+      <ConfirmButton className="sheet-action danger-text" label="Убрать" confirmLabel="Точно убрать?" disabled={busy} onConfirm={() => remove(selected)} />
+    </ActionSheet>}
+    {selected && canRemove(selected) && !selected.invite && <ActionSheet title={selected.name} onClose={() => setSelected(null)} busy={busy}>{selected.userId !== null && <button className="sheet-action" disabled={busy} onClick={() => { const id = selected.userId; setSelected(null); setProfileId(id); }}>Профиль игрока</button>}<ConfirmButton className="sheet-action danger-text" label="Убрать из списка" confirmLabel="Точно убрать?" disabled={busy} onConfirm={() => remove(selected)} /></ActionSheet>}
   </>;
 }

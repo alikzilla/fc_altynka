@@ -26,10 +26,10 @@ test('choosing «Участника группы» opens the picker', async () =
   const onFriend = vi.fn();
   renderWithApp(<AddChoiceSheet onMembers={onMembers} onFriend={onFriend} onClose={() => {}} />, { me: player });
   const sheet = screen.getByRole('dialog', { name: 'Кого добавить' });
-  expect(within(sheet).getAllByRole('button').map(b => b.textContent)).toEqual(expect.arrayContaining(['Участника группы', 'Друга']));
+  expect(within(sheet).getAllByRole('button').map(b => b.textContent)).toEqual(expect.arrayContaining(['Участника группы', 'Друга по ссылке']));
   await userEvent.click(within(sheet).getByRole('button', { name: 'Участника группы' }));
   expect(onMembers).toHaveBeenCalledTimes(1);
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Друга' }));
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Друга по ссылке' }));
   expect(onFriend).toHaveBeenCalledTimes(1);
 });
 

@@ -10,7 +10,7 @@ import { api, ApiError } from '../lib/api';
 export function AddChoiceSheet({ onMembers, onFriend, onClose }: { onMembers: () => void; onFriend: () => void; onClose: () => void }) {
   return <ActionSheet title="Кого добавить" onClose={onClose}>
     <button type="button" className="sheet-action" onClick={onMembers}>Участника группы<Icon name="arrow" /></button>
-    <button type="button" className="sheet-action" onClick={onFriend}>Друга<Icon name="arrow" /></button>
+    <button type="button" className="sheet-action" onClick={onFriend}>Друга по ссылке<Icon name="arrow" /></button>
   </ActionSheet>;
 }
 

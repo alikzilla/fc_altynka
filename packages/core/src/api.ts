@@ -80,6 +80,7 @@ export interface InvitePreviewDto {
   date: string;
   startTime: string | null;
   place: string | null;
+  communityId: number;
   communityTitle: string;
   inviterName: string;
   expiresAt: number;

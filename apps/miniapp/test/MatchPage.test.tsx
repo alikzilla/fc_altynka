@@ -71,7 +71,7 @@ test('«Добавить» → «Друга» opens a bottom sheet over the matc
   ev.status = 'collecting';
   const { loc } = open();
   await userEvent.click(await screen.findByRole('button', { name: 'Добавить' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Друга' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Друга по ссылке' }));
   expect(await screen.findByRole('dialog', { name: 'Привести друга' })).toBeVisible();
   expect(loc.history.at(-1)).toBe('/event/7?tab=list');
 });

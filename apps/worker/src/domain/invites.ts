@@ -113,7 +113,7 @@ export async function expireDueInvites(d: Deps): Promise<number> {
 export async function invitePreview(db: Db, token: string, now: number): Promise<InvitePreviewDto | null> {
   const [r] = await db.select({
     eventId: events.id, date: events.date, startTime: events.startTime, place: events.place, status: events.status,
-    communityTitle: communities.title, inviterName: users.displayName, expiresAt: signups.inviteExpiresAt, leftAt: signups.leftAt,
+    communityId: communities.id, communityTitle: communities.title, inviterName: users.displayName, expiresAt: signups.inviteExpiresAt, leftAt: signups.leftAt,
   }).from(signups)
     .innerJoin(events, eq(events.id, signups.eventId))
     .innerJoin(communities, eq(communities.id, events.communityId))
@@ -122,7 +122,7 @@ export async function invitePreview(db: Db, token: string, now: number): Promise
   if (!r || r.expiresAt === null) return null;
   const open = r.leftAt === null && r.expiresAt > now && (r.status === 'collecting' || r.status === 'scheduled');
   return {
-    eventId: r.eventId, date: r.date, startTime: r.startTime, place: r.place, communityTitle: r.communityTitle,
+    eventId: r.eventId, date: r.date, startTime: r.startTime, place: r.place, communityId: r.communityId, communityTitle: r.communityTitle,
     inviterName: r.inviterName, expiresAt: r.expiresAt, state: open ? 'open' : 'expired',
   };
 }

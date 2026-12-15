@@ -137,7 +137,7 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await sheet(page, page.getByRole('button', { name: 'Изменить', exact: true }), 'Твоё участие');
   await close(page);
   await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');
-  await page.getByRole('button', { name: 'Друга', exact: true }).click();
+  await page.getByRole('button', { name: 'Друга по ссылке', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Привести друга' })).toBeVisible();
   await close(page);
   await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');

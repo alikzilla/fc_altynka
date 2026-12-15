@@ -12,6 +12,8 @@ export function routeForStartParam(p: string | undefined): string {
     case 'newmatch': return '/new';
     case 'availability': return '/profile/availability';
   }
+  const invite = /^i([A-Za-z0-9_-]{22})$/.exec(p ?? '');
+  if (invite) return `/invite/${invite[1]}`;
   const m = p?.match(/^([egbtr])(\d+)$/);
   if (!m) return '/';
   const id = Number(m[2]);

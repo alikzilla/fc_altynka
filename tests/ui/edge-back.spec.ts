@@ -107,7 +107,7 @@ test('root tabs and gestures starting on inputs do not navigate', async ({ page 
 test('the add-friend sheet closes back to its match rather than leaving the app', async ({ page }) => {
   await page.goto('/event/7');
   await page.getByRole('button', { name: 'Добавить', exact: true }).click();
-  await page.getByRole('button', { name: 'Друга', exact: true }).click();
+  await page.getByRole('button', { name: 'Друга по ссылке', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Привести друга' });
   await expect(sheet).toBeVisible();
   const box = (await sheet.boundingBox())!;

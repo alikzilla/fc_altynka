@@ -160,3 +160,11 @@ body:has(.nav-shell) .match-action { bottom: calc(110px + var(--safe-bottom)); }
 .pick-dot.on { background: var(--accent); border-color: var(--accent); }
 .pick-dot svg { width: 16px; height: 16px; stroke-width: 3; }
 @media (prefers-reduced-motion: reduce) { .pick-dot { transition: none; } }
+/* Ждущее приглашение по ссылке: бледная строка с пунктирным аватаром, пока друг не принял. */
+.person.pending-invite .avatar { background: transparent; border: 1.5px dashed var(--line); color: var(--hint); }
+.person.pending-invite .name > :first-child { color: var(--hint); }
+.invite-note { display: grid; gap: 10px; }
+.invite-note h2 { margin: 0; }
+.invite-note p { margin: 0; }
+.invite-screen .invite-go { margin-top: auto; }
+.invite-screen .subtitle, .invite-screen .match-detail-place span { overflow-wrap: anywhere; }

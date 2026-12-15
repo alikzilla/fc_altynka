@@ -4,6 +4,8 @@ test('routeForStartParam', () => {
   expect(routeForStartParam('e12')).toBe('/event/12');
   expect(routeForStartParam('g12')).toBe('/event/12/guest');
   expect(routeForStartParam('b12')).toBe('/event/12?tab=bill');
+  expect(routeForStartParam('iAbcdefghijklmnopqrs_-1')).toBe('/invite/Abcdefghijklmnopqrs_-1');
+  expect(routeForStartParam('ishort')).toBe('/');
   expect(routeForStartParam('zzz')).toBe('/');
   expect(routeForStartParam('e')).toBe('/');
   expect(routeForStartParam(undefined)).toBe('/');
