@@ -15,3 +15,4 @@ export * from './ceremony';
 export * from './availability';
 export * from './gameTimer';
 export * from './goalRuns';
+export * from './chemistry';

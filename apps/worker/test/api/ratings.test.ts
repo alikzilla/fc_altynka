@@ -269,6 +269,16 @@ test('statistics list only the groups of the viewer', async () => {
   expect(body.groups[0].players).toMatchObject([{ userId: w.playerUserId, games: 1, goals: 1, wins: 1, assistsTracked: true }]);
 });
 
+test('chemistry lists only the groups of the viewer', async () => {
+  const [foreign] = await db().insert(communities).values({ tgChatId: -778, title: 'Чужая' }).returning();
+  const res = await request('/api/statistics/chemistry');
+  expect(res.status).toBe(200);
+  const body = await res.json<import('@altynka/core').ChemistryDto>();
+  expect(body.groups.map(g => g.community.id)).toEqual([w.communityId]);
+  expect(body.groups.map(g => g.community.id)).not.toContain(foreign.id);
+  expect(body.all).toEqual({ links: [], trios: [], duels: [] });
+});
+
 test('the players list and a peer profile carry the saved Telegram photo', async () => {
   await db().update(users).set({ photoUrl: 'https://t.me/i/userpic/org.jpg' }).where(eq(users.id, w.orgUserId));
   const list = await (await request('/api/players')).json<PlayersDto>();

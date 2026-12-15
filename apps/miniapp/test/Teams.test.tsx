@@ -86,6 +86,24 @@ test('organizer splits 10 players into 2 teams of 5 with visible averages', asyn
   expect(within(team('Красные')).getByText(/5 игроков · \d,\d/)).toBeInTheDocument();
 });
 
+test('past chemistry keeps a winning pair apart and the balance card shows the gap with chemistry', async () => {
+  // Четверо: 1 и 2 по рейтингу уравновешиваются только вместе, но вместе они выигрывают заметно чаще.
+  const four = [s(1, 6), s(2, 4), s(3, 6), s(4, 4)];
+  const small = { ...ev, main: four, mainCount: 4 };
+  queryClient.setQueryData(resourceKey('/api/events/5/teams/chemistry'), { pairs: [{ a: 1, b: 2, value: 1, games: 30 }] });
+  for (let i = 0; i < 5; i++) {
+    const { unmount } = renderWithApp(<Teams ev={small} reload={() => {}} />, { me: organizer });
+    await userEvent.click(screen.getByRole('button', { name: 'Разделить на команды' }));
+    expect([namesIn('Красные'), namesIn('Синие')].some(names => names.includes('Игрок1') && names.includes('Игрок2'))).toBe(false);
+    expect(screen.queryByText(/С учётом химии/)).toBeNull();
+    unmount();
+  }
+  renderWithApp(<Teams ev={{ ...small, teams: { teamCount: 2, teams: [[1, 2], [3, 4]], publishedAt: null, stale: false } }} reload={() => {}} />, { me: organizer });
+  expect(screen.getByText('Разница средних — 0,0')).toBeInTheDocument();
+  expect(screen.getByText(/С учётом химии — 0,5/)).toBeInTheDocument();
+  queryClient.removeQueries({ queryKey: resourceKey('/api/events/5/teams/chemistry') });
+});
+
 test('switching to 3 teams splits into three groups', async () => {
   renderWithApp(<Teams ev={ev} reload={() => {}} />, { me: organizer });
   await userEvent.click(screen.getByRole('button', { name: '3 команды' }));

@@ -1,4 +1,4 @@
-import { alternativeSplit, balanceTeams, formatRating, plural, teamAppearance, teamColorsFor, teamCountFor, todayAlmaty, type EventDetailDto, type SignupDto, type TeamColor, type TeamCount } from '@altynka/core';
+import { alternativeSplit, balanceTeams, formatRating, plural, synergyKey, teamAppearance, teamColorsFor, teamCountFor, todayAlmaty, type EventDetailDto, type SignupDto, type TeamChemistryDto, type TeamColor, type TeamCount } from '@altynka/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError } from '../lib/api';
@@ -13,6 +13,7 @@ import { TeamColorSheet } from '../components/TeamColorSheet';
 import { Icon } from '../components/Icon';
 import { TeamShirt } from '../components/TeamShirt';
 import { StartMatchSheet } from './StartMatchSheet';
+import { useResource } from '../hooks/useResource';
 
 type Props = { ev: EventDetailDto; reload: () => void; actionBlocked?: boolean };
 type EditorProps = Props & { onStart: () => void };
@@ -93,6 +94,9 @@ function TeamEditor({ ev, reload, actionBlocked, onStart }: EditorProps) {
   const toast = useToast();
   const me = useMe();
   const byId = useMemo(() => new Map(ev.main.map(s => [s.id, s])), [ev.main]);
+  // Химия прошлых матчей: без неё (не загрузилась, новая группа) делим только по рейтингу.
+  const chemistry = useResource<TeamChemistryDto>(`/api/events/${ev.id}/teams/chemistry`).data;
+  const synergy = useMemo(() => new Map((chemistry?.pairs ?? []).map(p => [synergyKey(p.a, p.b), p.value])), [chemistry]);
   const [draft, setDraft] = useState<Draft>(() => fromEvent(ev));
   const [savedKey, setSavedKey] = useState(() => keyOf(fromEvent(ev)));
   const remoteKey = JSON.stringify(ev.teams);
@@ -151,7 +155,7 @@ function TeamEditor({ ev, reload, actionBlocked, onStart }: EditorProps) {
   function divide(count: TeamCount, alternative = false) {
     const ratings = Object.fromEntries(ev.main.map(s => [s.id, s.userId === null ? draft.ratings[s.id] ?? s.level ?? 5 : s.level ?? 5]));
     const players = ev.main.map(s => ({ id: s.id, level: ratings[s.id] }));
-    const split = alternative && count === draft.count ? alternativeSplit(players, count, draft.split) : balanceTeams(players, count);
+    const split = alternative && count === draft.count ? alternativeSplit(players, count, draft.split, Math.random, synergy) : balanceTeams(players, count, Math.random, synergy);
     edit({ count, split, colors: teamColorsFor(count, draft.colors), ratings, fresh: true }, 'Новый вариант готов');
   }
   function swap(id: number) {
@@ -245,6 +249,11 @@ function TeamEditor({ ev, reload, actionBlocked, onStart }: EditorProps) {
   const source = selected === null ? -1 : draft.split.findIndex(ids => ids.includes(selected));
   const averages = draft.split.map(ids => ids.length ? ids.reduce((sum, id) => sum + (draft.ratings[id] ?? 5), 0) / ids.length : 0);
   const gap = averages.length ? Math.max(...averages) - Math.min(...averages) : 0;
+  // Химия команды — сумма синергий её пар, в среднем на игрока, как и рейтинг.
+  const chemistryOf = (ids: number[]) => ids.reduce((sum, a, i) => ids.slice(i + 1).reduce((s, b) => s + (synergy.get(synergyKey(a, b)) ?? 0), sum), 0);
+  const withChemistry = draft.split.map((ids, i) => ids.length ? averages[i] + chemistryOf(ids) / ids.length : 0);
+  const chemistryGap = withChemistry.length ? Math.max(...withChemistry) - Math.min(...withChemistry) : 0;
+  const chemistryCounts = draft.split.some(ids => chemistryOf(ids) !== 0);
   const published = !!ev.teams?.publishedAt && !changed && remoteMatchesDraft && !serverChanged;
   const futureDay = ev.date > todayAlmaty(new Date());
   const undoButton = history.current.length > 0 && <button type="button" className="btn team-undo" aria-label="Отменить последнее изменение" disabled={busy} onClick={undo}><Icon name="undo" /></button>;
@@ -263,6 +272,7 @@ function TeamEditor({ ev, reload, actionBlocked, onStart }: EditorProps) {
       {draft.split.length ? <>
         <div className="team-bars">{draft.split.map((_, i) => { const t = teamAppearance(i, draft.colors); return <div className={`team-bar team-${t.key}`} key={i}><span className="team-bar-name"><span className="team-dot" aria-hidden="true" />{t.name}</span><span className="team-bar-track" aria-hidden="true"><span className="team-bar-fill" style={{ width: `${Math.max(4, Math.min(100, (averages[i] - 3) / 6 * 100))}%` }} /></span><b>{formatRating(averages[i])}</b></div>; })}</div>
         <p className="team-gap">Разница средних — {formatRating(gap)}</p>
+        {chemistryCounts && <p className="team-gap team-chemistry">С учётом химии — {formatRating(chemistryGap)}<small>Пары, которые вместе выигрывают чаще обычного, усиливают команду: «Разделить» и «Перемешать» разводят их.</small></p>}
         <button type="button" className="btn wide team-shuffle" disabled={busy} onClick={shuffle}><span className="team-shuffle-icon" ref={shuffleIcon}><Icon name="shuffle" /></span>Перемешать</button>
       </> : <button className="btn primary wide" disabled={busy} onClick={() => divide(draft.count)}>Разделить на команды</button>}
     </section>

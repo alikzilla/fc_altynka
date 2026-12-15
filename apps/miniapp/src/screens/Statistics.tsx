@@ -7,10 +7,14 @@ import { Avatar } from '../components/Icon';
 import { useResource } from '../hooks/useResource';
 import { useMe } from '../state/me';
 import { PlayerProfileSheet } from './PlayerProfile';
+import { Chemistry } from '../components/Chemistry';
 
 export const BOARDS: [LeaderboardBoard, string][] = [['goals', 'Голы'], ['assists', 'Пасы'], ['points', 'Гол+пас'], ['games', 'Игры'], ['wins', 'Победы'], ['mvps', 'MVP']];
 
 const MODES: [LeaderboardMode, string][] = [['total', 'Всего'], ['average', 'За матч']];
+
+type View = 'table' | 'chemistry';
+const VIEWS: [View, string][] = [['table', 'Таблица'], ['chemistry', 'Химия']];
 
 const MEDALS = ['gold', 'silver', 'bronze'] as const;
 
@@ -21,6 +25,7 @@ export function Statistics() {
   const [board, setBoard] = useState<LeaderboardBoard>('goals');
   const [mode, setMode] = useState<LeaderboardMode>('total');
   const [opened, setOpened] = useState<number | null>(null);
+  const [view, setView] = useState<View>('table');
   const reveal = useReveal(loading && !data);
   const groups = data?.groups ?? [];
   // A group the person has just left must not keep an empty filter selected.
@@ -38,11 +43,15 @@ export function Statistics() {
   };
   const label = BOARDS.find(([key]) => key === board)![1] + (effective === 'average' ? ' за матч' : '');
   return <Screen title="Статистика" back="/">
+    <div className="tabs stat-view" role="group" aria-label="Раздел">
+      {VIEWS.map(([key, text]) => <button type="button" key={key} className={view === key ? 'on' : ''} aria-pressed={view === key} onClick={() => setView(key)}>{text}</button>)}
+    </div>
     {groups.length > 1 && <div className="stat-groups" role="group" aria-label="Группа">
       <button type="button" className={`chip-btn ${selected === null ? 'on' : ''}`} aria-pressed={selected === null} onClick={() => setCommunityId(null)}>Все игроки</button>
       {groups.map(({ community }) => <button type="button" key={community.id} className={`chip-btn ${selected === community.id ? 'on' : ''}`} aria-pressed={selected === community.id} onClick={() => setCommunityId(community.id)}>
         <i aria-hidden="true" style={{ background: GROUP_COLORS[community.id % GROUP_COLORS.length] }} />{community.title}</button>)}
     </div>}
+    {view === 'chemistry' ? <Chemistry communityId={selected} /> : <>
     <div className="tabs stat-boards" role="group" aria-label="Показатель">
       {BOARDS.map(([key, text]) => <button type="button" key={key} className={board === key ? 'on' : ''} aria-pressed={board === key} onClick={() => setBoard(key)}>{text}</button>)}
     </div>
@@ -74,6 +83,7 @@ export function Statistics() {
     </ol>}
     {rows.length > 0 && <p className="muted stat-note">Считаются короткие игры из протоколов матчей. Пасы записываются не с самого начала: у тех, чьи игры были раньше, стоит «—».</p>}
     {rows.length > 0 && effective === 'average' && <p className="muted stat-note">Среднее за матч считается у тех, кто сыграл от {AVERAGE_MIN_MEETINGS} матчей. Пасы делятся только на матчи, где их записывали.</p>}
+    </>}
     {opened !== null && <PlayerProfileSheet key={opened} userId={opened} onClose={() => setOpened(null)} />}
   </Screen>;
 }

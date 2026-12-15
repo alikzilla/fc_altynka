@@ -80,6 +80,12 @@ async function longWorld(page: Page, role: 'admin' | 'player') {
     if (path === '/api/venues') return json({ venues: [{ id: 1, name: place, address: 'УлицаДлиннаяулицаБезПробелов150КорпусДлинный', mapUrl: 'https://go.2gis.com/abc', hourlyRate: 10_000_000 }, { id: 2, name: `${LONG}Арена`, address: null, mapUrl: null, hourlyRate: null }] });
     if (path === '/api/availability') return json({ markedThisWeek: true, days: Array.from({ length: 7 }, (_, i) => ({ date: day(i), past: false, mark: i === 1 ? { status: 'yes', parts: ['morning', 'noon', 'afternoon', 'evening', 'night'] } : null })) });
     if (path === '/api/statistics') return json({ groups: [group, other].map(community => ({ community, players: [1, 2, 3, 4, 5].map(i => ({ userId: i, displayName: name(i), photoUrl: null, rating: 9.9, meetings: 999, games: 9999, goals: 999 - i, assists: 999 - i, assistsTracked: true, wins: 999 })) })) });
+    if (path === '/api/statistics/chemistry') {
+      const record = { meetings: 999, games: 9999, wins: 9999, draws: 0 };
+      const boards = { links: [{ players: [1, 2], passes: [999, 999], together: record }], trios: [{ players: [1, 2, 3], record, winPercentage: 100 }],
+        duels: [{ players: [4, 5], wins: [9999, 9999], draws: 999, meetings: 999, games: 9999 }] };
+      return json({ people: [1, 2, 3, 4, 5].map(i => ({ userId: i, displayName: name(i), photoUrl: null })), all: boards, groups: [group, other].map(community => ({ community, boards })) });
+    }
     if (/^\/api\/events\/\d+\/review$/.test(path)) return json(review);
     if (/^\/api\/bills\/\d+\/reminder-status$/.test(path)) return json({ report: null });
     const id = Number(path.split('/')[3]);
@@ -118,6 +124,12 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await close(page);
   for (const path of ['/matches', '/matches?view=past', '/notifications', '/profile', '/profile/settings/name', '/profile/settings/payment', '/profile/settings/football', '/players', '/players/2', '/stats', '/venues', '/event/2', '/event/2?tab=teams', '/event/3?tab=bill', '/event/4?tab=bill', '/event/4/review'])
     await visit(page, path);
+  await visit(page, '/stats');
+  await page.getByRole('button', { name: 'Химия' }).click();
+  for (const board of ['Связки', 'Тройки', 'Дуэли']) {
+    await page.getByRole('button', { name: board }).click();
+    await expect(page.getByRole('list', { name: `Химия: ${board}` })).toBeVisible();
+  }
   await visit(page, '/profile/availability');
   await expect(page.getByRole('dialog', { name: 'Когда могу играть' })).toBeVisible();
   await visit(page, '/event/2');
