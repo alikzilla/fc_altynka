@@ -1,7 +1,7 @@
-import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, type AwardKey, type AwardPicks, type ReviewPlayerStats } from '@altynka/core';
+import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, MVP_PLACE_POINTS, mvpBallot, type AwardKey, type AwardPicks, type ReviewPlayerStats } from '@altynka/core';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ActionSheet } from '../components/ActionSheet';
-import { AwardPicker } from '../components/AwardPicker';
+import { AwardPicker, MvpBallotPicker } from '../components/AwardPicker';
 import { Avatar, Icon } from '../components/Icon';
 import { RatingSlider } from '../components/RatingSlider';
 import { ReviewStatTiles } from '../components/ReviewStats';
@@ -11,7 +11,8 @@ type Props = {
   scores: Record<number, number>;
   gameScore: number | null;
   awards: AwardPicks;
-  onAward: (award: AwardKey, userId: number | null) => void;
+  /** MVP — бюллетень по местам (`number[]`), остальные награды — один игрок; `null` — награда пропущена. */
+  onAward: (award: AwardKey, value: number | number[] | null) => void;
   onScore: (userId: number, value: number | null) => void;
   onGameScore: (value: number | null) => void;
   onClose: () => void;
@@ -69,6 +70,7 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
   const final = !person && !award;
   const total = rated.length + prizes.length + 1;
   const value = person ? scores[person.userId] : award ? awards[award] : awardsOnly ? undefined : gameScore ?? undefined;
+  const ballot = mvpBallot(awards);
   const ratedCount = rated.filter(p => scores[p.userId] !== undefined).length;
   const picked = prizes.filter(key => awards[key] !== undefined).length;
   const answered = awardsOnly || ratedCount > 0 || gameScore !== null;
@@ -77,12 +79,18 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
   // The summary and its notes live inside the final card, which is as tall as the others with room to spare, so the
   // footer holds only the buttons and no step reserves a line for them.
   const ghostPerson = [...rated].sort((a, b) => Number(!!b.stats) - Number(!!a.stats) || b.name.length - a.name.length)[0] as Props['players'][number] | undefined;
-  const tallest = prizes.length ? prizes.reduce((a, b) => AWARD_LABEL[b].length + AWARD_QUESTION[b].length > AWARD_LABEL[a].length + AWARD_QUESTION[a].length ? b : a) : null;
+  const awardNote = (key: AwardKey) => key === 'mvp'
+    ? `Места дают очки, как в «Золотом мяче»: ${MVP_PLACE_POINTS.map((points, i) => `${i + 1}-е — ${points}`).join(', ')}. Нажми ещё раз, чтобы убрать. Имя автора останется скрытым.`
+    : 'Выбрать можно любого, кто играл. Имя автора останется скрытым, награды не меняют рейтинг.';
+  const size = (key: AwardKey) => AWARD_LABEL[key].length + AWARD_QUESTION[key].length + awardNote(key).length;
+  const tallest = prizes.length ? prizes.reduce((a, b) => size(b) > size(a) ? b : a) : null;
   // A row says «твоя оценка 10» once rated; the copy always shows the longest text, so rating a player never grows it.
   const worstScores = Object.fromEntries(players.map(p => [p.userId, 10]));
-  const awardNote = 'Выбрать можно любого, кто играл. Имя автора останется скрытым, награды не меняют рейтинг.';
   const recap = !awardsOnly && `Оценено игроков: ${ratedCount} из ${rated.length}${rated.length - ratedCount ? ` · пропущено: ${rated.length - ratedCount}` : ''}${prizes.length ? ` · наград: ${picked} из ${prizes.length}` : ''} · матч ${gameScore === null ? 'без оценки' : `${gameScore} / 10`}`;
   const nameOf = (userId: number | undefined) => players.find(p => p.userId === userId)?.name;
+  const pickedNames = (key: AwardKey) => key === 'mvp'
+    ? ballot.length ? ballot.map((id, i) => `${i + 1}. ${nameOf(id) ?? 'Игрок'}`).join(', ') : undefined
+    : nameOf(awards[key as Exclude<AwardKey, 'mvp'>]);
 
   function move(next: number, immediate = false) {
     if (busy || transitioning.current || next < 0 || next >= total || next === step) return;
@@ -111,9 +119,10 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
           <section key={step} className={`card material-blue review-step ${leaving ? 'is-leaving' : ''}`} style={{ '--step-direction': direction } as CSSProperties}>
             <div className="review-person">{person && <Avatar name={person.name} photoUrl={person.photoUrl} />}<div><h3 ref={heading} tabIndex={-1}>{person ? person.name : award ? AWARD_LABEL[award] : awardsOnly ? 'Твой выбор' : 'Матч в целом'}</h3><p className="muted">{person ? 'Как проявил себя в этом матче?' : award ? AWARD_QUESTION[award] : awardsOnly ? 'Проверь и отправь. Изменить выбор после отправки нельзя.' : 'Твоё общее впечатление от матча'}</p></div></div>
             {person?.stats && <ReviewStatTiles stats={person.stats} />}
-            {award ? <AwardPicker label={AWARD_LABEL[award]} players={players} scores={scores} value={awards[award]} disabled={busy || leaving} onChange={userId => onAward(award, userId)} />
-              : final && awardsOnly ? <ul className="review-award-summary">{prizes.map(key => <li key={key}><span>{AWARD_SHORT_LABEL[key]}</span><span className={awards[key] === undefined ? 'muted' : undefined}>{nameOf(awards[key]) ?? 'не выбрано'}</span></li>)}</ul>
-              : <RatingSlider label={person ? `Оценка: ${person.name}` : 'Матч в целом'} value={value} disabled={busy || leaving} kind={person ? 'player' : 'match'}
+            {award === 'mvp' ? <MvpBallotPicker label={AWARD_LABEL.mvp} players={players} scores={scores} value={ballot} disabled={busy || leaving} onChange={next => onAward('mvp', next.length ? next : null)} />
+              : award ? <AwardPicker label={AWARD_LABEL[award]} players={players} scores={scores} value={awards[award as Exclude<AwardKey, 'mvp'>]} disabled={busy || leaving} onChange={userId => onAward(award, userId)} />
+              : final && awardsOnly ? <ul className="review-award-summary">{prizes.map(key => <li key={key}><span>{AWARD_SHORT_LABEL[key]}</span><span className={awards[key] === undefined ? 'muted' : undefined}>{pickedNames(key) ?? 'не выбрано'}</span></li>)}</ul>
+              : <RatingSlider label={person ? `Оценка: ${person.name}` : 'Матч в целом'} value={typeof value === 'number' ? value : undefined} disabled={busy || leaving} kind={person ? 'player' : 'match'}
                 onChange={next => person ? onScore(person.userId, next) : onGameScore(next)} />}
             {final && recap && <div className="review-final-summary">
               <p className="review-recap" aria-live="polite">{recap}</p>
@@ -121,7 +130,7 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
             </div>}
           </section>
       </div>
-      <p className="muted review-rater-note">{final ? awardsOnly ? 'Имя автора останется скрытым, награды не меняют рейтинг. Отправка окончательная.' : 'Оценка матча не меняет рейтинг игроков. Отправка окончательная.' : award ? awardNote : 'Имя автора останется скрытым. Можно пропустить игрока или вернуться назад.'}</p>
+      <p className="muted review-rater-note">{final ? awardsOnly ? 'Имя автора останется скрытым, награды не меняют рейтинг. Отправка окончательная.' : 'Оценка матча не меняет рейтинг игроков. Отправка окончательная.' : award ? awardNote(award) : 'Имя автора останется скрытым. Можно пропустить игрока или вернуться назад.'}</p>
       </div>
       {ghostPerson && <div className="sheet-stack-hidden review-ghost" aria-hidden="true" inert>
         <div className="review-step-window"><section className="card material-blue review-step-ghost">
@@ -134,9 +143,10 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
       {tallest && <div className="sheet-stack-hidden review-ghost" aria-hidden="true" inert>
         <div className="review-step-window"><section className="card material-blue review-step-ghost">
           <div className="review-person"><div><h3>{AWARD_LABEL[tallest]}</h3><p className="muted">{AWARD_QUESTION[tallest]}</p></div></div>
-          <AwardPicker name="award-ghost" label={AWARD_LABEL[tallest]} players={players} scores={worstScores} value={undefined} disabled onChange={() => {}} />
+          {tallest === 'mvp' ? <MvpBallotPicker name="award-ghost" label={AWARD_LABEL.mvp} players={players} scores={worstScores} value={[]} disabled onChange={() => {}} />
+            : <AwardPicker name="award-ghost" label={AWARD_LABEL[tallest]} players={players} scores={worstScores} value={undefined} disabled onChange={() => {}} />}
         </section></div>
-        <p className="muted review-rater-note">{awardNote}</p>
+        <p className="muted review-rater-note">{awardNote(tallest)}</p>
       </div>}
     </div>
   </ActionSheet>;

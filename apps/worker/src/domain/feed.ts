@@ -164,6 +164,7 @@ export async function ceremonyWinners(d: Deps, eventId: number, result: MatchAwa
   return AWARDS.flatMap(award => {
     const prize = result[award];
     return (prize?.winners ?? []).map(userId => ({ award, userId, name: names.get(userId) ?? 'Игрок', votes: prize!.votes,
+      ...prize!.points === undefined ? {} : { points: prize!.points },
       stats: statsOf(userId), sharedWith: prize!.winners.filter(id => id !== userId) }));
   });
 }

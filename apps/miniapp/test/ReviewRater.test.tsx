@@ -16,12 +16,13 @@ test('the longest prize step is drawn invisibly under every step, so the sheet k
   // Two copies: a person with the stat tiles (taller than the list while there are few players) and a prize.
   expect(ghosts).toHaveLength(2);
   expect(ghosts.every(ghost => ghost.getAttribute('aria-hidden') === 'true' && ghost.hasAttribute('inert'))).toBe(true);
-  const ghost = ghosts.find(copy => copy.querySelector('input[type="radio"]'))!;
+  const ghost = ghosts.find(copy => copy.querySelector('.award-picker'))!;
   expect(ghosts.find(copy => copy !== ghost)).toHaveTextContent('Данияр');
   const longest = [...AWARDS].sort((a, b) => (AWARD_LABEL[b].length + AWARD_QUESTION[b].length) - (AWARD_LABEL[a].length + AWARD_QUESTION[a].length))[0];
   expect(ghost).toHaveTextContent(AWARD_QUESTION[longest]);
-  // The copy lists the same players but is never a live control: its own radio group, disabled.
-  const radios = ghost.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+  // The copy lists the same players but is never a live control: its own group name, disabled.
+  // The MVP ballot (checkboxes) is the tallest step: its question and points note are the longest.
+  const radios = ghost.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
   expect(radios).toHaveLength(players.length);
   expect([...radios].every(radio => radio.name === 'award-ghost' && radio.closest('fieldset')!.disabled)).toBe(true);
   // Unrated rows show «—», the copy the longest text («твоя оценка 10»): rating someone never grows it.

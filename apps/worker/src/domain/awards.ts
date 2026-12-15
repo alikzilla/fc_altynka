@@ -18,8 +18,8 @@ export async function awardsByEvent(db: Db, eventIds: number[]): Promise<Map<num
     const chunk = ids.slice(i, i + EVENT_CHUNK);
     const [tallies, averages] = await Promise.all([
       db.all<AwardTally & { eventId: number }>(sql`
-        SELECT event_id AS eventId, award, recipient_id AS userId, count(*) AS votes
-        FROM award_votes WHERE event_id IN (${idList(chunk)}) GROUP BY event_id, award, recipient_id`),
+        SELECT event_id AS eventId, award, recipient_id AS userId, place, count(*) AS votes
+        FROM award_votes WHERE event_id IN (${idList(chunk)}) GROUP BY event_id, award, recipient_id, place`),
       // The tie-break uses every rating of the match, below the publishing threshold too; it never leaves the server.
       db.all<{ eventId: number; userId: number; score: number }>(sql`
         SELECT event_id AS eventId, user_id AS userId, total * 1.0 / votes AS score

@@ -214,12 +214,16 @@ export const awardVotes = sqliteTable('award_votes', {
   eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
   authorId: integer('author_id').notNull().references(() => users.id),
   award: text('award').$type<import('@altynka/core').AwardKey>().notNull(),
+  /** Место в бюллетене MVP (1–3, `0027_mvp_ballot`); у наград по позициям всегда 1. */
+  place: integer('place').notNull().default(1),
   recipientId: integer('recipient_id').notNull().references(() => users.id),
-}, t => [primaryKey({ columns: [t.eventId, t.authorId, t.award] }),
+}, t => [primaryKey({ columns: [t.eventId, t.authorId, t.award, t.place] }),
   foreignKey({ columns: [t.eventId, t.authorId], foreignColumns: [reviewSubmissions.eventId, reviewSubmissions.userId] }),
   foreignKey({ columns: [t.eventId, t.recipientId], foreignColumns: [matchParticipants.eventId, matchParticipants.userId] }),
   check('award_vote_kind', sql`${t.award} in ('mvp', 'forward', 'midfielder', 'defender', 'goalkeeper')`),
-  check('award_vote_other', sql`${t.authorId} <> ${t.recipientId}`), index('award_votes_recipient').on(t.recipientId, t.eventId)]);
+  check('award_vote_other', sql`${t.authorId} <> ${t.recipientId}`),
+  check('award_vote_place', sql`typeof(${t.place}) = 'integer' and ${t.place} between 1 and 3 and (${t.award} = 'mvp' or ${t.place} = 1)`),
+  index('award_votes_recipient').on(t.recipientId, t.eventId), uniqueIndex('award_votes_ballot').on(t.eventId, t.authorId, t.award, t.recipientId)]);
 
 /** Лента группы: текст готов при записи, `variant` помнит использованную формулировку. */
 export const feedPosts = sqliteTable('feed_posts', {

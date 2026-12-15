@@ -241,7 +241,7 @@ test('award winners are congratulated once after voting closes, in delivery hour
   expect(await w.alarm()).toBe(futureTime('05:00:00', 4));
   now = (await w.alarm())!; await w.flush();
   expect(w.congrats()).toHaveLength(1);
-  expect(w.congrats()[0].html).toContain('За тебя проголосовали 2 партнёра.');
+  expect(w.congrats()[0].html).toContain('За тебя проголосовали 2 партнёра — 30 очков в бюллетенях.');
   expect(w.congrats()[0].html).toContain('Новый уровень: «MVP», дерево.');
   expect(w.congrats()[0].keyboard?.inline_keyboard[0][0]).toMatchObject({ text: 'Посмотреть награды', url: expect.stringContaining(`startapp=e${w.ev}`) });
   await w.stub.request(w.ev, { parts: [], review: true }); await w.flush();

@@ -8,7 +8,8 @@ export interface CeremonyStats { goals: number; assists: number | null; games: n
 /** Карточка церемонии, как она хранится в `feed_posts.payload_json`: без имени и фото, они берутся при чтении. */
 export interface CeremonyCard { award: AwardKey; userId: number; title: string; text: string; votes: number; stats: CeremonyStats | null; sharedWith: number[] }
 export interface CeremonyCardDto extends CeremonyCard { name: string; photoUrl: string | null }
-export interface CeremonyWinner { award: AwardKey; userId: number; name: string; votes: number; stats: CeremonyStats | null; sharedWith: number[] }
+/** `points` — очки бюллетеня MVP (места 15/12/10), у наград по позициям их нет. */
+export interface CeremonyWinner { award: AwardKey; userId: number; name: string; votes: number; points?: number; stats: CeremonyStats | null; sharedWith: number[] }
 
 /** Титул под именем на карточке. */
 export const CEREMONY_TITLES: Record<AwardKey, readonly string[]> = {

@@ -45,6 +45,54 @@ describe('award_votes table', () => {
   });
 });
 
+describe('MVP ballot', () => {
+  async function five() {
+    const c = await seedCommunity();
+    const u = await Promise.all([1, 2, 3, 4, 5].map(i => seedUser(`P${i}`, { communityId: c.id })));
+    return { c, ids: u.map(x => x.id) };
+  }
+  const ballotRows = async (authorId: number) => (await env.DB.prepare(
+    "SELECT place, recipient_id AS r FROM award_votes WHERE author_id = ? AND award = 'mvp' ORDER BY place").bind(authorId).all()).results;
+  it('a ballot writes one row per place, in order', async () => {
+    const { c, ids: [a, b, d, e] } = await five();
+    const ev = await reviewedMatch(c.id, [a, b, d, e]);
+    await vote(ev.id, a, { [b]: 8 }, { mvp: [d, b, e], defender: b });
+    expect(await ballotRows(a)).toEqual([{ place: 1, r: d }, { place: 2, r: b }, { place: 3, r: e }]);
+    expect((await env.DB.prepare("SELECT place FROM award_votes WHERE author_id = ? AND award = 'defender'").bind(a).first())).toEqual({ place: 1 });
+  });
+  it('the database rejects a ballot naming a player twice or with four places', async () => {
+    const { c, ids: [a, b, d, e, f] } = await five();
+    const ev = await reviewedMatch(c.id, [a, b, d, e, f]);
+    await expect(vote(ev.id, a, { [b]: 8 }, { mvp: [b, b] })).rejects.toThrow();
+    await expect(vote(ev.id, a, { [b]: 8 }, { mvp: [b, d, e, f] })).rejects.toThrow();
+    await expect(vote(ev.id, a, { [b]: 8 }, { forward: [b, d] as never })).rejects.toThrow();
+    expect(await db().$count(reviewSubmissions)).toBe(0);
+  });
+  it('the domain accepts a ballot, stores one pick as a number and rejects repeats, self and a fourth place', async () => {
+    const { c, ids: [a, b, d, e, f] } = await five();
+    const ev = await reviewedMatch(c.id, [a, b, d, e, f]);
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, a] }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, b] }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, d, e, f] }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, a, rate(b, { mvp: [d] }))).toBe('ok');
+    expect(await submitReview(deps(), ev, a, rate(b, { mvp: d }))).toBe('ok');
+    const [row] = await db().select().from(reviewSubmissions).where(eq(reviewSubmissions.userId, a));
+    expect(JSON.parse(row.payloadJson).awards).toEqual({ mvp: d });
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [d, e, f] }))).toBe('ok');
+    expect(await ballotRows(b)).toEqual([{ place: 1, r: d }, { place: 2, r: e }, { place: 3, r: f }]);
+  });
+  it('the player ranked high on more ballots beats the one ranked first on fewer', async () => {
+    const { c, ids: [a, b, d, e, f] } = await five();
+    const ev = await reviewedMatch(c.id, [a, b, d, e, f], { names: { [a]: 'P1', [b]: 'P2', [d]: 'P3', [e]: 'P4', [f]: 'P5' } });
+    // b: first on two ballots = 30. d: second on three ballots = 36.
+    await submitReview(deps(), ev, a, rate(b, { mvp: [b, d] }));
+    await submitReview(deps(), ev, e, rate(b, { mvp: [b, d] }));
+    await submitReview(deps(), ev, f, rate(b, { mvp: [e, d] }));
+    const closed = await matchReview(db(), ev, a, false, NOW + HOUR);
+    expect(closed.awards?.mvp).toEqual({ winners: [{ userId: d, name: 'P3', photoUrl: null }], votes: 3, points: 36 });
+  });
+});
+
 describe('award picks in the review', () => {
   it('accepts picks, rejects a self pick and a non-participant', async () => {
     const w = await trio();
@@ -76,7 +124,7 @@ describe('award picks in the review', () => {
     expect((await matchReview(db(), ev, w.a.id, false, NOW)).awards).toBeNull();
     const closed = await matchReview(db(), ev, w.a.id, false, NOW + HOUR);
     expect(closed.state).toBe('closed');
-    expect(closed.awards?.mvp).toEqual({ winners: [{ userId: w.b.id, name: 'Второй', photoUrl: null }], votes: 2 });
+    expect(closed.awards?.mvp).toEqual({ winners: [{ userId: w.b.id, name: 'Второй', photoUrl: null }], votes: 2, points: 30 });
     expect(closed.awards?.defender).toBeNull();
   });
   it('the tie between two players goes to the one rated higher in this match', async () => {
