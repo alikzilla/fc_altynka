@@ -168,7 +168,7 @@ export class AutomaticNotifications {
   }
 
   async run(eventId: number): Promise<void> {
-    const delivery = new PersonalDelivery(this.db, this.env, this.tg, this.storage, this.chatId);
+    const delivery = new PersonalDelivery(this.db, this.env, this.tg, this.storage, this.chatId, eventId);
     for (const candidate of await this.tasks(eventId)) {
       if (candidate.at > Date.now()) continue;
       // A previous recipient's Telegram request may have allowed payments, leaves or submissions.

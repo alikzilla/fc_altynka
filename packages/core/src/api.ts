@@ -13,6 +13,15 @@ export interface CommunitiesDto { communities: CommunityDto[]; }
 /** A group the person currently belongs to, with their role in it. */
 export interface MyCommunityDto { id: number; title: string; role: Role }
 
+/** Матч, где человек гость (пришёл по приглашению, в группе не состоит). */
+export interface GuestMatchDto { eventId: number; date: string; startTime: string | null; status: EventStatus; community: CommunityDto }
+
+/** Гость матча о вступлении в группу: есть ли заявка и принимает ли группа заявки (право бота). */
+export interface GuestViewDto {
+  joinRequest: 'none' | 'opened' | 'pending' | 'approved' | 'declined';
+  canInvite: boolean;
+}
+
 export interface MeDto {
   rating?: PlayerRatingDto;
   userId: number;
@@ -26,6 +35,8 @@ export interface MeDto {
   notifications?: { enabled: boolean; available: boolean };
   /** Confirmed groups, sorted by title; empty for a person without groups. */
   communities: MyCommunityDto[];
+  /** Матчи чужих групп, куда человек пришёл по приглашению: предстоящие и за последние 14 дней. */
+  guestMatches?: GuestMatchDto[];
   telegram?: {
     firstName: string;
     lastName: string | null;
@@ -177,6 +188,8 @@ export interface EventDetailDto extends EventSummaryDto {
   bill: BillDto | null;
   /** The viewer's role in this event's group. */
   viewerRole: Role;
+  /** Только у гостя матча (пришёл по приглашению, в группе не состоит). */
+  guest?: GuestViewDto;
   /** Map link (2GIS or another map) of the group's venue named like `place`; null for a venue without a link or a hand-typed place. */
   placeMapUrl?: string | null;
 }

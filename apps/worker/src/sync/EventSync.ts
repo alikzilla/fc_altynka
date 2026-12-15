@@ -112,7 +112,7 @@ export class EventSync extends DurableObject<Env> {
     }
     if (dirty.has('bill')) {
       if (stopped(run)) run.parts.push('bill');
-      else try { await new PersonalDelivery(getDb(this.env.DB), this.env, tg, s, community.tgChatId).payments(eventId); }
+      else try { await new PersonalDelivery(getDb(this.env.DB), this.env, tg, s, community.tgChatId, eventId).payments(eventId); }
       catch (e) { if (noteError(run, e)) run.parts.push('bill'); }
     }
     if (stopped(run)) run.notices = pending;
@@ -197,7 +197,7 @@ export class EventSync extends DurableObject<Env> {
         continue;
       }
       try {
-        const personal = new PersonalDelivery(db, this.env, tg, this.ctx.storage, chatId);
+        const personal = new PersonalDelivery(db, this.env, tg, this.ctx.storage, chatId, eventId);
         const notice = await personal.notice(await resolveNotice(db, view, m), view);
         if (personal.error instanceof TgRateLimited) throw personal.error;
         const html = notice.kind === 'reminder' && !notice.debtors.length ? '' : renderNotice(notice, view);

@@ -72,6 +72,7 @@ eventsApi.get('/events/:id', async c => {
           userId: c.get('user').id,
           role: c.get('role'),
           community: c.get('community'),
+          guest: c.get('guest'),
         }, c.get('deps').now);
   return dto ? c.json(dto) : c.json({ error: 'not_found' }, 404);
 });

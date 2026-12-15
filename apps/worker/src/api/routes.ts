@@ -22,6 +22,7 @@ import { clientErrorsApi } from './clientErrors';
 import { feedbackApi } from './feedback';
 import { invitesApi } from './invites';
 import { venueCommunity } from '../domain/venues';
+import { isMatchGuest } from '../domain/guests';
 import { idParam } from './validate';
 
 const defaultDeps = (env: Env): Deps => ({ db: getDb(env.DB), now: Date.now(), sync: doSyncPort(env) });
@@ -77,6 +78,17 @@ const ownBillPayment = async (c: C) => {
     .where(and(eq(billLines.billId, id), eq(billLines.userId, c.get('user').id)))));
 };
 
+/** What a match guest may do in their match: read it, leave, the post-match survey and the request to join the group. */
+const GUEST_ROUTES: [string, RegExp][] = [
+  ['GET', /^\/api\/events\/\d+(\/games|\/review)?$/],
+  ['POST', /^\/api\/events\/\d+\/(leave|review|review\/awards|join-request)$/],
+];
+const matchGuest = async (c: C) => {
+  const id = param(c, 'id');
+  return id !== null && GUEST_ROUTES.some(([m, re]) => m === c.req.method && re.test(c.req.path))
+    && isMatchGuest(c.get('deps').db, id, c.get('user').id);
+};
+
 /** The largest real body (a bill or a game protocol with 100 entries) is a few KB. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -88,7 +100,7 @@ api.use('*', identityMiddleware(env => depsFactory(env)));
 // Person-scoped routes (/me, /events list, /matches, /feed, /notifications, /players, /statistics) need no group.
 // Object-scoped routes resolve the group from the object; a foreign object looks like a missing one.
 // Hono's `/events/:id/*` also matches `/events/:id`, but not `/events` (list and create).
-api.use('/events/:id/*', scopeCommunity(groupOf.event));
+api.use('/events/:id/*', scopeCommunity(groupOf.event, 404, undefined, matchGuest));
 api.use('/bills/:id/*', scopeCommunity(groupOf.bill, 404, ownBillPayment));
 api.use('/bill-lines/:id', scopeCommunity(groupOf.billLine, 404, ownLine));
 api.use('/signups/:id', scopeCommunity(groupOf.signup));

@@ -11,6 +11,7 @@ import { getEvent } from '../domain/events';
 import { availabilityOn } from '../domain/availability';
 import { TgForbidden, TgMessageGone, TgRateLimited, TgRejected, type TgClient } from '../telegram/client';
 import { loadEventView } from './parts';
+import { isMatchGuest } from '../domain/guests';
 
 export const REMINDER_GAP_MS = 24 * 3600_000;
 /** Столько получателей объявления обходит один прогон alarm; остальные — в следующем, со своим лимитом подзапросов. */
@@ -26,7 +27,7 @@ export class PersonalDelivery {
   /** Объявление разослано не всем: уведомление нужно вернуть в очередь без ошибки. */
   more = false;
   private report: DeliveryReport = { at: Date.now(), sent: 0, unavailable: 0, skipped: 0, failed: 0, status: 'complete' };
-  constructor(private db: Db, private env: Env, private tg: TgClient, private storage: DurableObjectStorage, private chatId: number) {}
+  constructor(private db: Db, private env: Env, private tg: TgClient, private storage: DurableObjectStorage, private chatId: number, private eventId?: number) {}
 
   /** Automatic deliveries use the same opt-in, membership and error handling, without group fallback. */
   async automatic(tgId: number, key: string, rendered: Rendered): Promise<boolean | null> {
@@ -46,8 +47,9 @@ export class PersonalDelivery {
     if (!u.notificationsEnabled) return null;
     const [member] = await this.db.select().from(memberships)
       .where(and(eq(memberships.communityId, community.id), eq(memberships.userId, u.id)));
-    if (!member) return null;
-    return await this.tg.isMember(this.chatId, tgId) ? u : null;
+    if (member && await this.tg.isMember(this.chatId, tgId)) return u;
+    // Гость матча не в группе, но о своём матче узнаёт лично, как участник.
+    return this.eventId !== undefined && await isMatchGuest(this.db, this.eventId, u.id) ? u : null;
   }
 
   private async deliver(tgId: number, key: string, rendered: Rendered, editOnly = false, force = false): Promise<boolean | null> {

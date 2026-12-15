@@ -9,6 +9,7 @@ import { matchReview, playerRatings } from './ratings';
 import { billDtoFromRow, getBillByEvent } from './bills';
 import { gameProtocolFromEvent } from './gameStart';
 import { activeEventFilter, pastEventFilter } from './eventPhase';
+import { guestView } from './guests';
 
 const { gameStateJson: _protocolJson, ...summaryColumns } = getTableColumns(events);
 type SummaryEvent = Omit<EventRow, 'gameStateJson'>;
@@ -120,7 +121,7 @@ export async function matchArchive(db: Db, groups: CommunityDto[], viewerUserId:
 export async function eventDetail(
   db: Db,
   eventId: number,
-  viewer: { userId: number; role: Role; community: CommunityDto },
+  viewer: { userId: number; role: Role; community: CommunityDto; guest?: boolean },
   now = Date.now(),
 ): Promise<EventDetailDto | null> {
   const ev = await getEvent(db, eventId);
@@ -171,6 +172,7 @@ export async function eventDetail(
     gameProtocol: await gameProtocolFromEvent({db,now,sync:{request:async()=>{}}}, ev, showLevels, { teams, mainCount: q.main.length }),
     ...summary(ev, q, viewer.userId, now, viewer.community),
     viewerRole: viewer.role,
+    ...(viewer.guest ? { guest: await guestView(db, ev.communityId, viewer.userId) } : {}),
     placeMapUrl: venue?.mapUrl ?? null,
     comment: ev.comment,
     main: q.main.map(dto),
