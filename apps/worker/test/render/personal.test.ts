@@ -1,5 +1,5 @@
 import type { EventView } from '../../src/render/eventMessage';
-import { personalAwards } from '../../src/render/personal';
+import { personalAdded, personalAwards } from '../../src/render/personal';
 
 const env = { BOT_USERNAME: 'altynka_bot', MINIAPP_SHORT_NAME: 'app' };
 const view: EventView = {
@@ -43,4 +43,17 @@ test('names are escaped and the top of the ladder has no distance', () => {
   expect(r.html).toContain('Награда на троих: ты, A&amp;B и Ерлан.');
   expect(r.html).toContain('Это твоя 120-я награда на позиции.');
   expect(r.html).not.toMatch(/До |ещё/);
+});
+
+test('personalAdded names the adder, place and time, with a match button', () => {
+  const person = (signupId: number, name: string) => ({ signupId, name, tgId: 100 + signupId, guestOf: null });
+  const v = { ...view, status: 'scheduled', main: [person(1, 'А'), person(2, 'Б'), person(3, 'Айдос')], reserve: [person(4, 'Ерлан')] } as EventView;
+  const r = personalAdded(env, v, v.main[2], 'Тимур');
+  const lines = r.html.split('\n');
+  expect(lines).toContain('<b>Тимур записал тебя на матч · суббота, 7 ноября</b>');
+  expect(lines).toContain('Ты в основе, №3.');
+  expect(lines).toContain('21:00–23:00 · Шанырак');
+  expect(lines.at(-1)).toBe('Не сможешь — открой матч и нажми «Не иду».');
+  expect(r.keyboard?.inline_keyboard).toEqual([[{ text: 'Открыть матч', url: expect.stringContaining('startapp=e5') }]]);
+  expect(personalAdded(env, v, v.reserve[0], 'Тимур').html.split('\n')).toContain('Ты в резерве, №1.');
 });

@@ -40,6 +40,28 @@ export class FakeTg implements TgClient {
     if ((this.chatAdmins.get(chatId) ?? this.admins).has(tgUserId)) return 'admin';
     return (this.chatMembers.get(chatId) ?? this.members).has(tgUserId) ? 'member' : 'left';
   }
+  prepared: { userId: number; id: string; title: string; html: string; button: { text: string; url: string } }[] = [];
+  async prepareShare(userId: number, o: { id: string; title: string; html: string; button: { text: string; url: string } }) {
+    this.maybeFail();
+    this.prepared.push({ userId, ...o });
+    return `prepared-${this.prepared.length}`;
+  }
+  joinLinks: { chatId: number; name: string }[] = [];
+  approved: { chatId: number; tgUserId: number }[] = [];
+  declined: { chatId: number; tgUserId: number }[] = [];
+  async createJoinLink(chatId: number, name: string) {
+    this.maybeFail();
+    this.joinLinks.push({ chatId, name });
+    return `https://t.me/+join-${this.joinLinks.length}`;
+  }
+  async approveJoinRequest(chatId: number, tgUserId: number) {
+    this.maybeFail();
+    this.approved.push({ chatId, tgUserId });
+  }
+  async declineJoinRequest(chatId: number, tgUserId: number) {
+    this.maybeFail();
+    this.declined.push({ chatId, tgUserId });
+  }
   async chatTitle(chatId: number) {
     this.maybeFail();
     return this.titles.get(chatId) ?? null;

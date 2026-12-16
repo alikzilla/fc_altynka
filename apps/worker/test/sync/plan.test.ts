@@ -28,3 +28,10 @@ test('unmerge round-trips', () => {
     { kind: 'scheduled' }, { kind: 'promoted', signupIds: [1] }, { kind: 'demoted', signupIds: [2] },
   ]);
 });
+
+test('added notices merge per adder in first-seen order and round-trip', () => {
+  expect(mergeNotices([
+    { kind: 'added', signupIds: [1], byUserId: 7 }, { kind: 'added', signupIds: [2], byUserId: 8 }, { kind: 'added', signupIds: [3], byUserId: 7 },
+  ], new Set())).toEqual([{ kind: 'added', signupIds: [1, 3], byUserId: 7 }, { kind: 'added', signupIds: [2], byUserId: 8 }]);
+  expect(unmerge({ kind: 'added', signupIds: [1, 3], byUserId: 7 })).toEqual([{ kind: 'added', signupIds: [1, 3], byUserId: 7 }]);
+});

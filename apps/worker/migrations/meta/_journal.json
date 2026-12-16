@@ -183,6 +183,20 @@
       "when": 1796030000000,
       "tag": "0027_mvp_ballot",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796050000000,
+      "tag": "0028_signup_added_by",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796051000000,
+      "tag": "0029_guest_invites",
+      "breakpoints": true
     }
   ]
 }

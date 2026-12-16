@@ -22,6 +22,7 @@ import { useMatchPhase } from '../hooks/useMatchPhase';
 import { MatchParticipation } from './MatchParticipation';
 import { EventList } from './EventList';
 import { MatchRatings } from './MatchRatings';
+import { GuestJoinCard } from '../components/GuestJoinCard';
 
 const Teams = preloadable(() => import('./Teams').then(m => m.Teams));
 const Bill = preloadable(() => import('./Bill').then(m => m.Bill));
@@ -113,6 +114,7 @@ export function Event() {
         <MatchParticipation key={ev.id} ev={ev} reload={reload} suppressAction={gamePrimary} />
       </section>
       <MatchRatings key={`ratings-${ev.id}`} ev={ev} reload={reload} />
+      <GuestJoinCard ev={ev} reload={reload} />
       <div className={`tabs ${reveal}`} role="tablist" aria-label="Детали матча">{TABS.map(([k, label]) => <button key={k} id={`tab-${k}`} role="tab" aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1} aria-selected={tab === k} className={tab === k ? 'on' : ''} onPointerDown={() => PRELOAD[k]?.()} onClick={() => openTab(k)} onKeyDown={e => {
         const index = TABS.findIndex(([key]) => key === k);
         const next = e.key === 'ArrowRight' ? (index + 1) % TABS.length : e.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;

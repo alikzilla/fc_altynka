@@ -1,3 +1,4 @@
+import { expireInvites, nextInviteExpiry } from '../domain/invites';
 import { DurableObject } from 'cloudflare:workers';
 import { matchStartsAt } from '@altynka/core';
 import { getDb } from '../db/client';
@@ -89,6 +90,12 @@ export class EventSync extends DurableObject<Env> {
     }
     const pending = (await s.get<Notice[]>('pending')) ?? [];
     await s.put({ dirty: [], pending: [] });
+    // Приглашение, которое не приняли за 10 минут, освобождает место как выход: сообщение матча и переходы из резерва.
+    const expired = await expireInvites({ db: getDb(this.env.DB), now: Date.now(), sync: { request: async () => {} } }, eventId);
+    if (expired) {
+      dirty.add('event');
+      pending.push(...expired);
+    }
 
     const tg = makeTgClient(this.env);
     const run: Run = { parts: [], notices: [], retryAt: null, failure: null };
@@ -105,7 +112,7 @@ export class EventSync extends DurableObject<Env> {
     }
     if (dirty.has('bill')) {
       if (stopped(run)) run.parts.push('bill');
-      else try { await new PersonalDelivery(getDb(this.env.DB), this.env, tg, s, community.tgChatId).payments(eventId); }
+      else try { await new PersonalDelivery(getDb(this.env.DB), this.env, tg, s, community.tgChatId, eventId).payments(eventId); }
       catch (e) { if (noteError(run, e)) run.parts.push('bill'); }
     }
     if (stopped(run)) run.notices = pending;
@@ -134,7 +141,8 @@ export class EventSync extends DurableObject<Env> {
       const latest = await getEvent(getDb(this.env.DB), eventId);
       const nextKickoff = latest?.protocolVersion === 0 && latest.status === 'scheduled' ? matchStartsAt(latest) : null;
       const nextAutomatic = await automatic.nextAt(eventId);
-      const deadlines = [nextKickoff !== null && nextKickoff > Date.now() ? nextKickoff : null, nextAutomatic]
+      const nextExpiry = await nextInviteExpiry(getDb(this.env.DB), eventId);
+      const deadlines = [nextKickoff !== null && nextKickoff > Date.now() ? nextKickoff : null, nextAutomatic, nextExpiry !== null && nextExpiry > Date.now() ? nextExpiry : null]
         .filter((at): at is number => at !== null);
       if (deadlines.length) await s.setAlarm(Math.min(...deadlines));
     }
@@ -189,7 +197,7 @@ export class EventSync extends DurableObject<Env> {
         continue;
       }
       try {
-        const personal = new PersonalDelivery(db, this.env, tg, this.ctx.storage, chatId);
+        const personal = new PersonalDelivery(db, this.env, tg, this.ctx.storage, chatId, eventId);
         const notice = await personal.notice(await resolveNotice(db, view, m), view);
         if (personal.error instanceof TgRateLimited) throw personal.error;
         const html = notice.kind === 'reminder' && !notice.debtors.length ? '' : renderNotice(notice, view);

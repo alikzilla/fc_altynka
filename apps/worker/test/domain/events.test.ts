@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { events } from '../../src/db/schema';
+import { events, signups } from '../../src/db/schema';
 import {
-  addGuest, cancelEvent, createEvent, joinEvent, leaveEvent, loadQueue, moveEvent, removeSignup, scheduleEvent,
+  addGuest, addMembers, cancelEvent, createEvent, joinEvent, leaveEvent, loadQueue, moveEvent, removeSignup, scheduleEvent,
   type Deps,
 } from '../../src/domain/events';
 import { MAX_GUESTS_PER_PLAYER } from '@altynka/core';
@@ -212,4 +212,81 @@ test('a player brings at most MAX_GUESTS_PER_PLAYER friends; a removed guest fre
   expect(await removeSignup(d, first.id, { userId: inviter.id, role: 'player' })).toBe('ok');
   expect(await addGuest(d, ev, inviter.id, 'Лишний')).toMatchObject({ kind: 'main' });
   for (let i = 1; i <= MAX_GUESTS_PER_PLAYER + 2; i++) expect((await addGuest(d, ev, organizerId, `Гость${i}`, { unlimited: true })).kind).not.toBe('guest_limit');
+});
+
+describe('addMembers', () => {
+  test('records two groupmates in pick order with added_by and one sync', async () => {
+    const ev = await seedEvent();
+    const [actor, b, c] = await seedUsers(3);
+    await joinEvent(d, ev, actor.id);
+    const calls = d.sync.calls.length;
+    const r = await addMembers(d, ev, actor.id, [c.id, b.id]);
+    if (r.kind !== 'ok') throw new Error(r.kind);
+    expect(r.skipped).toEqual([]);
+    const q = await loadQueue(d.db, ev);
+    const byUser = new Map(q.main.map(s => [s.userId, s]));
+    expect(byUser.get(c.id)!.seq).toBeLessThan(byUser.get(b.id)!.seq);
+    expect([byUser.get(c.id)!.addedBy, byUser.get(b.id)!.addedBy]).toEqual([actor.id, actor.id]);
+    expect(r.added).toEqual([
+      { userId: c.id, signupId: byUser.get(c.id)!.id, kind: 'main', position: 2 },
+      { userId: b.id, signupId: byUser.get(b.id)!.id, kind: 'main', position: 3 },
+    ]);
+    expect(d.sync.calls).toHaveLength(calls + 1);
+    expect(lastReq().notices).toContainEqual({ kind: 'added', signupIds: [byUser.get(c.id)!.id, byUser.get(b.id)!.id], byUserId: actor.id });
+  });
+
+  test('skips the already signed up, outsiders and the actor', async () => {
+    const ev = await seedEvent();
+    const [actor, b] = await seedUsers(2);
+    const outsider = await seedUser('Чужой');
+    await joinEvent(d, ev, b.id);
+    const calls = d.sync.calls.length;
+    expect(await addMembers(d, ev, actor.id, [b.id, outsider.id, actor.id])).toEqual({ kind: 'ok', added: [], skipped: [
+      { userId: b.id, reason: 'already_signed_up' }, { userId: outsider.id, reason: 'not_found' }, { userId: actor.id, reason: 'self' },
+    ] });
+    expect(d.sync.calls).toHaveLength(calls);
+  });
+
+  test('concurrent addMembers for the same person keep one signup', async () => {
+    const ev = await seedEvent();
+    const [a1, a2, target] = await seedUsers(3);
+    const rs = await Promise.all([addMembers(d, ev, a1.id, [target.id]), addMembers(d, ev, a2.id, [target.id])]);
+    const all = rs.flatMap(r => r.kind === 'ok' ? [...r.added.map(() => 'added'), ...r.skipped.map(x => x.reason)] : [r.kind]);
+    expect(all.sort()).toEqual(['added', 'already_signed_up']);
+    expect((await loadQueue(d.db, ev)).main).toHaveLength(1);
+  });
+
+  test('a member who just left is restored to the old place when added', async () => {
+    const ev = await seedEvent();
+    const [actor, target, other] = await seedUsers(3);
+    await joinEvent(d, ev, target.id);
+    await joinEvent(d, ev, other.id);
+    const seq = (await loadQueue(d.db, ev)).main[0].seq;
+    await leaveEvent(d, ev, target.id);
+    await addMembers({ ...d, now: d.now + 60_000 }, ev, actor.id, [target.id]);
+    const row = (await loadQueue(d.db, ev)).main.find(s => s.userId === target.id)!;
+    expect([row.seq, row.addedBy]).toEqual([seq, actor.id]);
+  });
+
+  test('the adder removes the added player like a leave; others cannot', async () => {
+    const ev = await seedEvent();
+    await scheduleEvent(d, ev, { startTime: '21:00', durationHours: 1, place: null });
+    const players = await seedUsers(11);
+    const [actor, stranger] = await seedUsers(2);
+    const r = await addMembers(d, ev, actor.id, [players[0].id]);
+    for (const u of players.slice(1)) await joinEvent(d, ev, u.id);
+    const sid = (r as { added: { signupId: number }[] }).added[0].signupId;
+    expect(await removeSignup(d, sid, { userId: stranger.id, role: 'player' })).toBe('forbidden');
+    expect(await removeSignup(d, sid, { userId: actor.id, role: 'player' })).toBe('ok');
+    const [row] = await d.db.select().from(signups).where(eq(signups.id, sid));
+    expect(row.leftAt).toBe(d.now);
+    expect(lastReq().notices).toContainEqual({ kind: 'promoted', signupIds: [expect.any(Number)] });
+  });
+
+  test('a closed match returns closed', async () => {
+    const ev = await seedEvent();
+    const [actor, b] = await seedUsers(2);
+    await cancelEvent(d, ev);
+    expect(await addMembers(d, ev, actor.id, [b.id])).toEqual({ kind: 'closed' });
+  });
 });

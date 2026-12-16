@@ -13,6 +13,15 @@ export interface CommunitiesDto { communities: CommunityDto[]; }
 /** A group the person currently belongs to, with their role in it. */
 export interface MyCommunityDto { id: number; title: string; role: Role }
 
+/** Матч, где человек гость (пришёл по приглашению, в группе не состоит). */
+export interface GuestMatchDto { eventId: number; date: string; startTime: string | null; status: EventStatus; community: CommunityDto }
+
+/** Гость матча о вступлении в группу: есть ли заявка и принимает ли группа заявки (право бота). */
+export interface GuestViewDto {
+  joinRequest: 'none' | 'opened' | 'pending' | 'approved' | 'declined';
+  canInvite: boolean;
+}
+
 export interface MeDto {
   rating?: PlayerRatingDto;
   userId: number;
@@ -26,6 +35,8 @@ export interface MeDto {
   notifications?: { enabled: boolean; available: boolean };
   /** Confirmed groups, sorted by title; empty for a person without groups. */
   communities: MyCommunityDto[];
+  /** Матчи чужих групп, куда человек пришёл по приглашению: предстоящие и за последние 14 дней. */
+  guestMatches?: GuestMatchDto[];
   telegram?: {
     firstName: string;
     lastName: string | null;
@@ -46,6 +57,45 @@ export interface VenueDto {
 export interface VenuesDto { venues: VenueDto[] }
 export const VENUES_MAX = 30;
 
+/** Ответ на «Пригласить» и «Отправить ссылку ещё раз»: ссылка, текст и подготовленное сообщение Telegram. */
+export interface InviteMessageDto {
+  link: string;
+  /** Текст без разметки — для `t.me/share/url`, если подготовленное сообщение недоступно. */
+  text: string;
+  /** id для `Telegram.WebApp.shareMessage`; null — Telegram не подготовил сообщение. */
+  preparedMessageId: string | null;
+}
+
+/** Ответ `POST /events/:id/invites`. */
+export interface InviteCreatedDto extends InviteMessageDto {
+  kind: 'main' | 'reserve';
+  position: number;
+  signupId: number;
+  expiresAt: number;
+}
+
+/** Приглашение по ссылке глазами того, кто её открыл (`GET /invites/:token`). */
+export interface InvitePreviewDto {
+  eventId: number;
+  date: string;
+  startTime: string | null;
+  place: string | null;
+  communityId: number;
+  communityTitle: string;
+  inviterName: string;
+  expiresAt: number;
+  state: 'open' | 'expired';
+}
+
+/** Участник группы матча, которого ещё можно записать. */
+export interface EventMemberDto { userId: number; displayName: string; photoUrl: string | null }
+
+/** Ответ `POST /events/:id/members`. */
+export interface AddMembersDto {
+  added: { userId: number; kind: 'main' | 'reserve'; position: number }[];
+  skipped: { userId: number; reason: 'already_signed_up' | 'not_found' | 'self' }[];
+}
+
 export interface SignupDto {
   id: number;
   seq: number;
@@ -55,6 +105,13 @@ export interface SignupDto {
   photoUrl?: string | null;
   guestOfName: string | null;
   invitedByUserId: number | null;
+  /** Кто записал участника («Добавить» → «Участника группы»); null — записался сам. */
+  addedByName?: string | null;
+  addedByUserId?: number | null;
+  /** Ждущее приглашение по ссылке: место держится до `expiresAt`. */
+  invite?: { expiresAt: number };
+  /** Гость, принявший приглашение: кто его позвал. */
+  invitedByName?: string | null;
   /** Только для организатора и админа: уровень игрока или гостя (guestLevel ?? 5). */
   level?: number;
   /** Только для организатора и админа, только у игроков: сохранённый номер Kaspi (получатель счёта). */
@@ -132,6 +189,8 @@ export interface EventDetailDto extends EventSummaryDto {
   bill: BillDto | null;
   /** The viewer's role in this event's group. */
   viewerRole: Role;
+  /** Только у гостя матча (пришёл по приглашению, в группе не состоит). */
+  guest?: GuestViewDto;
   /** Map link (2GIS or another map) of the group's venue named like `place`; null for a venue without a link or a hand-typed place. */
   placeMapUrl?: string | null;
 }
@@ -159,7 +218,9 @@ export type NotificationTaskDto =
   | { kind: 'skills'; id: string }
   | { kind: 'review'; id: string; eventId: number; date: string; place: string | null; closesAt: number; community: CommunityDto }
   | { kind: 'payment'; id: string; eventId: number; billId: number; date: string; place: string | null; due: number; receiverName: string; receiverKaspiPhone: string; community: CommunityDto }
-  | { kind: 'schedule'; id: string; eventId: number; date: string; place: string | null; community: CommunityDto };
+  | { kind: 'schedule'; id: string; eventId: number; date: string; place: string | null; community: CommunityDto }
+  /** Гость матча просится в группу: решает организатор или администратор. */
+  | { kind: 'join_request'; id: string; requestId: number; userId: number; name: string; photoUrl: string | null; community: CommunityDto };
 
 export interface NotificationsDto {
   tasks: NotificationTaskDto[];

@@ -15,6 +15,7 @@ import { joinAnswer, leaveAnswer } from './presentation';
 import { recordIncident } from '../ops/alerts';
 import { miniAppLink } from '../telegram/links';
 import { restoreCommunitySync } from '../domain/reactivate';
+import { closeJoinedRequest, receiveJoinRequest } from '../domain/joinRequests';
 
 export interface BotDeps {
   db: Db;
@@ -83,7 +84,10 @@ export function createBot(env: Env, deps: BotDeps, botInfo?: UserFromGetMe): Bot
     await ensureMembership(deps.db, c.id, admin.id, deps.now());
     await deps.db.update(memberships).set({ telegramAdmin: true }).where(and(eq(memberships.communityId, c.id), eq(memberships.userId, admin.id)));
     await restoreCommunitySync(deps.db, deps.sync, c.id, deps.now());
-    await ctx.reply(`Группа привязана ✅\n${c.title}`, { reply_markup: { inline_keyboard: [[{ text: 'Открыть команду', url: miniAppLink(env, `c${c.id}_matches`) }]] } });
+    const canInvite = own.can_invite_users === true;
+    await deps.db.update(communities).set({ canInvite }).where(eq(communities.id, c.id));
+    const note = canInvite ? '' : '\n\nЧтобы гости матчей могли проситься в группу, дай боту право «Добавлять участников».';
+    await ctx.reply(`Группа привязана ✅\n${c.title}${note}`, { reply_markup: { inline_keyboard: [[{ text: 'Открыть команду', url: miniAppLink(env, `c${c.id}_matches`) }]] } });
   });
 
   bot.on('my_chat_member', async ctx => {
@@ -91,7 +95,8 @@ export function createBot(env: Env, deps: BotDeps, botInfo?: UserFromGetMe): Bot
     if (!community) return;
     const member = ctx.myChatMember.new_chat_member;
     const active = member.status === 'administrator' && member.can_pin_messages;
-    await deps.db.update(communities).set({ active }).where(eq(communities.id, community.id));
+    const canInvite = member.status === 'administrator' && member.can_invite_users;
+    await deps.db.update(communities).set({ active, canInvite }).where(eq(communities.id, community.id));
     if (active && !community.active) await restoreCommunitySync(deps.db, deps.sync, community.id, deps.now());
   });
 
@@ -103,8 +108,15 @@ export function createBot(env: Env, deps: BotDeps, botInfo?: UserFromGetMe): Bot
     if (!user) return;
     const admin = member.status === 'administrator' || member.status === 'creator';
     const active = admin || member.status === 'member' || member.status === 'restricted' && member.is_member;
+    // Вступивший известный человек (гость матча, принятый прямо в Telegram) получает членство сразу.
+    if (active) await ensureMembership(deps.db, community.id, user.id);
     await deps.db.update(memberships).set({ active, telegramAdmin: admin, checkedAt: 0, ...(!active ? { legacy: false } : {}) })
       .where(and(eq(memberships.communityId, community.id), eq(memberships.userId, user.id)));
+    if (active) await closeJoinedRequest(deps.db, community.id, user.id, null, deps.now());
+  });
+
+  bot.on('chat_join_request', async ctx => {
+    await receiveJoinRequest({ db: deps.db, now: deps.now(), sync: deps.sync }, makeTgClient(env), env, ctx.chat.id, ctx.chatJoinRequest.from.id);
   });
 
   bot.on('message:migrate_to_chat_id', async ctx => {

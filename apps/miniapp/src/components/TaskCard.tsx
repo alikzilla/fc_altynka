@@ -1,9 +1,12 @@
 import { formatDateRu, formatTenge, type NotificationTaskDto } from '@altynka/core';
+import { useRef, useState } from 'react';
 import { Link } from 'wouter';
+import { api } from '../lib/api';
 import { queryClient, resourceKey } from '../lib/queryClient';
 import { isMyGroup, useMe } from '../state/me';
 import { GroupTag } from './GroupTag';
-import { Icon } from './Icon';
+import { Avatar, Icon } from './Icon';
+import { useToast } from './ui';
 import { KaspiPay } from './KaspiPay';
 import { PaymentMark, useReturnFromKaspi } from './PaymentMark';
 
@@ -22,7 +25,42 @@ function LeftGroupPayment({ task }: { task: PaymentTask }) {
   </article>;
 }
 
+/** Заявка гостя в группу: только фото, имя и решение (так решил пользователь: без статистики). */
+function JoinRequestCard({ task, compact }: { task: Extract<NotificationTaskDto, { kind: 'join_request' }>; compact: boolean }) {
+  const toast = useToast();
+  const locked = useRef(false);
+  const [busy, setBusy] = useState(false);
+  if (compact) return <Link className="card task-preview material-blue" href="/notifications">
+    <span className="task-icon"><Icon name="people" /></span>
+    <span className="task-copy"><GroupTag community={task.community} /><b>Заявка в группу</b><small>{task.name}</small></span><Icon name="back" className="chevron-right" />
+  </Link>;
+  async function decide(approve: boolean) {
+    if (locked.current) return;
+    locked.current = true; setBusy(true);
+    try {
+      await api.send('POST', `/api/join-requests/${task.requestId}/${approve ? 'approve' : 'decline'}`);
+      toast(approve ? `${task.name} теперь в группе` : 'Заявку отклонили');
+    } catch {
+      toast('Не получилось. Попробуй ещё раз.', { tone: 'error' });
+    } finally {
+      locked.current = false; setBusy(false);
+      void queryClient.invalidateQueries({ queryKey: resourceKey('/api/notifications') });
+    }
+  }
+  return <article className="card task-card material-blue">
+    <GroupTag community={task.community} always />
+    <h2 className="task-type"><Icon name="people" />Заявка в группу</h2>
+    <div className="join-request-person"><Avatar name={task.name} photoUrl={task.photoUrl} large /><b>{task.name}</b></div>
+    <div className="join-request-actions"><button type="button" className="btn wide" disabled={busy} onClick={() => void decide(false)}>Отклонить</button><button type="button" className="btn primary wide" disabled={busy} onClick={() => void decide(true)}>Принять</button></div>
+  </article>;
+}
+
 export function TaskCard({ task, compact = false }: { task: NotificationTaskDto; compact?: boolean }) {
+  if (task.kind === 'join_request') return <JoinRequestCard task={task} compact={compact} />;
+  return <EventTaskCard task={task} compact={compact} />;
+}
+
+function EventTaskCard({ task, compact }: { task: Exclude<NotificationTaskDto, { kind: 'join_request' }>; compact: boolean }) {
   const me = useMe();
   const payment = task.kind === 'payment';
   const leftGroup = payment && !isMyGroup(me, task.community.id);

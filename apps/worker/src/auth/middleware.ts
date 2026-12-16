@@ -15,6 +15,8 @@ export interface AppEnv {
     user: UserRow; role: Role; community: CommunityRow; deps: Deps; telegram: NonNullable<MeDto['telegram']>;
     /** Set by scopeCommunity when a non-member is let in only to settle their own bill line. */
     debtor?: boolean;
+    /** Set by scopeCommunity for a match guest: not in the group, let into their own match only. */
+    guest?: boolean;
   };
 }
 
@@ -73,6 +75,7 @@ export function scopeCommunity(
   resolve: (c: Context<AppEnv>) => Promise<number | null>,
   denied: 403 | 404 = 404,
   debtor?: (c: Context<AppEnv>) => Promise<boolean>,
+  guest?: (c: Context<AppEnv>) => Promise<boolean>,
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const { db, now } = c.get('deps');
@@ -87,6 +90,10 @@ export function scopeCommunity(
     else if (community && debtor && (await debtor(c))) {
       c.set('role', 'player');
       c.set('debtor', true);
+    }
+    else if (community && guest && (await guest(c))) {
+      c.set('role', 'player');
+      c.set('guest', true);
     }
     else return c.json({ error: denied === 404 ? 'not_found' : 'not_member' }, denied);
     c.set('community', community);

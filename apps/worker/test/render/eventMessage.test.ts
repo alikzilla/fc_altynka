@@ -43,6 +43,7 @@ test('cancelled has no join buttons', () => {
 test('guest is labelled with inviter', () => {
   const g: PersonView = { signupId: 9, name: 'Ержан', tgId: null, guestOf: { name: 'Тимур', tgId: 101 } };
   expect(renderEventMessage({ ...base, main: [g] }, env).html).toContain('Ержан · приглашён: Тимур');
+  expect(renderEventMessage({ ...base, main: [{ ...g, pending: true }] }, env).html).toContain('Ержан · приглашён: Тимур · ждём ответа');
 });
 
 test('empty signup presents available places without placeholder list', () => {

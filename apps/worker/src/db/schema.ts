@@ -9,6 +9,10 @@ export const communities = sqliteTable('communities', {
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   /** Срок закрытия последнего голосования группы, уже учтённого в короне MVP; null — корону ещё не считали. */
   crownClosesAt: integer('crown_closes_at'),
+  /** Ссылка группы с одобрением для заявок гостей; создаёт бот при первой заявке. */
+  joinLink: text('join_link'),
+  /** Есть ли у бота право «Добавлять участников» (обновляют /bind и my_chat_member). */
+  canInvite: integer('can_invite', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const users = sqliteTable('users', {
@@ -99,17 +103,41 @@ export const signups = sqliteTable(
     userId: integer('user_id').references(() => users.id),
     guestName: text('guest_name'),
     invitedBy: integer('invited_by').references(() => users.id),
+    /** Кто записал участника на матч; null — записался сам. */
+    addedBy: integer('added_by').references(() => users.id),
     seq: integer('seq').notNull(),
     /** Не используется: очередь строгая, ручного перевода в основу нет. Колонка осталась от первой версии. */
     manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
     leftAt: integer('left_at'),
     guestLevel: integer('guest_level'),
     createdAt: integer('created_at').notNull(),
+    /** Ждущее приглашение по ссылке: токен из `startapp=i<token>`; после принятия — null. */
+    inviteToken: text('invite_token'),
+    inviteExpiresAt: integer('invite_expires_at'),
   },
   t => [
     uniqueIndex('signups_event_seq').on(t.eventId, t.seq),
     uniqueIndex('signups_event_user').on(t.eventId, t.userId).where(sql`user_id is not null`),
+    uniqueIndex('signups_invite_token').on(t.inviteToken).where(sql`invite_token is not null`),
   ],
+);
+
+export const JOIN_REQUEST_STATUSES = ['opened', 'pending', 'approved', 'declined', 'cancelled'] as const;
+/** Заявка гостя в группу: opened — открыл ссылку группы, pending — Telegram прислал заявку. */
+export const joinRequests = sqliteTable(
+  'join_requests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    communityId: integer('community_id').notNull().references(() => communities.id),
+    userId: integer('user_id').notNull().references(() => users.id),
+    eventId: integer('event_id').references(() => events.id),
+    status: text('status', { enum: JOIN_REQUEST_STATUSES }).notNull(),
+    createdAt: integer('created_at').notNull(),
+    requestedAt: integer('requested_at'),
+    decidedBy: integer('decided_by').references(() => users.id),
+    decidedAt: integer('decided_at'),
+  },
+  t => [uniqueIndex('join_requests_open').on(t.communityId, t.userId).where(sql`status in ('opened', 'pending')`)],
 );
 
 export const teamAssignments = sqliteTable('team_assignments', {
@@ -151,6 +179,7 @@ export type UserRow = typeof users.$inferSelect;
 export type MembershipRow = typeof memberships.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type SignupRow = typeof signups.$inferSelect;
+export type JoinRequestRow = typeof joinRequests.$inferSelect;
 export type BillRow = typeof bills.$inferSelect;
 export type BillLineRow = typeof billLines.$inferSelect;
 

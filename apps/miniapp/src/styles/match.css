@@ -42,7 +42,7 @@ body:has(.nav-shell) .match-screen:has(.match-action), body:has(.nav-shell) .scr
 .match-detail-note { margin-top: 6px; overflow-wrap: anywhere; }
 .match-guest { display: block; font-size: 12px; line-height: 1.4; }
 /* The whole row is the tap target (the button's ::after covers it), so the name button needs no 44px height of its own: with it a guest's «друг:» line stretched the row. */
-.person .name > :is(.player-row-button, .player-profile-link) { min-height: 0; padding-block: 0; }
+.person .name > :is(.player-row-button, .player-profile-link) { min-height: 0; padding: 0; }
 .match-empty-row { padding-block: 16px; }
 .match-screen .person .name { font-size: 15px; }
 .match-action { position: fixed; z-index: 6; left: calc(20px + var(--safe-left)); right: calc(20px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); display: flex; justify-content: center; pointer-events: none; }
@@ -149,3 +149,31 @@ body:has(.nav-shell) .match-action { bottom: calc(110px + var(--safe-bottom)); }
 .bill-mark-hint { margin: -4px 0 12px; font-size: 13px; }
 /* «Точно удалить? Пост исчезнет у всех» may wrap at 320 px: the button keeps room for two lines from the start (2 × 15px × the inherited 1.5 line height + padding; no `lh` unit, old WebViews lack it). */
 .sheet-action.feed-delete { min-height: calc(2 * 1.5 * 15px + 24px); }
+/* «Записать участников»: строка целиком — кнопка, справа круглая отметка; можно выбрать нескольких. */
+.add-members { gap: 12px; }
+.pick-list { list-style: none; margin: 0; padding: 0; }
+.pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pick-list li:last-child .pick-row { border-bottom: 0; }
+.pick-row .avatar { flex: none; }
+.pick-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.pick-dot { display: grid; place-items: center; flex: none; width: 26px; height: 26px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 50%; color: var(--on-accent); transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out); }
+.pick-dot.on { background: var(--accent); border-color: var(--accent); }
+.pick-dot svg { width: 16px; height: 16px; stroke-width: 3; }
+@media (prefers-reduced-motion: reduce) { .pick-dot { transition: none; } }
+/* Ждущее приглашение по ссылке: бледная строка с пунктирным аватаром, пока друг не принял. */
+.person.pending-invite .avatar { background: transparent; border: 1.5px dashed var(--line); color: var(--hint); }
+.person.pending-invite .name > :first-child { color: var(--hint); }
+.invite-note { display: grid; gap: 10px; }
+.invite-note h2 { margin: 0; }
+.invite-note p { margin: 0; }
+.invite-screen .invite-go { margin-top: auto; }
+.invite-screen .subtitle, .invite-screen .match-detail-place span { overflow-wrap: anywhere; }
+/* Гость матча: список «Ты гость» на главной и заявка в «Задачах». */
+.guest-matches { padding: 0 16px; }
+.guest-match-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.guest-match-row:last-child { border-bottom: 0; }
+.guest-match-copy { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.join-request-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.join-request-person b { font-size: 18px; overflow-wrap: anywhere; }
+.join-request-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.guest-join h2 { overflow-wrap: anywhere; }

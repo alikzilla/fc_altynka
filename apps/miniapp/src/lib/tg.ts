@@ -24,6 +24,7 @@ interface TgWebApp {
   openTelegramLink?(url: string): void;
   close?(): void;
   requestWriteAccess?(callback: (granted: boolean) => void): void;
+  shareMessage?(msgId: string, callback?: (sent: boolean) => void): void;
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy'): void;
     notificationOccurred(type: 'success' | 'error' | 'warning'): void;
@@ -158,6 +159,19 @@ export function openTelegramLink(url: string): void {
 /** Telegram's own «Переслать» chooser with a link and a line of text. */
 export function shareLink(url: string, text: string): void {
   openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+}
+
+/** Telegram's chat picker for a message the bot prepared; null — this client cannot (Bot API 8.0+). */
+export async function shareMessage(id: string): Promise<boolean | null> {
+  const app = wa();
+  if (!app?.isVersionAtLeast?.('8.0') || !app.shareMessage) return null;
+  return new Promise(resolve => {
+    try {
+      app.shareMessage!(id, sent => resolve(sent));
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 /** null means the client cannot offer the native permission dialog. */

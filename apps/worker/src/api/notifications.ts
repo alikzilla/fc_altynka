@@ -5,6 +5,7 @@ import type { AppEnv } from '../auth/middleware';
 import { billLines, bills, communities, events, skillAssessments, users } from '../db/schema';
 import { canManage } from '../domain/events';
 import { activeMemberships } from '../domain/members';
+import { pendingJoinRequests } from '../domain/joinRequests';
 
 export const notificationsApi = new Hono<AppEnv>();
 
@@ -75,6 +76,9 @@ notificationsApi.get('/notifications', async c => {
     for (const { communityId, ...row } of collecting) {
       tasks.push({ kind: 'schedule', id: `schedule:${row.eventId}`, ...row, community: { id: communityId, title: titles.get(communityId)! } });
     }
+  }
+  for (const r of await pendingJoinRequests(db, managed)) {
+    tasks.push({ kind: 'join_request', id: `join:${r.id}`, requestId: r.id, userId: r.userId, name: r.name, photoUrl: r.photoUrl, community: { id: r.communityId, title: r.communityTitle } });
   }
   return c.json<NotificationsDto>({ tasks });
 });

@@ -67,10 +67,11 @@ test('the match card names its group even for a single-group player', async () =
   expect(within(card).getByText('FC Altynka')).toBeVisible();
 });
 
-test('«Добавить друга» opens a bottom sheet over the match instead of a new screen', async () => {
+test('«Добавить» → «Друга» opens a bottom sheet over the match instead of a new screen', async () => {
   ev.status = 'collecting';
   const { loc } = open();
-  await userEvent.click(await screen.findByRole('button', { name: 'Добавить друга' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Друга по ссылке' }));
   expect(await screen.findByRole('dialog', { name: 'Привести друга' })).toBeVisible();
   expect(loc.history.at(-1)).toBe('/event/7?tab=list');
 });
