@@ -2,7 +2,7 @@
    lib/theme.ts ставит на <html> data-theme (схема) и data-palette="mono". Файл подключается последним,
    поэтому его правила перебивают и стили по умолчанию, и :root[data-theme='light'] из themes.css.
    Цветные материалы становятся графитом; цветными остаются только смысловые метки
-   (команды, статусы, ошибки, награды, группы). */
+   (команды, статусы, ошибки, награды, рейтинг, группы). */
 
 /* ───────────── Чёрная ───────────── */
 :root[data-palette='mono'][data-theme='dark'] {
@@ -84,8 +84,8 @@
 :root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']::-webkit-slider-thumb { border-color: #fafafa; background: #fff; }
 :root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']::-moz-range-thumb { border-color: #fafafa; background: #fff; }
 :root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']:focus-visible { outline-color: #fafafa; }
-:root[data-palette='mono'][data-theme='dark'] .rating-emblem { --rank-color: #8a8a93; }
-:root[data-palette='mono'][data-theme='dark'] .achievement-medal[data-tier=locked] { background: #232326; color: #a1a1aa; }
+:root[data-palette='mono'][data-theme='dark'] .rating-emblem[data-tier=unknown] { --rank-color: #8a8a93; }
+:root[data-palette='mono'][data-theme='dark'] .achievement-medal[data-tier=locked]:not([data-empty]) { background: #232326; color: #a1a1aa; }
 @media (prefers-contrast: more) {
   :root[data-palette='mono'][data-theme='dark'] :is(.card, .nav, .tabs) { background: #111113; outline-color: #a1a1aa; }
   :root[data-palette='mono'][data-theme='dark'] :is(.btn, .btn.primary, .nav .nav-create, .material-coral .btn.primary) { background: #fafafa; color: #09090b; }
@@ -196,9 +196,15 @@
 :root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range']::-moz-range-thumb { border-color: #131316; background: #fff; }
 :root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range']:focus-visible { outline-color: #131316; }
 :root[data-palette='mono'][data-theme='light'] .rank-track { stroke: #e4e4e7; }
-:root[data-palette='mono'][data-theme='light'] .rating-emblem { --rank-color: #71717a; }
+/* Цвет рейтинга — смысловой: на светлой карточке те же оттенки, только темнее; в шкале кольца на тёмном круге и остаются яркими. */
+:root[data-palette='mono'][data-theme='light'] .rating-emblem[data-tier=unknown] { --rank-color: #71717a; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=neutral] { --rank-color: #52525b; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=green] { --rank-color: #15803d; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=yellow] { --rank-color: #a16207; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=orange] { --rank-color: #c2410c; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=red] { --rank-color: #c8102e; }
 :root[data-palette='mono'][data-theme='light'] :is(.achievement-progress progress, .achievement-progress progress::-webkit-progress-bar) { background: #e4e4e7; }
-:root[data-palette='mono'][data-theme='light'] .achievement-medal[data-tier=locked] { background: #e4e4e7; color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] .achievement-medal[data-tier=locked]:not([data-empty]) { background: #e4e4e7; color: #62626c; }
 :root[data-palette='mono'][data-theme='light'] .connection-notice { box-shadow: 0 4px 14px #0000001f; }
 @media (hover: hover) and (pointer: fine) {
   :root[data-palette='mono'][data-theme='light'] .event-row:hover { background: #0000000a; }
