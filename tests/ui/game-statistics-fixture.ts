@@ -3,7 +3,7 @@ import { calculateScorers, calculateStandings, nextGamePair, resolveFirstRest, t
 import { teamColorsFor, type TeamColor } from '../../packages/core/src/teams';
 
 /** Stateful synthetic API for browser behavior; real authorization/CAS live in worker tests. */
-export function gameStatisticsWorld(options: { count?: 2|3; started?: boolean; theme?: 'dark'|'light' } = {}) {
+export function gameStatisticsWorld(options: { count?: 2|3; started?: boolean; theme?: 'dark'|'light'|'black'|'white' } = {}) {
   let count=options.count ?? 3;
   let colors=teamColorsFor(count),colorsRevision=0;
   const now=Date.parse('2026-11-08T16:00:00Z');

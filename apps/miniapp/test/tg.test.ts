@@ -13,6 +13,7 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(window, 'Telegram');
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.palette;
   vi.unstubAllGlobals();
 });
 
@@ -36,6 +37,14 @@ test('Telegram native surfaces follow chosen app theme and never adopt the host 
   expect(document.documentElement.dataset.theme).toBe('light');
   applyTheme('dark');
   expect(colors).toEqual({ header: '#08090b', background: '#08090b', bottom: '#08090b' });
+  applyTheme('black');
+  expect(colors).toEqual({ header: '#000000', background: '#000000', bottom: '#000000' });
+  listeners.get('themeChanged')?.();
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  expect(document.documentElement.dataset.palette).toBe('mono');
+  applyTheme('white');
+  expect(colors).toEqual({ header: '#ffffff', background: '#ffffff', bottom: '#ffffff' });
+  applyTheme('dark');
   cleanup();
   expect(listeners.size).toBe(0);
   applyTheme('light');

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getTheme } from './theme';
+import { getTheme, paintTheme, THEME_BACKGROUND } from './theme';
 
 interface TgWebApp {
   initData: string;
@@ -44,9 +44,8 @@ export function ready(): () => void {
   const app = wa();
   const syncTheme = () => {
     const theme = getTheme();
-    const color = theme === 'light' ? '#f4f2f7' : '#08090b';
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
+    const color = THEME_BACKGROUND[theme];
+    paintTheme(theme);
     if (app?.isVersionAtLeast?.('6.9')) app.setHeaderColor?.(color);
     if (app?.isVersionAtLeast?.('6.1')) app.setBackgroundColor?.(color);
     if (app?.isVersionAtLeast?.('7.10')) app.setBottomBarColor?.(color);

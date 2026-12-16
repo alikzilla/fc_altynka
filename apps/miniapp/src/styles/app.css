@@ -193,6 +193,20 @@ button.system-action-row { cursor: pointer; }
 :root[data-theme='light'] .system-action-done { color: #34714e; }
 .system-switch-input:disabled + .system-switch-control { opacity: .5; }
 .system-setting-recovery { padding-bottom: 12px; }
+/* Строка «Тема» и шторка выбора: плитки 2×2 с превью темы; сами цвета превью — в mono.css. */
+.system-theme-row { width: 100%; padding-inline: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.system-theme-row > svg { width: 18px; height: 18px; color: var(--hint); }
+.theme-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.theme-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 8px 8px 12px; border: 0; border-radius: 22px; background: var(--accent-soft); color: var(--text); font: inherit; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
+.theme-tile[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--text); }
+.theme-tile:active:not(:disabled) { transform: scale(.97); }
+.theme-preview { display: flex; flex-direction: column; gap: 7px; height: 104px; padding: 10px; border-radius: 15px; box-shadow: inset 0 0 0 1px #8080801f; overflow: hidden; }
+.theme-preview i { display: block; height: 44px; border-radius: 10px; }
+.theme-preview i:last-child { width: 62%; height: 13px; border-radius: 7px; }
+.theme-tile-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 14px; font-weight: 600; }
+.theme-tile-mark { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line); }
+.theme-tile[aria-pressed='true'] .theme-tile-mark { background: var(--text); color: var(--bg); box-shadow: none; }
+.theme-tile-mark svg { width: 13px; height: 13px; }
 .profile-settings-list { display: flex; flex-direction: column; gap: 0; padding: 4px 18px; }
 .profile-settings-row { display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 16px 0; }
 .profile-settings-row + .profile-settings-row { border-top: 1px solid #45425a; }
