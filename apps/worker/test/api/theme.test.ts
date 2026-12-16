@@ -14,7 +14,11 @@ test('theme defaults dark and persists light without changing other preferences 
   await patch({ theme: 'dark' });
   expect(await get()).toMatchObject({ theme: 'dark' });
 });
-test.each(['system', 'black', null, true])('invalid theme %j is rejected without saving unrelated changes', async theme => {
+test.each(['black', 'white'] as const)('theme %s is saved and returned', async theme => {
+  expect(await (await patch({ theme })).json()).toMatchObject({ theme });
+  expect(await get()).toMatchObject({ theme });
+});
+test.each(['system', 'plum', null, true])('invalid theme %j is rejected without saving unrelated changes', async theme => {
   expect((await patch({ theme, playingPosition: 'forward' })).status).toBe(400);
   expect(await get()).toMatchObject({ theme: 'dark', playingPosition: null });
 });

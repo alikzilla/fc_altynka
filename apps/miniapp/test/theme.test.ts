@@ -1,8 +1,9 @@
-import { applyTheme, getTheme, initializeTheme } from '../src/lib/theme';
+import { applyTheme, getTheme, initializeTheme, THEME_BACKGROUND } from '../src/lib/theme';
 
 beforeEach(() => {
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.palette;
   document.documentElement.style.colorScheme = '';
 });
 afterEach(() => vi.restoreAllMocks());
@@ -55,4 +56,30 @@ test('denied storage reads and writes do not prevent choosing a theme', () => {
   expect(() => applyTheme('light')).not.toThrow();
   expect(getTheme()).toBe('light');
   expect(document.documentElement.style.colorScheme).toBe('light');
+});
+
+test.each([
+  ['black', 'dark'],
+  ['white', 'light'],
+] as const)('%s theme keeps the %s scheme rules and adds the strict palette', (theme, scheme) => {
+  applyTheme(theme);
+  expect(getTheme()).toBe(theme);
+  expect(document.documentElement.dataset.theme).toBe(scheme);
+  expect(document.documentElement.dataset.palette).toBe('mono');
+  expect(document.documentElement.style.colorScheme).toBe(scheme);
+  expect(localStorage.getItem('altynka:theme')).toBe(theme);
+  applyTheme(scheme);
+  expect(getTheme()).toBe(scheme);
+  expect(document.documentElement.dataset.palette).toBeUndefined();
+});
+
+test('cached white preference paints before account hydration', () => {
+  localStorage.setItem('altynka:theme', 'white');
+  initializeTheme();
+  expect(getTheme()).toBe('white');
+  expect(document.documentElement.dataset.theme).toBe('light');
+});
+
+test('every theme has its own Telegram background', () => {
+  expect(THEME_BACKGROUND).toEqual({ dark: '#08090b', light: '#f4f2f7', black: '#000000', white: '#ffffff' });
 });
