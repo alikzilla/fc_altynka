@@ -1,6 +1,6 @@
 ---
 name: FC Altynka
-description: A football companion with coloured Airofit surfaces, pearly controls and explicit dark/light themes.
+description: A football companion with coloured Airofit surfaces, pearly controls, explicit dark/light themes and strict black/white themes.
 colors:
   bg: '#08090b'
   card: '#19191f'
@@ -35,6 +35,15 @@ The page background stays solid: `#08090b` in the default dark theme and `#f4f2f
 Each material is opaque. Inner shadows simulate the user-requested curved edge. Body text remains light over quiet dark portions. Colour identifies an object/category; it does not imply overdue, bank verification or success.
 
 Primary buttons use a pale pearly fill with dark text. Coral surfaces receive a warm pearl variant. Secondary buttons are darker. Buttons have at least 48 px height, pill corners, visible focus and short press feedback. Destructive actions retain explicit text and confirmation.
+
+## Themes
+
+There are four themes, chosen in system settings through the «Тема» row and a bottom sheet with 2×2 preview tiles. Tapping a tile applies and saves the theme at once; the sheet stays open for comparison, and a failed save rolls back with a toast.
+
+- **Тёмная** (`dark`, default) and **Светлая** (`light`): the Airofit materials described above.
+- **Чёрная** (`black`) and **Белая** (`white`): the same shapes in a strict neutral palette in the spirit of Clerk. The page is solid `#000` or `#fff`, the text and hints are cool greys (`#fafafa`/`#a1a1aa` on black, `#131316`/`#62626c` on white), and lines are hairlines. Plum, blue and coral materials all become graphite (light grey `#f4f4f5` on white); the plum surface stays the lightest card so the nearest match still leads. The primary button is solid `#fafafa` with dark ink on black and `#131316` with white ink on white. Meaning keeps its colour: team kits, participation status, warnings, errors, award gold and medals, achievement tiers and group dots.
+
+`lib/theme.ts` writes two attributes on `<html>`: `data-theme` is the scheme (`dark` | `light`), and black/white add `data-palette="mono"`. White therefore inherits every light-scheme rule, and `styles/mono.css`, imported last, only recolours. Its rules are scoped to `[data-palette='mono'][data-theme='dark' | 'light']` so each strict theme overrides only its own scheme. The Telegram header, background and bottom bar follow `THEME_BACKGROUND`.
 
 ## Name
 

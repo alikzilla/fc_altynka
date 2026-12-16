@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { teamApiRoute } from './team-fixture';
 import { expect, test } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
@@ -31,7 +32,8 @@ for (const width of [280, 390]) for (const role of ['player', 'organizer']) test
   await expect(editing.getByRole('link')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: 'Управление', exact: true })).toHaveCount(role === 'organizer' ? 1 : 0);
   await expect(page.getByRole('link', { name: /^Игроки/ })).toHaveCount(1);
-  await expect(page.getByRole('switch')).toHaveCount(2);
+  await expect(page.getByRole('switch')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Тема Тёмная' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await page.screenshot({ path: `artifacts/ui/profile-card-${role}-${width}.png`, fullPage: true });
@@ -107,6 +109,17 @@ test('profile destination remains current while editing settings', async ({ page
   await expect(page).toHaveURL('/profile');
 });
 
+/** Opens «Тема», taps a tile and, unless asked to keep it, closes the sheet. */
+async function pickTheme(page: Page, label: string, { keepOpen = false } = {}) {
+  await page.getByRole('button', { name: /^Тема/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Тема' });
+  await sheet.getByRole('button', { name: label, exact: true }).click();
+  if (keepOpen) return sheet;
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  return sheet;
+}
+
 for (const width of [320, 390]) test(`system switches apply and persist light theme at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   let me = { userId: 2, displayName: 'Тимур', role: 'player', kaspiPhone: null, profileCompleted: true, theme: 'dark', notifications: { enabled: false, available: true } };
@@ -120,9 +133,12 @@ for (const width of [320, 390]) test(`system switches apply and persist light th
     return r.fulfill({ json: me });
   });
   await page.goto('/profile');
-  await page.getByRole('switch', { name: 'Тёмная тема' }).click();
+  const sheet = await pickTheme(page, 'Светлая', { keepOpen: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('switch', { name: 'Тёмная тема' })).not.toBeChecked();
+  await expect(sheet.getByRole('button', { name: 'Светлая', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Тема Светлая' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Уведомления' })).toBeEnabled();
   await page.getByRole('switch', { name: 'Уведомления' }).click();
   await expect(page.getByRole('switch', { name: 'Уведомления' })).toBeChecked();
@@ -140,7 +156,7 @@ for (const width of [320, 390]) test(`system switches apply and persist light th
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await page.getByRole('dialog', { name: 'Позиция и рабочая нога' }).getByRole('button', { name: 'Закрыть', exact: true }).click();
   await expect(page).toHaveURL('/profile');
-  await page.getByRole('switch', { name: 'Тёмная тема' }).click();
+  await pickTheme(page, 'Тёмная');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: `artifacts/ui/profile-system-dark-${width}.png`, fullPage: true });
 });
@@ -195,13 +211,13 @@ test('an obsolete theme failure cannot undo a newer successful choice after navi
   });
   try {
     await page.goto('/profile');
-    await page.getByRole('switch', { name: 'Тёмная тема' }).click();
+    await pickTheme(page, 'Светлая');
     await expect.poll(() => attempts).toBe(1);
     await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Задачи' }).click();
     await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Профиль' }).click();
-    await page.getByRole('switch', { name: 'Тёмная тема' }).click();
+    await pickTheme(page, 'Светлая');
     await expect.poll(() => attempts).toBe(2);
-    await expect(page.getByRole('switch', { name: 'Тёмная тема' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /^Тема/ })).toBeEnabled();
     const failed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/me' && r.status() === 500);
     releaseFirst(); await failed;
     await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('link', { name: 'Задачи' }).click();
