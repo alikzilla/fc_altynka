@@ -39,10 +39,10 @@
 
 **Interfaces — Produces:** `signups.inviteToken: text('invite_token')`, `signups.inviteExpiresAt: integer('invite_expires_at')`; `communities.joinLink: text('join_link')`, `communities.canInvite: integer('can_invite', { mode: 'boolean' }).notNull().default(false)`; таблица `joinRequests` (`id`, `communityId`, `userId`, `eventId`, `status: 'opened'|'pending'|'approved'|'declined'|'cancelled'`, `createdAt`, `requestedAt`, `decidedBy`, `decidedAt`), тип `JoinRequestRow`.
 
-- [ ] **Step 1:** SQL: два `ALTER TABLE signups ADD`, `CREATE UNIQUE INDEX signups_invite_token ON signups(invite_token) WHERE invite_token IS NOT NULL`, два `ALTER TABLE communities ADD`, `CREATE TABLE join_requests` с внешними ключами и `CREATE UNIQUE INDEX join_requests_open ON join_requests(community_id, user_id) WHERE status IN ('opened','pending')`.
-- [ ] **Step 2:** schema.ts, journal, `TABLES`, `INVITE_TTL_MS` (экспорт из core).
-- [ ] **Step 3:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts` и `pnpm test:migrations`. Expected: PASS.
-- [ ] **Step 4:** Commit «Гости по ссылке: данные».
+- [x] **Step 1:** SQL: два `ALTER TABLE signups ADD`, `CREATE UNIQUE INDEX signups_invite_token ON signups(invite_token) WHERE invite_token IS NOT NULL`, два `ALTER TABLE communities ADD`, `CREATE TABLE join_requests` с внешними ключами и `CREATE UNIQUE INDEX join_requests_open ON join_requests(community_id, user_id) WHERE status IN ('opened','pending')`.
+- [x] **Step 2:** schema.ts, journal, `TABLES`, `INVITE_TTL_MS` (экспорт из core).
+- [x] **Step 3:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts` и `pnpm test:migrations`. Expected: PASS.
+- [x] **Step 4:** Commit «Гости по ссылке: данные».
 
 ### Task 2: Домен приглашений
 
@@ -57,19 +57,19 @@
 - `expireInvites(d: Deps, eventId: number): Promise<Notice[] | null>` — ставит `left_at = invite_expires_at` строкам с `invite_token IS NOT NULL AND left_at IS NULL AND invite_expires_at <= now`; возвращает `movesNotices(до, после)` или `null`, если снимать нечего. Сам `sync` не зовёт.
 - `nextInviteExpiry(db: Db, eventId: number): Promise<number | null>`; `expireDueInvites(d: Deps): Promise<number>` (cron: по каждому матчу `expireInvites` + `d.sync.request(id, { parts: ['event'], notices })`).
 
-- [ ] **Step 1: тесты** `test/domain/invites.test.ts`:
+- [x] **Step 1: тесты** `test/domain/invites.test.ts`:
   - `an invite takes a place right away and the friend claims it under their profile` — `createInvite` → строка с токеном в основе; `claimInvite(token, friend)` → `ok`, строка `user_id = friend`, `guest_name/invite_token/invite_expires_at = null`, `invited_by = inviter`.
   - `a second claim of the same link gets invite_used` (два `claimInvite` подряд разными людьми).
   - `the inviter opening their own link gets own_invite; an already signed up person keeps the invite unused`.
   - `an invite expires after ten minutes and the reserve moves up` — `limit` 2, 2 в основе (одна — приглашение), 1 в резерве; `now += INVITE_TTL_MS`; `expireInvites` → `[{ kind: 'promoted', signupIds: [reserveId] }]`, строка приглашения `left_at = expiresAt`; повторный вызов → `null`.
   - `claiming after the deadline expires the invite at once` → `invite_expired`, строка снята, `FakeSync` получил `promoted`.
   - `a player invites at most three friends, an organizer more` — 4-е → `guest_limit`; старые гости по имени считаются; `unlimited` — без лимита.
-- [ ] **Step 2:** запустить, Expected: FAIL (нет модуля).
-- [ ] **Step 3:** реализовать `invites.ts`; лимит в `events.ts` — один `INSERT … SELECT … WHERE (SELECT count(*) … invited_by = X AND left_at IS NULL) < max`; удалить `addGuest`/`addGuestUnsafe` и их тесты.
-- [ ] **Step 4: тест** в `test/sync/EventSync.test.ts`: `an unclaimed invite is released by the alarm and the promoted player gets a message` — приглашение, двигаем часы, `runDurableObjectAlarm` → строка снята, личное «в основе» резервисту; после создания приглашения у DO стоит будильник не позже срока.
-- [ ] **Step 5:** EventSync: после `ensureGameReview` — `expireInvites`; при непустом результате `dirty.add('event')` и уведомления в `pending`; в дедлайны — `nextInviteExpiry`. Cron: задача `invite_expiry` → `expireDueInvites`.
-- [ ] **Step 6:** `pnpm --filter @altynka/worker exec vitest run test/domain test/sync`. Expected: PASS.
-- [ ] **Step 7:** Commit «Гости по ссылке: домен приглашений».
+- [x] **Step 2:** запустить, Expected: FAIL (нет модуля).
+- [x] **Step 3:** реализовать `invites.ts`; лимит в `events.ts` — один `INSERT … SELECT … WHERE (SELECT count(*) … invited_by = X AND left_at IS NULL) < max`; удалить `addGuest`/`addGuestUnsafe` и их тесты.
+- [x] **Step 4: тест** в `test/sync/EventSync.test.ts`: `an unclaimed invite is released by the alarm and the promoted player gets a message` — приглашение, двигаем часы, `runDurableObjectAlarm` → строка снята, личное «в основе» резервисту; после создания приглашения у DO стоит будильник не позже срока.
+- [x] **Step 5:** EventSync: после `ensureGameReview` — `expireInvites`; при непустом результате `dirty.add('event')` и уведомления в `pending`; в дедлайны — `nextInviteExpiry`. Cron: задача `invite_expiry` → `expireDueInvites`.
+- [x] **Step 6:** `pnpm --filter @altynka/worker exec vitest run test/domain test/sync`. Expected: PASS.
+- [x] **Step 7:** Commit «Гости по ссылке: домен приглашений».
 
 ### Task 3: API приглашений и сообщение «Пошли играть»
 
@@ -85,10 +85,10 @@
 - `SignupDto.invite?: { expiresAt: number }` для ждущего; `guestOfName`/`invitedByUserId` заполняются и для принятого гостя (`invited_by` при `user_id`).
 - `renderInvite(v: { inviterName, communityTitle, date, startTime, place }): string` — «<b>Пошли играть</b>», «<Имя> зовёт тебя на матч <группа>», «<день>, <время> · <поле>», «Место держим 10 минут»; кнопка «Иду» → `miniAppLink(env, 'i' + token)`.
 
-- [ ] **Step 1: тесты** `test/api/invites.test.ts`: `a player invites a friend, the friend previews and claims the link` (POST → 200 с `link` на `startapp=i…` и `preparedMessageId`; `GET /invites/:token` чужим профилем без группы → `state: 'open'`, `inviterName`; claim → `{eventId}`; `GET /events/:id` у игрока показывает гостя с `guestOfName: 'Игрок'`); `the old guest route is gone` (`POST /events/:id/guests` → 404); `resending a pending invite prepares a new message with the same link`; `claim with notify turns notifications on`. `test/render/invite.test.ts` — точный HTML. `eventMessage.test.ts` — ждущая строка «Имя · ждём ответа».
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать. Если `prepareShare` бросает — `preparedMessageId: null` (мини-апп откроет `t.me/share/url`).
-- [ ] **Step 4:** `pnpm --filter @altynka/worker exec vitest run test/api test/render` и `pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5:** Commit «Гости по ссылке: API приглашений».
+- [x] **Step 1: тесты** `test/api/invites.test.ts`: `a player invites a friend, the friend previews and claims the link` (POST → 200 с `link` на `startapp=i…` и `preparedMessageId`; `GET /invites/:token` чужим профилем без группы → `state: 'open'`, `inviterName`; claim → `{eventId}`; `GET /events/:id` у игрока показывает гостя с `guestOfName: 'Игрок'`); `the old guest route is gone` (`POST /events/:id/guests` → 404); `resending a pending invite prepares a new message with the same link`; `claim with notify turns notifications on`. `test/render/invite.test.ts` — точный HTML. `eventMessage.test.ts` — ждущая строка «Имя · ждём ответа».
+- [x] **Step 2:** FAIL. **Step 3:** реализовать. Если `prepareShare` бросает — `preparedMessageId: null` (мини-апп откроет `t.me/share/url`).
+- [x] **Step 4:** `pnpm --filter @altynka/worker exec vitest run test/api test/render` и `pnpm typecheck`. Expected: PASS.
+- [x] **Step 5:** Commit «Гости по ссылке: API приглашений».
 
 ### Task 4: Доступ гостя матча
 
@@ -103,10 +103,10 @@
 - `EventDetailDto.guest?: GuestViewDto` = `{ joinRequest: 'none' | 'opened' | 'pending' | 'approved' | 'declined'; canInvite: boolean }` (только у гостя).
 - `MeDto.guestMatches?: { eventId: number; date: string; startTime: string | null; status: EventStatus; community: CommunityDto }[]` — предстоящие и за последние 14 дней.
 
-- [ ] **Step 1: тесты** `guestAccess.test.ts`: `a guest sees their match and nothing else of the group` (гость без членства: `GET /events/:id` 200 с `guest.joinRequest: 'none'`; `GET /events/:other` 404; `PUT /events/:id/teams` 404; `GET /events/:id/members` 404; `GET /members?communityId=` 403); `a guest can leave and their place goes to the reserve`; `/me lists guest matches for a person without groups`; `an outsider with a forwarded button still gets 404`. `personal.test.ts`: `a match guest with notifications on gets a promotion message`.
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать; роль гостя `player`, `community` — группа матча.
-- [ ] **Step 4:** `pnpm --filter @altynka/worker exec vitest run test/api test/sync`. Expected: PASS.
-- [ ] **Step 5:** Commit «Гости по ссылке: доступ гостя».
+- [x] **Step 1: тесты** `guestAccess.test.ts`: `a guest sees their match and nothing else of the group` (гость без членства: `GET /events/:id` 200 с `guest.joinRequest: 'none'`; `GET /events/:other` 404; `PUT /events/:id/teams` 404; `GET /events/:id/members` 404; `GET /members?communityId=` 403); `a guest can leave and their place goes to the reserve`; `/me lists guest matches for a person without groups`; `an outsider with a forwarded button still gets 404`. `personal.test.ts`: `a match guest with notifications on gets a promotion message`.
+- [x] **Step 2:** FAIL. **Step 3:** реализовать; роль гостя `player`, `community` — группа матча.
+- [x] **Step 4:** `pnpm --filter @altynka/worker exec vitest run test/api test/sync`. Expected: PASS.
+- [x] **Step 5:** Commit «Гости по ссылке: доступ гостя».
 
 ### Task 5: Заявка в группу
 
@@ -121,10 +121,10 @@
 - `decideJoinRequest(d: Deps, tg: TgClient, env, id: number, actorId: number, approve: boolean): Promise<'ok' | 'not_found' | 'decided'>` — «Принять»: `approveJoinRequest` → `ensureMembership(db, c, user, now)` → `approved` → личное «Тебя приняли в <группа>» с «Открыть команду» (`c<id>_matches`); `TgRejected` → членство по `memberStatus`: в группе — `approved`, нет — `cancelled`. «Отклонить»: `declineJoinRequest` → `declined`, без сообщения.
 - `NotificationTaskDto` + `{ kind: 'join_request'; id: string; requestId: number; userId: number; name: string; photoUrl: string | null; community: CommunityDto }`.
 
-- [ ] **Step 1: тесты**: домен — `a guest opens a request after kickoff only`, `no rights → no_rights`; бот — `chat_join_request from a known guest becomes pending and organizers get a message`, `a stranger's request is left alone`, `chat_member for a known user creates the membership and closes the pending request`, `/bind warns when the bot cannot add members`; API — `an organizer approves: Telegram approves, membership exists, guest gets a message`, `decline sends nothing`, `a player cannot decide (403)`, `already handled in Telegram → approved or cancelled by membership`, `/notifications shows the join request to organizers only`.
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать; `allowed_updates` += `chat_join_request`.
-- [ ] **Step 4:** `pnpm --filter @altynka/worker exec vitest run` целиком. Expected: PASS.
-- [ ] **Step 5:** Commit «Гости по ссылке: заявка в группу».
+- [x] **Step 1: тесты**: домен — `a guest opens a request after kickoff only`, `no rights → no_rights`; бот — `chat_join_request from a known guest becomes pending and organizers get a message`, `a stranger's request is left alone`, `chat_member for a known user creates the membership and closes the pending request`, `/bind warns when the bot cannot add members`; API — `an organizer approves: Telegram approves, membership exists, guest gets a message`, `decline sends nothing`, `a player cannot decide (403)`, `already handled in Telegram → approved or cancelled by membership`, `/notifications shows the join request to organizers only`.
+- [x] **Step 2:** FAIL. **Step 3:** реализовать; `allowed_updates` += `chat_join_request`.
+- [x] **Step 4:** `pnpm --filter @altynka/worker exec vitest run` целиком. Expected: PASS.
+- [x] **Step 5:** Commit «Гости по ссылке: заявка в группу».
 
 ### Task 6: Мини-апп — приглашение
 
@@ -134,10 +134,10 @@
 - Delete: `apps/miniapp/src/screens/AddGuest.tsx` и его тесты
 - Test: `apps/miniapp/test/InviteFriend.test.tsx`, `apps/miniapp/test/InviteAccept.test.tsx`, `apps/miniapp/test/startParam.test.ts`, `tests/ui/invite.spec.ts`; правка `tests/ui/{edge-back,inputs,horizontal-scroll}.spec.ts` под «Друга по ссылке»
 
-- [ ] **Step 1: тесты**: `«Пригласить» creates the invite and opens Telegram's chat picker` (`shareMessage` с `preparedMessageId`; без него — `shareLink(link, text)`); `the fourth friend is refused with the reason`; `a pending invite shows «ждём ответа, N мин» and offers resend and remove to the inviter`; `the invite screen shows the match and «Иду» claims it` (переключатель напоминаний включён, при включённом — `requestWriteAccess`, `notify: true`, переход на `/event/:id`); `an expired link says «Приглашение истекло»`; `i<token>` → `/invite/<token>`.
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать по макетам `InviteSheet`, `RosterMarks`, `PendingActions`, `InviteAccept`, `InviteExpired`.
-- [ ] **Step 4:** `pnpm --filter @altynka/miniapp exec vitest run`; `pnpm build && pnpm exec playwright test tests/ui/invite.spec.ts tests/ui/horizontal-scroll.spec.ts tests/ui/edge-back.spec.ts tests/ui/inputs.spec.ts --project=chromium` (320/390, тёмная/светлая, axe). Expected: PASS.
-- [ ] **Step 5:** Commit «Гости по ссылке: мини-апп, приглашение».
+- [x] **Step 1: тесты**: `«Пригласить» creates the invite and opens Telegram's chat picker` (`shareMessage` с `preparedMessageId`; без него — `shareLink(link, text)`); `the fourth friend is refused with the reason`; `a pending invite shows «ждём ответа, N мин» and offers resend and remove to the inviter`; `the invite screen shows the match and «Иду» claims it` (переключатель напоминаний включён, при включённом — `requestWriteAccess`, `notify: true`, переход на `/event/:id`); `an expired link says «Приглашение истекло»`; `i<token>` → `/invite/<token>`.
+- [x] **Step 2:** FAIL. **Step 3:** реализовать по макетам `InviteSheet`, `RosterMarks`, `PendingActions`, `InviteAccept`, `InviteExpired`.
+- [x] **Step 4:** `pnpm --filter @altynka/miniapp exec vitest run`; `pnpm build && pnpm exec playwright test tests/ui/invite.spec.ts tests/ui/horizontal-scroll.spec.ts tests/ui/edge-back.spec.ts tests/ui/inputs.spec.ts --project=chromium` (320/390, тёмная/светлая, axe). Expected: PASS.
+- [x] **Step 5:** Commit «Гости по ссылке: мини-апп, приглашение».
 
 ### Task 7: Мини-апп — гость матча и заявки
 
@@ -146,10 +146,10 @@
 - Modify: `apps/miniapp/src/screens/Event.tsx` (карточка над вкладками, без «Добавить» и меню у гостя), `EventList.tsx` (без ссылок на профили у гостя), `Home.tsx` (список «Ты гость» из `me.guestMatches` вместо пустого состояния), `Notifications.tsx` (`join_request`: тег группы, фото, имя, «Отклонить» / «Принять»)
 - Test: `apps/miniapp/test/GuestJoinCard.test.tsx`, `apps/miniapp/test/Notifications.test.tsx`, `tests/ui/guest-match.spec.ts`
 
-- [ ] **Step 1: тесты**: `before kickoff the guest sees no join card; after — «Хочу в группу» opens the group link` (`openTelegramLink`); состояния `pending` «Заявка отправлена», `approved` «Тебя приняли», `declined` «Заявку отклонили», `canInvite: false` «Группа пока не принимает заявки»; `a person without groups sees their guest matches on Home`; `an organizer approves a join request from Tasks` (`POST /api/join-requests/:id/approve`, задача исчезает).
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать по макетам `GuestMatchA`, `JoinStates`, `RequestTaskA`.
-- [ ] **Step 4:** `pnpm --filter @altynka/miniapp exec vitest run`; `pnpm build && pnpm exec playwright test tests/ui/guest-match.spec.ts --project=chromium`. Expected: PASS.
-- [ ] **Step 5:** Commit «Гости по ссылке: мини-апп, гость и заявки».
+- [x] **Step 1: тесты**: `before kickoff the guest sees no join card; after — «Хочу в группу» opens the group link` (`openTelegramLink`); состояния `pending` «Заявка отправлена», `approved` «Тебя приняли», `declined` «Заявку отклонили», `canInvite: false` «Группа пока не принимает заявки»; `a person without groups sees their guest matches on Home`; `an organizer approves a join request from Tasks` (`POST /api/join-requests/:id/approve`, задача исчезает).
+- [x] **Step 2:** FAIL. **Step 3:** реализовать по макетам `GuestMatchA`, `JoinStates`, `RequestTaskA`.
+- [x] **Step 4:** `pnpm --filter @altynka/miniapp exec vitest run`; `pnpm build && pnpm exec playwright test tests/ui/guest-match.spec.ts --project=chromium`. Expected: PASS.
+- [x] **Step 5:** Commit «Гости по ссылке: мини-апп, гость и заявки».
 
 ### Task 8: Конфиденциальность, документы, проверки
 
@@ -157,7 +157,7 @@
 - Modify: `apps/worker/src/domain/privacy.ts` (ждущие приглашения человека — выход с продвижением резерва; `join_requests` человека удаляются; `decided_by` → NULL), `apps/miniapp/public/privacy.html` (гость матча, заявки, кто кого пригласил; дата редакции), `README.md` (гости по ссылке, 10 минут, гость матча, заявки, право бота «Добавлять участников», `chat_join_request`)
 - Test: `apps/worker/test/domain/privacy.test.ts` — `deleting an inviter releases their pending invite and the reserve moves up; their join requests are gone`
 
-- [ ] **Step 1:** тест → FAIL → реализация → PASS.
-- [ ] **Step 2:** `pnpm test`, `pnpm typecheck`, `pnpm test:ui`. Expected: всё зелёное.
-- [ ] **Step 3:** Commit «Гости по ссылке: политика и README».
-- [ ] **Step 4 (с согласия пользователя):** `pnpm release --staging`; на staging проверить `shareMessage` (нужен ли inline-режим в BotFather), заявку, принятие; затем `pnpm release` и `deployment.md` (миграции 0028 и 0029, переустановка вебхука).
+- [x] **Step 1:** тест → FAIL → реализация → PASS.
+- [x] **Step 2:** `pnpm test`, `pnpm typecheck`, `pnpm test:ui`. Expected: всё зелёное.
+- [x] **Step 3:** Commit «Гости по ссылке: политика и README».
+- [x] **Step 4 (с согласия пользователя):** `pnpm release --staging`; на staging проверить `shareMessage` (нужен ли inline-режим в BotFather), заявку, принятие; затем `pnpm release` и `deployment.md` (миграции 0028 и 0029, переустановка вебхука).

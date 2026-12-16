@@ -44,20 +44,20 @@
   `type AddMembersResult = { kind: 'ok'; added: { userId: number; signupId: number; kind: 'main' | 'reserve'; position: number }[]; skipped: { userId: number; reason: 'already_signed_up' | 'not_found' | 'self' }[] } | { kind: 'closed' } | { kind: 'not_found' }`.
 - Produces: `SignupRow.addedBy: number | null`.
 
-- [ ] **Step 1: Тесты** в `test/domain/events.test.ts`:
+- [x] **Step 1: Тесты** в `test/domain/events.test.ts`:
   - `addMembers records two groupmates in pick order with added_by and one sync` — записывает `[b, c]`; в очереди `seq` b < c, у обоих `addedBy = actor`; последний `sync` содержит `{ kind: 'added', signupIds: [sb, sc], byUserId: actor }`; `kind` и `position` совпадают с очередью.
   - `addMembers skips the already signed up, outsiders and the actor` — `b` уже записан, `x` не в группе, `actor` сам → `skipped` с `already_signed_up`, `not_found`, `self`; `added` пуст → `sync` не вызывается.
   - `concurrent addMembers for the same person keep one signup` — `Promise.all` двух вызовов от разных акторов → одна строка, второй в `skipped: already_signed_up`.
   - `a member who just left is restored to the old place when added` — `leaveEvent`, затем `addMembers` в пределах `RESTORE_WINDOW_MS` → прежний `seq`.
   - `the adder removes the added player like a leave; others cannot` — `removeSignup(d, sid, { userId: actor, role: 'player' })` → `'ok'`, у строки `leftAt = d.now`, первый из резерва в `promoted`; посторонний игрок → `'forbidden'`.
   - `addMembers on a closed match returns closed` — после `cancelEvent`.
-- [ ] **Step 2:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts` — новые тесты падают (`addMembers` нет).
-- [ ] **Step 3: Миграция и схема.** `ALTER TABLE signups ADD COLUMN added_by integer REFERENCES users(id);` с комментарием на русском; запись в `_journal.json` (`when` больше 1796030000000).
-- [ ] **Step 4: `addMembers`** в `domain/events.ts`, обёрнутая `guardRosterMutation`, как соседние функции. Актор — активный участник группы матча (`eventMember`), иначе `not_found`; запись закрыта — `closed`. Для каждого `userId` по порядку: `self`, `not_found` (не `eventMember`), восстановление в окне `canRestore` (с `addedBy = actor`), иначе `insertSignup` с `addedBy`; `isUniqueViolation` → `already_signed_up`. Одна загрузка очереди до и после, один `syncEvent` с `movesNotices` и notice `added` (только если `added` не пуст). `insertSignup` получает необязательный `addedBy`.
-- [ ] **Step 5: Права.** В `removeSignupUnsafe`: если `s.userId !== null && s.addedBy === actor.userId && !canManage(actor.role)` → выход как в `leaveEventUnsafe` (`leftAt`, удалить `teamAssignments`), иначе прежняя логика.
-- [ ] **Step 6: Удаление данных.** В `deleteMyData`: `UPDATE signups SET added_by = NULL WHERE added_by = userId`. Тест в `test/domain/privacy.test.ts`: `deleting the adder clears added_by on signups they made` — запись другого игрока остаётся, `addedBy = null`.
-- [ ] **Step 7:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts test/domain/privacy.test.ts` — PASS; `pnpm --filter @altynka/worker typecheck` — без ошибок.
-- [ ] **Step 8: Commit** `Запись участника другом: данные и домен`.
+- [x] **Step 2:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts` — новые тесты падают (`addMembers` нет).
+- [x] **Step 3: Миграция и схема.** `ALTER TABLE signups ADD COLUMN added_by integer REFERENCES users(id);` с комментарием на русском; запись в `_journal.json` (`when` больше 1796030000000).
+- [x] **Step 4: `addMembers`** в `domain/events.ts`, обёрнутая `guardRosterMutation`, как соседние функции. Актор — активный участник группы матча (`eventMember`), иначе `not_found`; запись закрыта — `closed`. Для каждого `userId` по порядку: `self`, `not_found` (не `eventMember`), восстановление в окне `canRestore` (с `addedBy = actor`), иначе `insertSignup` с `addedBy`; `isUniqueViolation` → `already_signed_up`. Одна загрузка очереди до и после, один `syncEvent` с `movesNotices` и notice `added` (только если `added` не пуст). `insertSignup` получает необязательный `addedBy`.
+- [x] **Step 5: Права.** В `removeSignupUnsafe`: если `s.userId !== null && s.addedBy === actor.userId && !canManage(actor.role)` → выход как в `leaveEventUnsafe` (`leftAt`, удалить `teamAssignments`), иначе прежняя логика.
+- [x] **Step 6: Удаление данных.** В `deleteMyData`: `UPDATE signups SET added_by = NULL WHERE added_by = userId`. Тест в `test/domain/privacy.test.ts`: `deleting the adder clears added_by on signups they made` — запись другого игрока остаётся, `addedBy = null`.
+- [x] **Step 7:** `pnpm --filter @altynka/worker exec vitest run test/domain/events.test.ts test/domain/privacy.test.ts` — PASS; `pnpm --filter @altynka/worker typecheck` — без ошибок.
+- [x] **Step 8: Commit** `Запись участника другом: данные и домен`.
 
 ### Task 2: Личное сообщение «Тебя записали»
 
@@ -73,14 +73,14 @@
 - Consumes: Notice `added` из Task 1.
 - Produces: `personalAdded(env: LinkEnv, view: EventView, person: PersonView, byName: string): Rendered`.
 
-- [ ] **Step 1: Тесты.**
+- [x] **Step 1: Тесты.**
   - `plan.test.ts`: `added notices merge per adder and drop people no longer signed up` — два `added` от одного `byUserId` склеиваются, signupId, которого нет в `view`, отбрасывается на этапе `resolveNotice` (тест на `resolveNotice` рядом); `unmerge` возвращает исходный notice.
   - `personal.test.ts`: `personalAdded names the adder, place and time, with a match button` — для человека в основе №3: строка `<b>Тимур записал тебя на матч · 7 ноября</b>`, строка `Ты в основе, №3.`, строка времени и поля как в `personalMovement`, последняя строка `Не сможешь — открой матч и нажми «Не иду».`, кнопка `Открыть матч` с `startapp=e5`; для резерва — `Ты в резерве, №1.`
   - `EventSync.test.ts`: `an added player gets a private message, the group gets nothing new` — после `addMembers` и прогона будильника `FakeTg.sent` содержит одно личное сообщение записанному и ни одного сообщения-уведомления в группу.
-- [ ] **Step 2:** запустить эти три файла — новые тесты падают.
-- [ ] **Step 3: Реализация.** `mergeNotices` собирает `added` по `byUserId` (порядок первого появления), отбрасывает отменённый `cancelled`-ом набор как остальные. `personal.notice`: для каждого `p` с `tgId` — `deliver(p.tgId, \`pm:added:${p.signupId}\`, personalAdded(...))`; недоступность — без запасного сообщения в группу. `renderNotice` для `added` — `''`. Только `collecting` и `scheduled` матчи, как у `moves`.
-- [ ] **Step 4:** три файла — PASS.
-- [ ] **Step 5: Commit** `Запись участника другом: личное сообщение`.
+- [x] **Step 2:** запустить эти три файла — новые тесты падают.
+- [x] **Step 3: Реализация.** `mergeNotices` собирает `added` по `byUserId` (порядок первого появления), отбрасывает отменённый `cancelled`-ом набор как остальные. `personal.notice`: для каждого `p` с `tgId` — `deliver(p.tgId, \`pm:added:${p.signupId}\`, personalAdded(...))`; недоступность — без запасного сообщения в группу. `renderNotice` для `added` — `''`. Только `collecting` и `scheduled` матчи, как у `moves`.
+- [x] **Step 4:** три файла — PASS.
+- [x] **Step 5: Commit** `Запись участника другом: личное сообщение`.
 
 ### Task 3: API и DTO
 
@@ -95,14 +95,14 @@
 - Consumes: `addMembers` (Task 1).
 - Produces: `GET /api/events/:id/members` → `EventMemberDto[]` (активные участники группы матча без активной записи, по `displayName` `localeCompare(…, 'ru')`); `POST /api/events/:id/members` body `{ userIds: number[] }` (zod: 1–20 положительных целых, без повторов) → `AddMembersDto = { added: { userId: number; kind: 'main' | 'reserve'; position: number }[]; skipped: { userId: number; reason: 'already_signed_up' | 'not_found' | 'self' }[] }`; `409 { error: 'closed' }`; чужой матч — `404`.
 
-- [ ] **Step 1: Тесты** в `test/api/events.test.ts`:
+- [x] **Step 1: Тесты** в `test/api/events.test.ts`:
   - `a player lists groupmates not yet signed up and adds two of them` — список без себя-записанного и без уже записанных; `POST` с двумя id → `added` из двух; `GET /api/events/:id` показывает у них `addedByName` = имя игрока, `addedByUserId` = его id.
   - `adding validates the body and the match` — пустой массив и 21 id → `400`; отменённый матч → `409 closed`; матч чужой группы → `404`.
   - `an outsider in userIds is skipped as not_found`.
-- [ ] **Step 2:** `pnpm --filter @altynka/worker exec vitest run test/api/events.test.ts` — падают.
-- [ ] **Step 3: Реализация** маршрутов и `groupmatesToAdd` (один запрос с `NOT EXISTS` по активным `signups`, без списка id в параметрах).
-- [ ] **Step 4:** тесты — PASS; `pnpm typecheck` — без ошибок.
-- [ ] **Step 5: Commit** `Запись участника другом: API`.
+- [x] **Step 2:** `pnpm --filter @altynka/worker exec vitest run test/api/events.test.ts` — падают.
+- [x] **Step 3: Реализация** маршрутов и `groupmatesToAdd` (один запрос с `NOT EXISTS` по активным `signups`, без списка id в параметрах).
+- [x] **Step 4:** тесты — PASS; `pnpm typecheck` — без ошибок.
+- [x] **Step 5: Commit** `Запись участника другом: API`.
 
 ### Task 4: Мини-апп
 
@@ -116,18 +116,18 @@
 - Consumes: `GET/POST /api/events/:id/members`, `SignupDto.addedByName/addedByUserId` (Task 3).
 - Produces: `AddChoiceSheet({ onMembers, onFriend, onClose })`, `AddMembersSheet({ eventId, onClose, onAdded })`.
 
-- [ ] **Step 1: Тесты** `test/AddMembers.test.tsx`:
+- [x] **Step 1: Тесты** `test/AddMembers.test.tsx`:
   - `choosing «Участника группы» opens the picker` — в шторке «Кого добавить» две кнопки: «Участника группы», «Друга».
   - `the add button appears after the first pick and counts people` — нет кнопки «Добавить…» до отметки; после двух отметок — «Добавить 2 участников», после одной — «Добавить 1 участника»; строки — кнопки с `aria-pressed`.
   - `search filters by name, case-insensitive`.
   - `adding sends the picked ids in pick order, toasts and closes` — `api.send('POST', '/api/events/5/members', { userIds: [12, 10] })`; тост `Записали 2 участников`; для одного человека — `Айдос в основе, №8` / `Мест нет, Айдос в резерве №1`; если всех пропустили — `Айдос уже записан`; `409 closed` — `Запись уже закрыта`.
   - `the list says when nobody is left to add` — пустой ответ → текст `Все участники группы уже записаны`.
   - В `EventList`: строка с `addedByName` показывает `записал: Тимур`; у записавшего строка открывает действия с «Убрать из списка».
-- [ ] **Step 2:** `pnpm --filter @altynka/miniapp exec vitest run test/AddMembers.test.tsx` — падают.
-- [ ] **Step 3: Реализация** по макетам: `ActionSheet` с заголовком «Кого добавить» и `sheet-action` с шевроном; `AddMembersSheet` — `ActionSheet` «Записать участников», поле «Поиск», список строк-кнопок (Avatar, имя, `.pick-dot`/`.pick-dot.on` с галочкой), футер только при выборе. «Друга» открывает существующий `AddGuestSheet`. Блокировка повторного нажатия — как в `AddGuestSheet` (`locked` ref, «Записываем…»).
-- [ ] **Step 4: Playwright** `tests/ui/add-members.spec.ts` (импорт из `./fixtures`): тёмная и светлая тема, 320 и 390 px, имена без пробелов длиной 40 символов; отметить двух, кнопка видна в окне, axe без нарушений (`wcag2a`, `wcag2aa`, `wcag21aa`).
-- [ ] **Step 5:** `pnpm --filter @altynka/miniapp exec vitest run` и `pnpm exec playwright test tests/ui/add-members.spec.ts tests/ui/horizontal-scroll.spec.ts --project=chromium` — PASS.
-- [ ] **Step 6: Commit** `Запись участника другом: мини-апп`.
+- [x] **Step 2:** `pnpm --filter @altynka/miniapp exec vitest run test/AddMembers.test.tsx` — падают.
+- [x] **Step 3: Реализация** по макетам: `ActionSheet` с заголовком «Кого добавить» и `sheet-action` с шевроном; `AddMembersSheet` — `ActionSheet` «Записать участников», поле «Поиск», список строк-кнопок (Avatar, имя, `.pick-dot`/`.pick-dot.on` с галочкой), футер только при выборе. «Друга» открывает существующий `AddGuestSheet`. Блокировка повторного нажатия — как в `AddGuestSheet` (`locked` ref, «Записываем…»).
+- [x] **Step 4: Playwright** `tests/ui/add-members.spec.ts` (импорт из `./fixtures`): тёмная и светлая тема, 320 и 390 px, имена без пробелов длиной 40 символов; отметить двух, кнопка видна в окне, axe без нарушений (`wcag2a`, `wcag2aa`, `wcag21aa`).
+- [x] **Step 5:** `pnpm --filter @altynka/miniapp exec vitest run` и `pnpm exec playwright test tests/ui/add-members.spec.ts tests/ui/horizontal-scroll.spec.ts --project=chromium` — PASS.
+- [x] **Step 6: Commit** `Запись участника другом: мини-апп`.
 
 ### Task 5: Документы, проверки, выкладка
 
@@ -135,8 +135,8 @@
 - Modify: `apps/miniapp/public/privacy.html` (участники матча видят, кто кого записал; дата редакции — день релиза)
 - Modify: `README.md` (раздел о записи: «Добавить» → «Участника группы»)
 
-- [ ] **Step 1:** Тексты в `privacy.html` и README.
-- [ ] **Step 2:** `pnpm test`, `pnpm typecheck`, `pnpm test:ui` — всё зелёное.
-- [ ] **Step 3: Commit** `Запись участника другом: политика и README`.
-- [ ] **Step 4:** `pnpm release --staging` (миграция `0028` применяется скриптом до деплоя), проверка в тестовой группе: запись двух участников, личное сообщение, «Не иду» записанного, «Убрать» записавшим.
-- [ ] **Step 5:** после согласия пользователя — PR, слияние, `pnpm backup`, `pnpm release`; `deployment.md` в папке изменения.
+- [x] **Step 1:** Тексты в `privacy.html` и README.
+- [x] **Step 2:** `pnpm test`, `pnpm typecheck`, `pnpm test:ui` — всё зелёное.
+- [x] **Step 3: Commit** `Запись участника другом: политика и README`.
+- [x] **Step 4:** `pnpm release --staging` (миграция `0028` применяется скриптом до деплоя), проверка в тестовой группе: запись двух участников, личное сообщение, «Не иду» записанного, «Убрать» записавшим.
+- [x] **Step 5:** после согласия пользователя — PR, слияние, `pnpm backup`, `pnpm release`; `deployment.md` в папке изменения.
