@@ -42,7 +42,7 @@ body:has(.nav-shell) .match-screen:has(.match-action), body:has(.nav-shell) .scr
 .match-detail-note { margin-top: 6px; overflow-wrap: anywhere; }
 .match-guest { display: block; font-size: 12px; line-height: 1.4; }
 /* The whole row is the tap target (the button's ::after covers it), so the name button needs no 44px height of its own: with it a guest's «друг:» line stretched the row. */
-.person .name > :is(.player-row-button, .player-profile-link) { min-height: 0; padding-block: 0; }
+.person .name > :is(.player-row-button, .player-profile-link) { min-height: 0; padding: 0; }
 .match-empty-row { padding-block: 16px; }
 .match-screen .person .name { font-size: 15px; }
 .match-action { position: fixed; z-index: 6; left: calc(20px + var(--safe-left)); right: calc(20px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); display: flex; justify-content: center; pointer-events: none; }
