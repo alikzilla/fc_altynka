@@ -22,7 +22,7 @@
 ## 5. Проверки и выкладка
 
 - [x] 5.1 `pnpm test`, `pnpm typecheck`, `pnpm test:ui` зелёные.
-- [ ] 5.2 `pnpm release --staging`, проверка в тестовом боте; затем `pnpm release` из `main` с зелёным CI, запись `deployment.md` в папке изменения.
+- [x] 5.2 `pnpm release --staging`, проверка в тестовом боте; затем `pnpm release` из `main` с зелёным CI, запись `deployment.md` в папке изменения.
 
 ## Workflow follow-up
 
