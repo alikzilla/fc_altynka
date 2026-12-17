@@ -158,6 +158,15 @@
 .match-award-hero .match-award-label svg { width: 15px; height: 15px; fill: currentColor; stroke-width: 1.4; }
 .match-award-hero .match-award-winners { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 .match-award-hero .match-award-votes { color: #eadfc4; }
+/* Ближайшие к MVP: строки под победителем внутри золотой карточки. */
+.match-award-hero.has-podium { flex-direction: column; align-items: stretch; gap: 12px; }
+.match-award-hero-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.match-award-podium { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 0 0; border-top: 1px solid #f6e3a140; list-style: none; }
+.match-award-podium li { display: grid; grid-template-columns: 14px 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
+.match-award-place { color: #f6e3a1; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.match-award-podium .avatar { width: 28px; height: 28px; font-size: 11px; background: #ffffff1a; color: #fbf7ef; }
+.match-award-contender { min-width: 0; color: #fbf7ef; font-size: 15px; font-weight: 550; text-decoration: none; overflow-wrap: break-word; hyphens: auto; }
+.match-award-points { color: #eadfc4; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .match-award-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .match-award-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 12px; border-radius: 18px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .match-award-tile.empty { opacity: .7; }

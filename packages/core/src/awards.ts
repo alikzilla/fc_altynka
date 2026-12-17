@@ -12,6 +12,8 @@ export const MIN_AWARD_VOTES = 2;
  */
 export const MVP_PLACE_POINTS = [15, 12, 10] as const;
 export const MVP_PLACES = MVP_PLACE_POINTS.length;
+/** Сколько человек в тройке итогов MVP вместе с победителями. */
+export const MVP_PODIUM = 3;
 export const pointsWord = (n: number): string => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
 
 export const AWARD_LABEL: Record<AwardKey, string> = {
@@ -35,10 +37,23 @@ export const AWARD_QUESTION: Record<AwardKey, string> = {
 export type AwardPicks = Partial<Record<Exclude<AwardKey, 'mvp'>, number>> & { mvp?: number | number[] };
 /** Сколько голосующих поставили игрока на это место (`place` с 1; у наград по позициям место всегда 1). */
 export interface AwardTally { award: AwardKey; userId: number; votes: number; place?: number }
-/** `votes` — сколько голосующих назвали победителя; `points` — его очки за места (только у MVP). */
-export type AwardResult = { winners: number[]; votes: number; points?: number } | null;
+/**
+ * Ближайший к MVP игрок, его очки и место (как в спорте: при MVP на двоих следующий — третий, полностью равные
+ * делят место); сколько человек его назвали, наружу не уходит.
+ */
+export interface MvpContender { userId: number; points: number; place: number }
+/**
+ * `votes` — сколько голосующих назвали победителя; `points` — его очки за места (только у MVP);
+ * `contenders` — у MVP следующие за победителями до трёх человек в тройке (равные последнему входят все).
+ */
+export type AwardResult = { winners: number[]; votes: number; points?: number; contenders?: MvpContender[] } | null;
 export type MatchAwardResults = Record<AwardKey, AwardResult>;
-export type MatchAwardsDto = Record<AwardKey, { winners: { userId: number; name: string; photoUrl?: string | null }[]; votes: number; points?: number } | null>;
+export interface AwardPersonDto { userId: number; name: string; photoUrl?: string | null }
+export type MatchAwardsDto = Record<AwardKey, {
+  winners: AwardPersonDto[]; votes: number; points?: number;
+  /** Только у MVP: ближайшие претенденты по порядку, с очками. */
+  contenders?: (AwardPersonDto & { points: number; place: number })[];
+} | null>;
 
 /** Бюллетень MVP по местам; старый ответ с одним числом — это первое место. */
 export const mvpBallot = (picks: AwardPicks | undefined): number[] =>
@@ -81,7 +96,13 @@ export function awardWinners(tallies: readonly AwardTally[], averages: ReadonlyM
     const winners = ranked.filter(id => compare(id, ranked[0]) === 0);
     const leader = players.get(ranked[0])!;
     if (leader.votes < MIN_AWARD_VOTES) continue;
-    result[award] = { winners, votes: leader.votes, ...award === 'mvp' ? { points: leader.points } : {} };
+    if (award !== 'mvp') { result[award] = { winners, votes: leader.votes }; continue; }
+    // Тройка: следующие за победителями, пока не наберётся MVP_PODIUM; кто полностью равен последнему — тоже.
+    const rest = ranked.slice(winners.length), slots = Math.max(0, MVP_PODIUM - winners.length);
+    const cut = rest[Math.min(slots, rest.length) - 1];
+    const contenders = cut === undefined ? [] : rest.filter((id, i) => i < slots || compare(id, cut) === 0)
+      .map(userId => ({ userId, points: players.get(userId)!.points, place: 1 + ranked.filter(other => compare(other, userId) < 0).length }));
+    result[award] = { winners, votes: leader.votes, points: leader.points, ...contenders.length ? { contenders } : {} };
   }
   return result;
 }

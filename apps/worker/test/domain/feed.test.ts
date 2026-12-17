@@ -177,7 +177,8 @@ test('the ceremony is posted once after voting closes and replaces the best-rate
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 4)) {
     const scores = [{ userId: w.people[0].id, score: 9 }, { userId: w.people[4].id, score: 6 }];
-    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: w.people[0].id, goalkeeper: w.people[4].id } })).toBe('ok');
+    // The MVP ballot also names a runner-up: the results carry a contender, the ceremony must not.
+    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: [w.people[0].id, w.people[4].id], goalkeeper: w.people[4].id } })).toBe('ok');
   }
   expect(await kinds(w)).not.toContain('ceremony');
   w.d.now += 73 * 3_600_000;
@@ -187,6 +188,9 @@ test('the ceremony is posted once after voting closes and replaces the best-rate
   expect(post.ceremony!.map(c => [c.award, c.userId, c.votes])).toEqual([['mvp', w.people[0].id, 3], ['goalkeeper', w.people[4].id, 3]]);
   expect(post.ceremony![0]).toMatchObject({ name: 'Игрок 0', photoUrl: null, stats: { goals: 3, games: 2, wins: 2, assists: 0 }, sharedWith: [] });
   expect(post.ceremony![0].text).toContain('Игрок 0');
+  const [stored] = await w.d.db.select({ payloadJson: feedPosts.payloadJson }).from(feedPosts).where(eq(feedPosts.id, post.id));
+  expect(stored.payloadJson).not.toContain('contenders');
+  expect(post.ceremony!.some(c => 'contenders' in c)).toBe(false);
   const after = await kinds(w);
   expect(after.filter(k => k === 'ceremony')).toHaveLength(1);
   expect(after).not.toContain('top_rated');

@@ -16,7 +16,7 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await expect(page.getByRole('heading', { name: 'Лента' })).toBeVisible();
   await sheet(page, page.getByRole('button', { name: /герой матча/ }), 'Профиль игрока');
   await close(page);
-  for (const path of ['/matches', '/matches?view=past', '/notifications', '/profile', '/profile/settings/name', '/profile/settings/payment', '/profile/settings/football', '/players', '/players/2', '/stats', '/venues', '/event/2', '/event/2?tab=teams', '/event/3?tab=bill', '/event/4?tab=bill', '/event/4/review'])
+  for (const path of ['/matches', '/matches?view=past', '/notifications', '/profile', '/profile/settings/name', '/profile/settings/payment', '/profile/settings/football', '/players', '/players/2', '/stats', '/venues', '/event/2', '/event/2?tab=teams', '/event/3?tab=bill', '/event/4?tab=bill', '/event/4/review', '/event/5/review'])
     await visit(page, path);
   await visit(page, '/stats');
   await page.getByRole('button', { name: 'Химия' }).click();

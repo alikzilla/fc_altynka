@@ -41,6 +41,13 @@ const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString(
 const review = { state: 'open', canFinish: false, canClose: true, completedAt: now, closesAt: now + 72 * 3600000, serverNow: now, gameScore: null, ownSubmission: null, awards: null,
   participants: main.filter(s => s.userId !== null).map(s => ({ userId: s.userId, name: s.name, photoUrl: null, score: null, voted: s.id % 2 === 0, stats: { games: 99, goals: 99, assists: 99, wins: 99, draws: 9, losses: 9, assistsTracked: true } })) };
 
+/** Closed vote: a shared MVP would leave one runner-up, so here one MVP and two runners-up with the longest names. */
+const person = (i: number) => ({ userId: i, name: name(i), photoUrl: null });
+const closedReview = { ...review, state: 'closed', closesAt: now - 3600000, canClose: false, gameScore: 9.9,
+  participants: review.participants.map(p => ({ ...p, score: 9.9 })),
+  awards: { mvp: { winners: [person(2)], votes: 999, points: 9999, contenders: [{ ...person(3), points: 9990, place: 2 }, { ...person(4), points: 9980, place: 3 }] },
+    forward: { winners: [person(2), person(3)], votes: 999 }, midfielder: null, defender: { winners: [person(4)], votes: 999 }, goalkeeper: null } };
+
 function me(role: 'admin' | 'player', theme: string) {
   return { userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
     notifications: { enabled: true, available: false }, rating: { value: 9.9, initial: 5, matchesCount: 99, selfAssessment: { teamwork: 7, dribbling: 6, technique: 7, shooting: 5, stamina: 7, physical: 6, passing: 8, defending: 6 } },
@@ -86,6 +93,7 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
         duels: [{ players: [4, 5], wins: [9999, 9999], draws: 999, meetings: 999, games: 9999 }] };
       return json({ people: [1, 2, 3, 4, 5].map(i => ({ userId: i, displayName: name(i), photoUrl: null })), all: boards, groups: [group, other].map(community => ({ community, boards })) });
     }
+    if (path === '/api/events/5/review') return json(closedReview);
     if (/^\/api\/events\/\d+\/review$/.test(path)) return json(review);
     if (/^\/api\/bills\/\d+\/reminder-status$/.test(path)) return json({ report: null });
     const id = Number(path.split('/')[3]);

@@ -188,6 +188,31 @@ test('closed match: the MVP in a gold hero card, positions as four tiles', async
   expect(within(tiles[2] as HTMLElement).getByRole('link', { name: 'Санжар' })).toHaveAttribute('href', '/players/14');
 });
 
+test('the two runners-up sit under the MVP with their place and points only', async () => {
+  const who = (userId: number, name: string) => ({ userId, name, photoUrl: null });
+  (api.get as Mock).mockResolvedValue({ ...openReview, state: 'closed', closesAt: 2, awards: {
+    mvp: { winners: [who(12, 'Арман')], votes: 4, points: 45, contenders: [{ ...who(13, 'Ерлан'), points: 36, place: 2 }, { ...who(14, 'Санжар'), points: 25, place: 3 }] },
+    forward: null, midfielder: null, defender: null, goalkeeper: null } });
+  renderWithApp(<MatchReview eventId={8} />, { me: player });
+  const block = (await screen.findByRole('heading', { name: 'Награды матча' })).closest('section')!;
+  const podium = within(block as HTMLElement).getByRole('list', { name: 'Ближайшие претенденты' });
+  const rows = within(podium).getAllByRole('listitem');
+  expect(rows.map(row => row.textContent)).toEqual(['2ЕЕрлан36 очков', '3ССанжар25 очков']);
+  expect(within(rows[0]).getByLabelText('2 место')).toBeInTheDocument();
+  expect(within(rows[1]).getByRole('link', { name: 'Санжар' })).toHaveAttribute('href', '/players/14');
+  expect(block.querySelector('.match-award-hero')!.textContent).toContain('45 очков · 4 голоса');
+  expect(podium.textContent).not.toContain('голос');
+});
+
+test('an MVP alone keeps the card without the podium', async () => {
+  (api.get as Mock).mockResolvedValue({ ...openReview, state: 'closed', closesAt: 2, awards: {
+    mvp: { winners: [{ userId: 12, name: 'Арман', photoUrl: null }], votes: 2, points: 30 }, forward: null, midfielder: null, defender: null, goalkeeper: null } });
+  renderWithApp(<MatchReview eventId={8} />, { me: player });
+  const block = (await screen.findByRole('heading', { name: 'Награды матча' })).closest('section')!;
+  expect(block.querySelector('.match-award-hero.has-podium')).toBeNull();
+  expect(within(block as HTMLElement).queryByRole('list', { name: 'Ближайшие претенденты' })).toBeNull();
+});
+
 test('without an MVP the hero card says so', async () => {
   (api.get as Mock).mockResolvedValue({ ...openReview, state: 'closed', closesAt: 2, awards: {
     mvp: null, forward: { winners: [{ userId: 12, name: 'Арман', photoUrl: null }], votes: 2 }, midfielder: null, defender: null, goalkeeper: null } });

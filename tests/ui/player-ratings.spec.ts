@@ -35,7 +35,7 @@ async function mockApp(page: Page, options: { theme?: string; fresh?: boolean; c
       ...(options.stats ? { stats: { games: 6, goals: p.userId === 2 ? 3 : 0, assists: p.userId === 2 ? 2 : p.userId === 3 ? 1 : 0, wins: 4, draws: 1, losses: 1, assistsTracked: true } } : {}) })),
     ...(options.late ? { canAddAwards: !awardsSent } : {}),
     ownSubmission: options.late ? { scores: [{ userId: 2, score: 8 }, { userId: 3, score: 6 }], gameScore: 8, skipped: false } : null,
-    awards: options.closed ? { mvp: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }], votes: 2 }, forward: null, midfielder: null,
+    awards: options.closed ? { mvp: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }], votes: 2, points: 27, contenders: [{ userId: 3, name: 'Руслан', photoUrl: null, points: 22, place: 2 }, { userId: 1, name: 'Данияр', photoUrl: null, points: 10, place: 3 }] }, forward: null, midfielder: null,
       defender: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }, { userId: 3, name: 'Руслан', photoUrl: null }], votes: 2 }, goalkeeper: null } : null });
   const me = () => ({ userId: 1, displayName: 'Данияр', role: 'organizer', kaspiPhone: '+77071234567', profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', theme: options.theme ?? 'dark', rating: assessed ? { ...rating, selfAssessment: savedSkills } : { value: 5, initial: 5, selfAssessment: null, matchesCount: 0 }, community: { id: 1, title: 'FC Altynka' } });
   const match = () => ({ id: 1, date: '2026-11-05', status: 'playing', startTime: '20:00', durationHours: 1, place: 'Шанырак', limit: 10, mainCount: 2, reserveCount: 1, my: 'main', comment: null, main: people.slice(0, 2).map(p => ({ id: p.userId, seq: p.userId, name: p.displayName, userId: p.userId, guestOfName: null, invitedByUserId: null, level: p.rating.value })), reserve: [{ id: 3, seq: 3, name: 'Руслан', userId: 3, guestOfName: null, invitedByUserId: null }], teams: null, bill: null, review: review() });
@@ -173,19 +173,20 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   await expect(page.getByRole('heading', { name: 'Спасибо, оценки отправлены', exact: true })).toBeVisible();
 });
 
-test('closed results display aggregate scores and insufficient data without vote authors', async ({ page }) => {
+for (const theme of ['dark', 'light']) test(`closed results display aggregate scores and insufficient data without vote authors (${theme})`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await mockApp(page, { closed: true });
+  await mockApp(page, { closed: true, theme });
   await page.goto('/event/1/review');
   await expect(page.getByText('Недостаточно оценок', { exact: true })).toBeVisible();
   const awards = page.getByRole('region', { name: 'Награды матча' });
   await expect(awards.locator('.match-award-hero')).toContainText('MVP матча');
-  await expect(awards.locator('.match-award-hero')).toContainText('Арман2 голоса');
-  await expect(awards.getByRole('listitem')).toHaveText(['НападающийНедостаточно голосов', 'ПолузащитникНедостаточно голосов', 'ЗащитникАрман и Руслан2 голоса', 'ВратарьНедостаточно голосов']);
+  await expect(awards.locator('.match-award-hero-main')).toContainText('Арман27 очков · 2 голоса');
+  await expect(awards.getByRole('list', { name: 'Ближайшие претенденты' }).getByRole('listitem')).toHaveText(['2РРуслан22 очка', '3ДДанияр10 очков']);
+  await expect(awards.locator('.match-award-tile')).toHaveText(['НападающийНедостаточно голосов', 'ПолузащитникНедостаточно голосов', 'ЗащитникАрман и Руслан2 голоса', 'ВратарьНедостаточно голосов']);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await expect(page.getByRole('button', { name: 'Отправить оценки', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: 'artifacts/ratings/closed-dark-320.png', fullPage: true });
+  await page.screenshot({ path: `artifacts/ratings/closed-${theme}-320.png`, fullPage: true });
 });
 
 test('questionnaire slider follows a reversible drag and Next stays at the bottom without a dock', async ({ page }) => {
