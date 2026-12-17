@@ -91,7 +91,7 @@ describe('MVP ballot', () => {
     const closed = await matchReview(db(), ev, a, false, NOW + HOUR);
     // The two runners-up come with names and points, but not with how many named them.
     expect(closed.awards?.mvp).toEqual({ winners: [{ userId: d, name: 'P3', photoUrl: null }], votes: 3, points: 36,
-      contenders: [{ userId: b, name: 'P2', photoUrl: null, points: 30 }, { userId: e, name: 'P4', photoUrl: null, points: 15 }] });
+      contenders: [{ userId: b, name: 'P2', photoUrl: null, points: 30, place: 2 }, { userId: e, name: 'P4', photoUrl: null, points: 15, place: 3 }] });
     expect((await matchReview(db(), ev, a, false, NOW)).awards).toBeNull();
   });
 });

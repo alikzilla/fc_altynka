@@ -17,20 +17,34 @@ const votes = (award: NonNullable<Award>) => <span className="match-award-votes"
   {award.points !== undefined && `${pointsWord(award.points)} · `}{award.votes} {plural(award.votes, 'голос', 'голоса', 'голосов')}
 </span>;
 
+/** Ближайшие к MVP: место, имя и очки; сколько человек их назвали, в приложение не приходит. */
+function Contenders({ mvp }: { mvp: NonNullable<Award> }) {
+  return <ol className="match-award-podium" aria-label="Ближайшие претенденты">{mvp.contenders!.map(person =>
+    <li key={person.userId}>
+      <span className="match-award-place" aria-label={`${person.place} место`}>{person.place}</span>
+      <Avatar name={person.name} photoUrl={person.photoUrl} />
+      <Link className="match-award-contender" href={`/players/${person.userId}`}>{person.name}</Link>
+      <span className="match-award-points">{pointsWord(person.points)}</span>
+    </li>)}</ol>;
+}
+
 /**
- * Winners of a closed vote: the MVP in a gold card, the four positions as tiles below.
- * Only the winner's own count is shown; the full split never reaches the app.
+ * Winners of a closed vote: the MVP in a gold card with the two runners-up, the four positions as tiles below.
+ * Winners show their own count; runners-up only their points; the full split never reaches the app.
  */
 export function MatchAwards({ awards }: { awards: MatchAwardsDto }) {
   const mvp = awards.mvp;
   return <section className="card match-awards" aria-labelledby="match-awards-title">
     <h2 id="match-awards-title">Награды матча</h2>
-    <div className={`match-award-hero${mvp ? '' : ' empty'}`}>
-      {mvp && <span className="match-award-faces" aria-hidden="true">{mvp.winners.slice(0, 3).map(p => <Avatar key={p.userId} name={p.name} photoUrl={p.photoUrl} />)}</span>}
-      <span className="match-award-hero-copy">
-        <span className="match-award-label"><Icon name="crown" />{AWARD_SHORT_LABEL.mvp}</span>
-        {mvp ? <><Winners award={mvp} />{votes(mvp)}</> : <span className="match-award-none">Недостаточно голосов</span>}
-      </span>
+    <div className={`match-award-hero${mvp ? '' : ' empty'}${mvp?.contenders?.length ? ' has-podium' : ''}`}>
+      <div className="match-award-hero-main">
+        {mvp && <span className="match-award-faces" aria-hidden="true">{mvp.winners.slice(0, 3).map(p => <Avatar key={p.userId} name={p.name} photoUrl={p.photoUrl} />)}</span>}
+        <span className="match-award-hero-copy">
+          <span className="match-award-label"><Icon name="crown" />{AWARD_SHORT_LABEL.mvp}</span>
+          {mvp ? <><Winners award={mvp} />{votes(mvp)}</> : <span className="match-award-none">Недостаточно голосов</span>}
+        </span>
+      </div>
+      {mvp?.contenders?.length ? <Contenders mvp={mvp} /> : null}
     </div>
     <ul className="match-award-tiles">{AWARDS.filter(key => key !== 'mvp').map(key => {
       const award = awards[key];

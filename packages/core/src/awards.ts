@@ -37,8 +37,11 @@ export const AWARD_QUESTION: Record<AwardKey, string> = {
 export type AwardPicks = Partial<Record<Exclude<AwardKey, 'mvp'>, number>> & { mvp?: number | number[] };
 /** Сколько голосующих поставили игрока на это место (`place` с 1; у наград по позициям место всегда 1). */
 export interface AwardTally { award: AwardKey; userId: number; votes: number; place?: number }
-/** Ближайший к MVP игрок и его очки; сколько человек его назвали, наружу не уходит. */
-export interface MvpContender { userId: number; points: number }
+/**
+ * Ближайший к MVP игрок, его очки и место (как в спорте: при MVP на двоих следующий — третий, полностью равные
+ * делят место); сколько человек его назвали, наружу не уходит.
+ */
+export interface MvpContender { userId: number; points: number; place: number }
 /**
  * `votes` — сколько голосующих назвали победителя; `points` — его очки за места (только у MVP);
  * `contenders` — у MVP следующие за победителями до трёх человек в тройке (равные последнему входят все).
@@ -49,7 +52,7 @@ export interface AwardPersonDto { userId: number; name: string; photoUrl?: strin
 export type MatchAwardsDto = Record<AwardKey, {
   winners: AwardPersonDto[]; votes: number; points?: number;
   /** Только у MVP: ближайшие претенденты по порядку, с очками. */
-  contenders?: (AwardPersonDto & { points: number })[];
+  contenders?: (AwardPersonDto & { points: number; place: number })[];
 } | null>;
 
 /** Бюллетень MVP по местам; старый ответ с одним числом — это первое место. */
@@ -98,7 +101,7 @@ export function awardWinners(tallies: readonly AwardTally[], averages: ReadonlyM
     const rest = ranked.slice(winners.length), slots = Math.max(0, MVP_PODIUM - winners.length);
     const cut = rest[Math.min(slots, rest.length) - 1];
     const contenders = cut === undefined ? [] : rest.filter((id, i) => i < slots || compare(id, cut) === 0)
-      .map(userId => ({ userId, points: players.get(userId)!.points }));
+      .map(userId => ({ userId, points: players.get(userId)!.points, place: 1 + ranked.filter(other => compare(other, userId) < 0).length }));
     result[award] = { winners, votes: leader.votes, points: leader.points, ...contenders.length ? { contenders } : {} };
   }
   return result;

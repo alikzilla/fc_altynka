@@ -9,7 +9,7 @@ import { close, longWorld, sheet, visit } from './long-world';
  * MONO_SHOTS=1 сохраняет снимки в artifacts/ui/mono для ручного просмотра.
  */
 const THEMES = ['black', 'white'] as const;
-const PLAYER = ['/', '/matches', '/notifications', '/profile', '/profile/settings/payment', '/players', '/players/2', '/stats', '/venues', '/event/2', '/event/2?tab=teams', '/event/3?tab=bill', '/event/4/review'];
+const PLAYER = ['/', '/matches', '/notifications', '/profile', '/profile/settings/payment', '/players', '/players/2', '/stats', '/venues', '/event/2', '/event/2?tab=teams', '/event/3?tab=bill', '/event/4/review', '/event/5/review'];
 const ORGANIZER = ['/new', '/event/1', '/event/3?tab=bill'];
 
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);

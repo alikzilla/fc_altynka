@@ -165,7 +165,7 @@ export async function matchReview(db: Db, ev: EventRow, userId: number, manage: 
     const person = (userId: number) => ({ userId, name: nameOf.get(userId) ?? 'Игрок', photoUrl: people.get(userId)?.photoUrl ?? null });
     return [key, result && { votes: result.votes, ...result.points === undefined ? {} : { points: result.points }, winners: result.winners.map(person),
       // Only the points of the runners-up: how many named them stays on the server.
-      ...result.contenders ? { contenders: result.contenders.map(c => ({ ...person(c.userId), points: c.points })) } : {} }];
+      ...result.contenders ? { contenders: result.contenders.map(c => ({ ...person(c.userId), points: c.points, place: c.place })) } : {} }];
   })) as MatchAwardsDto : null;
   const voted = new Map(voters.map(v => [v.userId, passedAwardStep(v)]));
   const progress = manage && !closed;
