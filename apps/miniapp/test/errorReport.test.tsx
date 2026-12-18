@@ -38,6 +38,7 @@ test('network trouble, cancelled requests and expected server answers are not bu
   expect(isNoise(new DOMException('aborted', 'AbortError'))).toBe(true);
   expect(isNoise(new ApiError(409, 'stale'))).toBe(true);
   expect(isNoise('ResizeObserver loop completed with undelivered notifications.')).toBe(true);
+  expect(isNoise(new DOMException('Skipping view transition because viewport size changed.', 'InvalidStateError'))).toBe(true);
   expect(isNoise(new ApiError(500, 'internal'))).toBe(false);
   expect(isNoise(new TypeError('x is undefined'))).toBe(false);
   reportClientError(new TypeError('Failed to fetch'), 'rejection');
