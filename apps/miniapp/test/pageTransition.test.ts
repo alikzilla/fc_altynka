@@ -66,3 +66,22 @@ describe('aroundNav scroll memory', () => {
     expect(consumeScrollTarget('/matches')).toBe(0);
   });
 });
+
+describe('skipped view transition', () => {
+  afterEach(() => {
+    delete (document as { startViewTransition?: unknown }).startViewTransition;
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('still changes the screen and handles the rejection when the browser skips the animation', () => {
+    const ready = Promise.reject(new DOMException('Skipping view transition because viewport size changed.', 'InvalidStateError'));
+    const handled = vi.spyOn(ready, 'catch');
+    Object.assign(document, {
+      startViewTransition: (update: () => void) => { update(); return { finished: Promise.resolve(), ready }; },
+    });
+    window.history.replaceState(null, '', '/matches');
+    aroundNav(path => window.history.pushState(null, '', String(path)), '/event/5', undefined);
+    expect(window.location.pathname).toBe('/event/5');
+    expect(handled).toHaveBeenCalled();
+  });
+});
