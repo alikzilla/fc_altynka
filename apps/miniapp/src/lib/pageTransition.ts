@@ -46,7 +46,8 @@ export function consumeScrollTarget(path: string): number {
   return top;
 }
 
-type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+type ViewTransition = { finished: Promise<void>; ready?: Promise<void> };
+type TransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransition };
 type TransitionKind = NavKind | 'tab-forward' | 'tab-back';
 let running = 0;
 
@@ -64,10 +65,14 @@ function transition(kind: TransitionKind, update: () => void, beforeCapture?: ()
   root.dataset.nav = kind;
   const done = () => { if (running === id) delete root.dataset.nav; };
   try {
-    doc.startViewTransition(() => {
+    const vt = doc.startViewTransition(() => {
       flushSync(update);
       beforeCapture?.();
-    }).finished.then(done, done);
+    });
+    vt.finished.then(done, done);
+    // `ready` отклоняется, когда браузер пропускает анимацию (сменился размер окна, ушла вкладка, новый переход).
+    // Экран при этом всё равно обновляется, а ошибку из update по-прежнему отклоняет `updateCallbackDone`.
+    vt.ready?.catch(() => {});
   } catch {
     done();
     update();

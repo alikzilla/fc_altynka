@@ -18,7 +18,7 @@ export function isNoise(error: unknown): boolean {
   if (error instanceof ApiError) return error.status < 500;
   if (error instanceof DOMException && error.name === 'AbortError') return true;
   const text = messageOf(error);
-  return /Failed to fetch|Load failed|NetworkError|ResizeObserver loop|^Script error\.?$/i.test(text);
+  return /Failed to fetch|Load failed|NetworkError|ResizeObserver loop|Skipping view transition|^Script error\.?$/i.test(text);
 }
 
 /** Ленивый экран не загрузился: обычно это старая вкладка после деплоя, лечится перезагрузкой. */
