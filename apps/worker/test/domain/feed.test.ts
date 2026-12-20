@@ -12,6 +12,9 @@ import { gameFixture } from './gameFixture';
 type World = Awaited<ReturnType<typeof gameFixture>>;
 const feed = async (w: World) => (await listFeed(w.d, [w.community], w.actorId)).posts;
 const kinds = async (w: World) => (await feed(w)).map(p => p.kind).sort();
+/** A full MVP ballot: the given players first, then the other players, never the voter; three places of four candidates. */
+const fullBallot = (w: World, voterId: number, ...first: number[]) =>
+  [...first, ...w.people.map(p => p.id).filter(id => id !== voterId && !first.includes(id))].slice(0, 3);
 
 async function play(w: World) {
   await startGameSession(w.d, w.eventId, w.actorId, { requestId: 'start', expectedRevision: 0 });
@@ -177,8 +180,8 @@ test('the ceremony is posted once after voting closes and replaces the best-rate
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 4)) {
     const scores = [{ userId: w.people[0].id, score: 9 }, { userId: w.people[4].id, score: 6 }];
-    // The MVP ballot also names a runner-up: the results carry a contender, the ceremony must not.
-    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: [w.people[0].id, w.people[4].id], goalkeeper: w.people[4].id } })).toBe('ok');
+    // The MVP ballot also names runners-up: the results carry contenders, the ceremony must not.
+    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id, w.people[4].id), goalkeeper: w.people[4].id } })).toBe('ok');
   }
   expect(await kinds(w)).not.toContain('ceremony');
   w.d.now += 73 * 3_600_000;
@@ -218,9 +221,9 @@ test('a match where no award reached two votes is not picked up for publishing a
   const w = await gameFixture(2);
   await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
-  // Three voters, three different MVPs: votes exist, nobody wins.
+  // Three voters, three different defenders: votes exist, nobody wins. (A full MVP ballot from three voters always finds a winner.)
   for (const [i, voter] of w.people.slice(1, 4).entries()) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[[0, 4, 1][i]].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { defender: w.people[[0, 4, 1][i]].id } })).toBe('ok');
   }
   w.d.now += 73 * 3_600_000;
   expect(await awardsToPublish(w.d, [w.community.id])).toEqual([]);
@@ -246,7 +249,7 @@ test('a match that already has an old awards post never gets a ceremony', async 
   await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 4)) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[0].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id) } })).toBe('ok');
   }
   await w.d.db.insert(feedPosts).values({ communityId: w.community.id, eventId: w.eventId, kind: 'awards', slot: 'awards', variant: 0, position: 0, text: 'MVP матча: Игрок 0.', createdAt: w.d.now });
   w.d.now += 73 * 3_600_000;
@@ -261,7 +264,7 @@ test('the ceremony survives a correction of the match result unchanged', async (
   const gameId = await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 3)) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[0].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id) } })).toBe('ok');
   }
   w.d.now += 73 * 3_600_000;
   const before = (await feed(w)).find(p => p.kind === 'ceremony')!;

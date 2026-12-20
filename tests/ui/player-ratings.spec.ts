@@ -151,8 +151,11 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   await expect(reviewSheet.getByRole('checkbox', { name: /Данияр/ })).toHaveCount(0);
   await expect(reviewSheet.getByRole('checkbox', { name: /Арман/ })).toBeVisible();
   await expect(reviewSheet.getByText('твоя оценка 8', { exact: true })).toBeVisible();
-  await expect(reviewSheet.getByRole('button', { name: 'Далее', exact: true })).toBeDisabled();
+  // Two candidates besides the voter: the MVP ballot is full when both are placed.
+  await expect(reviewSheet.getByRole('button', { name: 'Выбрано 0 из 2', exact: true })).toBeDisabled();
   await reviewSheet.getByRole('checkbox', { name: /Арман/ }).check();
+  await expect(reviewSheet.getByRole('button', { name: 'Выбрано 1 из 2', exact: true })).toBeDisabled();
+  await reviewSheet.getByRole('checkbox', { name: /Руслан/ }).check();
   await reviewSheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await reviewSheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/ratings/award-step-dark-390.png', fullPage: true });
@@ -169,7 +172,7 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/review'));
   await page.getByRole('button', { name: 'Отправить оценки', exact: true }).click();
-  expect((await sent).postDataJSON()).toEqual({ scores: [{ userId: 2, score: 8 }], gameScore: 9, skipped: false, awards: { mvp: 2 } });
+  expect((await sent).postDataJSON()).toEqual({ scores: [{ userId: 2, score: 8 }], gameScore: 9, skipped: false, awards: { mvp: [2, 3] } });
   await expect(page.getByRole('heading', { name: 'Спасибо, оценки отправлены', exact: true })).toBeVisible();
 });
 
@@ -382,6 +385,7 @@ for (const theme of ['dark', 'light']) test(`late award steps show match stats a
   await expect(sheet.getByRole('checkbox', { name: /Арман/ }).locator('xpath=ancestor::label')).toContainText('3 гола · 2 паса');
   await expect(sheet.getByRole('checkbox', { name: /Руслан/ }).locator('xpath=ancestor::label')).toContainText('1 пас');
   await sheet.getByRole('checkbox', { name: /Арман/ }).check();
+  await sheet.getByRole('checkbox', { name: /Руслан/ }).check();
   await sheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: `artifacts/ratings/late-awards-step-${theme}-360.png` });
@@ -394,7 +398,7 @@ for (const theme of ['dark', 'light']) test(`late award steps show match stats a
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/review/awards'));
   await sheet.getByRole('button', { name: 'Отправить награды', exact: true }).click();
-  expect((await sent).postDataJSON()).toEqual({ awards: { mvp: 2 } });
+  expect((await sent).postDataJSON()).toEqual({ awards: { mvp: [2, 3] } });
   await expect(page.getByRole('heading', { name: 'Спасибо, оценки отправлены', exact: true })).toBeVisible();
 });
 
