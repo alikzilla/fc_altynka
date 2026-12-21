@@ -71,28 +71,38 @@ test('five award steps follow the players, show the ratings just given and are s
   const dialog = await openRater(trioReview);
   await rate(dialog, 'Арман', 8); await rate(dialog, 'Ерлан', 9);
   expect(await within(dialog).findByRole('heading', { name: 'MVP матча' })).toBeInTheDocument();
-  expect(within(dialog.querySelector<HTMLElement>('.review-step')!).getByText('Кто лучшие игроки матча? Выбери до трёх по порядку.')).toBeInTheDocument();
+  expect(within(dialog.querySelector<HTMLElement>('.review-step')!).getByText('Кто лучшие игроки матча? Расставь обоих по местам.')).toBeInTheDocument();
   expect(within(dialog).getByText('3 из 8')).toBeInTheDocument();
   expect(within(dialog).queryByRole('checkbox', { name: /Игрок/ })).toBeNull();
   expect(within(dialog).getByRole('checkbox', { name: /Ерлан/ }).closest('label')).toHaveTextContent('твоя оценка 9');
-  expect(within(dialog).getByRole('button', { name: 'Далее' })).toBeDisabled();
+  // Two candidates besides the voter: the ballot is full when both are placed.
+  expect(within(dialog).getByRole('button', { name: 'Выбрано 0 из 2' })).toBeDisabled();
   await userEvent.click(within(dialog).getByRole('checkbox', { name: /Ерлан/ }));
+  expect(within(dialog).getByRole('button', { name: 'Выбрано 1 из 2' })).toBeDisabled();
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Арман/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Далее' }));
   await skipAwards(dialog, 1);
   expect(await within(dialog).findByRole('heading', { name: 'Матч в целом' })).toBeInTheDocument();
   expect(within(dialog).getByText(/наград: 1 из 5/)).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Отправить оценки' }));
   expect(api.send).toHaveBeenCalledWith('POST', '/api/events/8/review',
-    { scores: [{ userId: 12, score: 8 }, { userId: 13, score: 9 }], gameScore: null, skipped: false, awards: { mvp: 13 } });
+    { scores: [{ userId: 12, score: 8 }, { userId: 13, score: 9 }], gameScore: null, skipped: false, awards: { mvp: [13, 12] } });
 });
 
-test('the MVP step is a ballot: up to three players by place, a second tap takes one off', async () => {
+test('the MVP step is a ballot: three players by place, a second tap takes one off', async () => {
   const review: MatchReviewDto = { ...trioReview, participants: [...trioReview.participants, { userId: 14, name: 'Санжар', score: null }, { userId: 15, name: 'Тимур', score: null }] };
   const dialog = await openRater(review);
   for (const name of ['Арман', 'Ерлан', 'Санжар', 'Тимур']) await rate(dialog, name, 6);
   expect(await within(dialog).findByRole('heading', { name: 'MVP матча' })).toBeInTheDocument();
+  expect(within(dialog.querySelector<HTMLElement>('.review-step')!).getByText('Кто лучшие игроки матча? Выбери трёх по порядку.')).toBeInTheDocument();
   const box = (name: RegExp) => within(dialog).getByRole('checkbox', { name });
-  await userEvent.click(box(/Санжар/)); await userEvent.click(box(/Арман/)); await userEvent.click(box(/Тимур/));
+  await userEvent.click(box(/Санжар/));
+  // One or two places are not enough: «Далее» waits for the third.
+  expect(within(dialog).getByRole('button', { name: 'Выбрано 1 из 3' })).toBeDisabled();
+  await userEvent.click(box(/Арман/));
+  expect(within(dialog).getByRole('button', { name: 'Выбрано 2 из 3' })).toBeDisabled();
+  await userEvent.click(box(/Тимур/));
+  expect(within(dialog).getByRole('button', { name: 'Далее' })).toBeEnabled();
   expect(box(/Санжар/)).toHaveAccessibleName('Санжар: 1-е место, 15 очков');
   expect(box(/Арман/).closest('label')).toHaveTextContent('12 очков');
   expect(box(/Тимур/).closest('label')).toHaveTextContent('10 очков');
@@ -101,6 +111,7 @@ test('the MVP step is a ballot: up to three players by place, a second tap takes
   await userEvent.click(box(/Санжар/));
   expect(box(/Арман/)).toHaveAccessibleName('Арман: 1-е место, 15 очков');
   expect(box(/Ерлан/)).toBeEnabled();
+  expect(within(dialog).getByRole('button', { name: 'Выбрано 2 из 3' })).toBeDisabled();
   await userEvent.click(box(/Ерлан/));
   expect(box(/Ерлан/)).toHaveAccessibleName('Ерлан: 3-е место, 10 очков');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Далее' }));
@@ -162,6 +173,18 @@ test('reopening the sheet resumes at the first unanswered step, or at the match 
   expect(await within(sheet).findByRole('heading', { name: 'Матч в целом' })).toBeInTheDocument();
   sheet = await reopen(sheet);
   expect(within(sheet).getByRole('heading', { name: 'Матч в целом' })).toBeInTheDocument();
+});
+
+test('a part-filled MVP ballot keeps the poll on the MVP step after reopening', async () => {
+  const dialog = await openRater(trioReview);
+  await rate(dialog, 'Арман', 8); await rate(dialog, 'Ерлан', 9);
+  await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Ерлан/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await userEvent.click(screen.getByRole('button', { name: 'Продолжить оценку' }));
+  const sheet = screen.getByRole('dialog');
+  expect(within(sheet).getByRole('heading', { name: 'MVP матча' })).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: 'Выбрано 1 из 2' })).toBeDisabled();
 });
 
 test('with nobody else to pick there are no award steps', async () => {
@@ -391,7 +414,7 @@ test('an answer sent without awards offers the award steps alone and sends them 
     participants: trioReview.participants.map(p => p.userId === 12 ? { ...p, stats: stats(2, 1) } : p),
     ownSubmission: { scores: [{ userId: 12, score: 7 }], gameScore: 8, skipped: false } };
   (api.get as Mock).mockResolvedValue(submitted);
-  (api.send as Mock).mockResolvedValue({ ...submitted, canAddAwards: false, ownSubmission: { ...submitted.ownSubmission!, awards: { mvp: 12 } } });
+  (api.send as Mock).mockResolvedValue({ ...submitted, canAddAwards: false, ownSubmission: { ...submitted.ownSubmission!, awards: { mvp: [12, 13] } } });
   renderWithApp(<MatchReview eventId={8} />, { me: player });
   expect(await screen.findByRole('heading', { name: 'Выбери лучших игроков матча' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Выбрать лучших' }));
@@ -400,12 +423,13 @@ test('an answer sent without awards offers the award steps alone and sends them 
   expect(within(dialog).getByText('1 из 6')).toBeInTheDocument();
   expect(within(dialog).getByRole('checkbox', { name: /Арман/ }).closest('label')).toHaveTextContent('твоя оценка 7');
   await userEvent.click(within(dialog).getByRole('checkbox', { name: /Арман/ }));
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Ерлан/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Далее' }));
   await skipAwards(dialog, 1);
   expect(await within(dialog).findByRole('heading', { name: 'Твой выбор' })).toBeInTheDocument();
-  expect(dialog.querySelector('.review-award-summary li')).toHaveTextContent('MVP матча1. Арман');
+  expect(dialog.querySelector('.review-award-summary li')).toHaveTextContent('MVP матча1. Арман, 2. Ерлан');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Отправить награды' }));
-  expect(api.send).toHaveBeenCalledExactlyOnceWith('POST', '/api/events/8/review/awards', { awards: { mvp: 12 } });
+  expect(api.send).toHaveBeenCalledExactlyOnceWith('POST', '/api/events/8/review/awards', { awards: { mvp: [12, 13] } });
   expect(await screen.findByText('Спасибо, оценки отправлены')).toBeInTheDocument();
 });
 

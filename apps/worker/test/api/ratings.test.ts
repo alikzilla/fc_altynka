@@ -303,15 +303,16 @@ test('review accepts a body without awards (old mini app) and with picks, reject
   const body = { scores: [{ userId: w.playerUserId, score: 8 }], gameScore: null, skipped: false };
   expect((await request(path, w.org, body)).status).toBe(200);
   expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { captain: w.playerUserId } })).status).toBe(400);
-  // The MVP ballot: one to three places; position awards stay a single pick.
-  for (const awards of [{ mvp: [] }, { mvp: [1, 2, 3, 4] }, { forward: [w.playerUserId] }]) {
+  // The MVP ballot is full: three places out of four candidates; position awards stay a single pick.
+  const ballot = [w.playerUserId, w.orgUserId, extra[1].id];
+  for (const awards of [{ mvp: [] }, { mvp: [1, 2, 3, 4] }, { forward: [w.playerUserId] }, { mvp: w.playerUserId }, { mvp: ballot.slice(0, 2) }]) {
     expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards })).status).toBe(400);
   }
   expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { scores: [], gameScore: null, skipped: true, awards: { mvp: w.playerUserId } })).status).toBe(400);
-  const picked = await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { mvp: w.playerUserId } });
+  const picked = await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { mvp: ballot } });
   expect(picked.status).toBe(200);
   const own = await picked.json() as MatchReviewDto;
-  expect(own.ownSubmission?.awards).toEqual({ mvp: w.playerUserId });
+  expect(own.ownSubmission?.awards).toEqual({ mvp: ballot });
   expect(own.awards).toBeNull();
 });
 
@@ -325,10 +326,13 @@ test('late awards: an answer without the award step adds picks through /review/a
   expect(sent).toMatchObject({ state: 'submitted', canAddAwards: true });
   expect((await request(`${path}/awards`, partner, { awards: { captain: w.playerUserId } })).status).toBe(400);
   expect((await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId }, skipped: true })).status).toBe(400);
-  expect((await request(`${path}/awards`, partner, { awards: { mvp: extra[0].id } })).status).toBe(400);
-  const added = await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId } });
+  const ballot = [w.playerUserId, w.orgUserId, extra[1].id];
+  expect((await request(`${path}/awards`, partner, { awards: { mvp: [extra[0].id, w.orgUserId, extra[1].id] } })).status).toBe(400);
+  // A part-filled ballot is refused: four candidates, three places.
+  expect((await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId } })).status).toBe(400);
+  const added = await request(`${path}/awards`, partner, { awards: { mvp: ballot } });
   expect(added.status).toBe(200);
-  expect(await added.json()).toMatchObject({ canAddAwards: false, ownSubmission: { awards: { mvp: w.playerUserId } } });
+  expect(await added.json()).toMatchObject({ canAddAwards: false, ownSubmission: { awards: { mvp: ballot } } });
   expect((await request(`${path}/awards`, partner, { awards: { mvp: w.orgUserId } })).status).toBe(409);
   const org = await (await request(path, w.org)).json() as MatchReviewDto;
   expect(org.participants.find(p => p.userId === extra[0].id)).toMatchObject({ voted: true });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, awardWinners, emptyAwardCounts, mvpBallot, normalizeAwardPicks, pickedUserIds, pointsWord, validMvpBallot } from '../src/awards';
+import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, awardWinners, emptyAwardCounts, mvpBallot, mvpBallotSize, mvpQuestion, normalizeAwardPicks, pickedUserIds, pointsWord, validMvpBallot } from '../src/awards';
 
 const avg = (rows: [number, number][]) => new Map(rows);
 
@@ -107,12 +107,22 @@ describe('MVP ballot (Ballon d\'Or style)', () => {
     expect(mvpBallot({ mvp: 3 })).toEqual([3]);
     expect(pickedUserIds({ mvp: [1, 2], defender: 5 })).toEqual([1, 2, 5]);
   });
-  it('a ballot holds one to three different players', () => {
-    expect(validMvpBallot({ mvp: [1, 2, 3] })).toBe(true);
-    expect(validMvpBallot({ mvp: 1 })).toBe(true);
-    expect(validMvpBallot({})).toBe(true);
-    expect(validMvpBallot({ mvp: [1, 1] })).toBe(false);
-    expect(validMvpBallot({ mvp: [1, 2, 3, 4] })).toBe(false);
+  it('a ballot is full: three different players, or every candidate when fewer played', () => {
+    expect(validMvpBallot({ mvp: [1, 2, 3] }, 5)).toBe(true);
+    expect(validMvpBallot({ mvp: 1 }, 5)).toBe(false);
+    expect(validMvpBallot({ mvp: [1, 2] }, 5)).toBe(false);
+    expect(validMvpBallot({ mvp: [1, 2] }, 2)).toBe(true);
+    expect(validMvpBallot({ mvp: 1 }, 1)).toBe(true);
+    expect(validMvpBallot({ mvp: [1] }, 2)).toBe(false);
+    expect(validMvpBallot({}, 5)).toBe(true);
+    expect(validMvpBallot({ mvp: [1, 1, 2] }, 5)).toBe(false);
+    expect(validMvpBallot({ mvp: [1, 2, 3, 4] }, 5)).toBe(false);
+    expect(mvpBallotSize(7)).toBe(3);
+    expect(mvpBallotSize(2)).toBe(2);
+    expect(mvpBallotSize(0)).toBe(0);
+    expect(mvpQuestion(3)).toBe(AWARD_QUESTION.mvp);
+    expect(mvpQuestion(2)).toBe('Кто лучшие игроки матча? Расставь обоих по местам.');
+    expect(mvpQuestion(1)).toBe('Кто лучший игрок матча?');
     expect(pointsWord(1)).toBe('1 очко');
     expect(pointsWord(42)).toBe('42 очка');
     expect(pointsWord(45)).toBe('45 очков');

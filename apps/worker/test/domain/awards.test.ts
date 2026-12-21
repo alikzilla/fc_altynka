@@ -21,7 +21,7 @@ async function trio() {
   const names = { [a.id]: 'Первый', [b.id]: 'Второй', [d.id]: 'Третий' };
   return { c, a, b, d, names };
 }
-const awardRows = async (authorId: number) => (await env.DB.prepare('SELECT award, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY award').bind(authorId).all()).results;
+const awardRows = async (authorId: number) => (await env.DB.prepare('SELECT award, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY award, place').bind(authorId).all()).results;
 
 describe('award_votes table', () => {
   it('a submission with awards writes one award_votes row per pick', async () => {
@@ -68,30 +68,48 @@ describe('MVP ballot', () => {
     await expect(vote(ev.id, a, { [b]: 8 }, { forward: [b, d] as never })).rejects.toThrow();
     expect(await db().$count(reviewSubmissions)).toBe(0);
   });
-  it('the domain accepts a ballot, stores one pick as a number and rejects repeats, self and a fourth place', async () => {
+  it('the domain accepts a full ballot and rejects a part-filled one, repeats, self and a fourth place', async () => {
     const { c, ids: [a, b, d, e, f] } = await five();
     const ev = await reviewedMatch(c.id, [a, b, d, e, f]);
-    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, a] }))).toBe('invalid');
-    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, b] }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, a, d] }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, b, d] }))).toBe('invalid');
     expect(await submitReview(deps(), ev, b, rate(a, { mvp: [a, d, e, f] }))).toBe('invalid');
-    expect(await submitReview(deps(), ev, a, rate(b, { mvp: [d] }))).toBe('ok');
-    expect(await submitReview(deps(), ev, a, rate(b, { mvp: d }))).toBe('ok');
-    const [row] = await db().select().from(reviewSubmissions).where(eq(reviewSubmissions.userId, a));
-    expect(JSON.parse(row.payloadJson).awards).toEqual({ mvp: d });
+    // Four candidates: one or two places are not a ballot.
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: d }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, b, rate(a, { mvp: [d, e] }))).toBe('invalid');
+    expect(await db().$count(reviewSubmissions)).toBe(0);
     expect(await submitReview(deps(), ev, b, rate(a, { mvp: [d, e, f] }))).toBe('ok');
     expect(await ballotRows(b)).toEqual([{ place: 1, r: d }, { place: 2, r: e }, { place: 3, r: f }]);
+  });
+  it('with fewer than three candidates the ballot names all of them, and one pick is stored as a number', async () => {
+    const { c, ids: [a, b, d] } = await five();
+    const pair = await reviewedMatch(c.id, [a, b]);
+    expect(await submitReview(deps(), pair, a, rate(b, { mvp: [b] }))).toBe('ok');
+    expect(await submitReview(deps(), pair, a, rate(b, { mvp: b }))).toBe('ok');
+    const [row] = await db().select().from(reviewSubmissions).where(eq(reviewSubmissions.userId, a));
+    expect(JSON.parse(row.payloadJson).awards).toEqual({ mvp: b });
+    const trioMatch = await reviewedMatch(c.id, [a, b, d]);
+    expect(await submitReview(deps(), trioMatch, a, rate(b, { mvp: [b] }))).toBe('invalid');
+    expect(await submitReview(deps(), trioMatch, a, rate(b, { mvp: [d, b] }))).toBe('ok');
+  });
+  it('a part-filled ballot saved before the rule still counts and its retry is accepted', async () => {
+    const { c, ids: [a, b, d, e] } = await five();
+    const ev = await reviewedMatch(c.id, [a, b, d, e]);
+    await vote(ev.id, a, { [b]: 8 }, { mvp: b });
+    expect(await submitReview(deps(), ev, a, rate(b, { mvp: b }))).toBe('ok');
+    expect(await ballotRows(a)).toEqual([{ place: 1, r: b }]);
   });
   it('the player ranked high on more ballots beats the one ranked first on fewer', async () => {
     const { c, ids: [a, b, d, e, f] } = await five();
     const ev = await reviewedMatch(c.id, [a, b, d, e, f], { names: { [a]: 'P1', [b]: 'P2', [d]: 'P3', [e]: 'P4', [f]: 'P5' } });
-    // b: first on two ballots = 30. d: second on three ballots = 36.
-    await submitReview(deps(), ev, a, rate(b, { mvp: [b, d] }));
-    await submitReview(deps(), ev, e, rate(b, { mvp: [b, d] }));
-    await submitReview(deps(), ev, f, rate(b, { mvp: [e, d] }));
+    // b: first on two ballots = 30. d: second on three ballots = 36. f: third on two = 20.
+    expect(await submitReview(deps(), ev, a, rate(b, { mvp: [b, d, f] }))).toBe('ok');
+    expect(await submitReview(deps(), ev, e, rate(b, { mvp: [b, d, f] }))).toBe('ok');
+    expect(await submitReview(deps(), ev, f, rate(b, { mvp: [e, d, a] }))).toBe('ok');
     const closed = await matchReview(db(), ev, a, false, NOW + HOUR);
     // The two runners-up come with names and points, but not with how many named them.
     expect(closed.awards?.mvp).toEqual({ winners: [{ userId: d, name: 'P3', photoUrl: null }], votes: 3, points: 36,
-      contenders: [{ userId: b, name: 'P2', photoUrl: null, points: 30, place: 2 }, { userId: e, name: 'P4', photoUrl: null, points: 15, place: 3 }] });
+      contenders: [{ userId: b, name: 'P2', photoUrl: null, points: 30, place: 2 }, { userId: f, name: 'P5', photoUrl: null, points: 20, place: 3 }] });
     expect((await matchReview(db(), ev, a, false, NOW)).awards).toBeNull();
   });
 });
@@ -100,17 +118,19 @@ describe('award picks in the review', () => {
   it('accepts picks, rejects a self pick and a non-participant', async () => {
     const w = await trio();
     const ev = await reviewedMatch(w.c.id, [w.a.id, w.b.id, w.d.id]);
-    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: w.b.id }))).toBe('ok');
-    expect(await submitReview(deps(), ev, w.b.id, rate(w.a.id, { mvp: w.b.id }))).toBe('invalid');
+    // Two candidates besides the voter: the ballot names both.
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: w.b.id }))).toBe('invalid');
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: [w.b.id, w.d.id], forward: w.d.id }))).toBe('ok');
+    expect(await submitReview(deps(), ev, w.b.id, rate(w.a.id, { mvp: [w.b.id, w.a.id] }))).toBe('invalid');
     expect(await submitReview(deps(), ev, w.d.id, rate(w.a.id, { forward: 999 }))).toBe('invalid');
-    expect(await awardRows(w.a.id)).toEqual([{ award: 'mvp', r: w.b.id }]);
+    expect(await awardRows(w.a.id)).toEqual([{ award: 'forward', r: w.d.id }, { award: 'mvp', r: w.b.id }, { award: 'mvp', r: w.d.id }]);
   });
   it('a retry with the same picks in another key order is ok, different picks conflict', async () => {
     const w = await trio();
     const ev = await reviewedMatch(w.c.id, [w.a.id, w.b.id, w.d.id]);
-    await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: w.b.id, goalkeeper: w.d.id }));
-    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { goalkeeper: w.d.id, mvp: w.b.id }))).toBe('ok');
-    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: w.d.id }))).toBe('conflict');
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: [w.b.id, w.d.id], goalkeeper: w.d.id }))).toBe('ok');
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { goalkeeper: w.d.id, mvp: [w.b.id, w.d.id] }))).toBe('ok');
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: [w.d.id, w.b.id] }))).toBe('conflict');
   });
   it('a submission without awards stores the pre-release payload string', async () => {
     const w = await trio();
@@ -122,12 +142,12 @@ describe('award picks in the review', () => {
   it('hides awards while voting is open and shows winners with names after it closes', async () => {
     const w = await trio();
     const ev = await reviewedMatch(w.c.id, [w.a.id, w.b.id, w.d.id], { names: w.names });
-    await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: w.b.id, defender: w.d.id }));
-    await submitReview(deps(), ev, w.d.id, rate(w.b.id, { mvp: w.b.id }));
+    expect(await submitReview(deps(), ev, w.a.id, rate(w.b.id, { mvp: [w.b.id, w.d.id], defender: w.d.id }))).toBe('ok');
+    expect(await submitReview(deps(), ev, w.d.id, rate(w.b.id, { mvp: [w.b.id, w.a.id] }))).toBe('ok');
     expect((await matchReview(db(), ev, w.a.id, false, NOW)).awards).toBeNull();
     const closed = await matchReview(db(), ev, w.a.id, false, NOW + HOUR);
     expect(closed.state).toBe('closed');
-    expect(closed.awards?.mvp).toEqual({ winners: [{ userId: w.b.id, name: 'Второй', photoUrl: null }], votes: 2, points: 30 });
+    expect(closed.awards?.mvp).toMatchObject({ winners: [{ userId: w.b.id, name: 'Второй', photoUrl: null }], votes: 2, points: 30 });
     expect(closed.awards?.defender).toBeNull();
   });
   it('the tie between two players goes to the one rated higher in this match', async () => {

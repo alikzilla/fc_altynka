@@ -1,4 +1,4 @@
-import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, MVP_PLACE_POINTS, mvpBallot, type AwardKey, type AwardPicks, type ReviewPlayerStats } from '@altynka/core';
+import { AWARDS, AWARD_LABEL, AWARD_QUESTION, AWARD_SHORT_LABEL, MVP_PLACE_POINTS, mvpBallot, mvpBallotSize, mvpQuestion, type AwardKey, type AwardPicks, type ReviewPlayerStats } from '@altynka/core';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ActionSheet } from '../components/ActionSheet';
 import { AwardPicker, MvpBallotPicker } from '../components/AwardPicker';
@@ -28,10 +28,12 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
   // Rating steps come first in the full poll; the awards-only poll has none.
   const rated: Props['players'] = awardsOnly ? [] : players;
   // Reopening resumes at the first unanswered step: an unrated player, then an unpicked prize, else the final step.
+  // The MVP ballot must be full: three players, or every candidate when fewer played. A part-filled ballot is unanswered.
+  const ballotSize = mvpBallotSize(players.length);
   const [step, setStep] = useState(() => {
     const player = rated.findIndex(p => scores[p.userId] === undefined);
     if (player >= 0) return player;
-    const prize = players.length ? AWARDS.findIndex(key => awards[key] === undefined) : -1;
+    const prize = players.length ? AWARDS.findIndex(key => key === 'mvp' ? mvpBallot(awards).length < ballotSize : awards[key] === undefined) : -1;
     return rated.length + (prize >= 0 ? prize : players.length ? AWARDS.length : 0);
   });
   const [leaving, setLeaving] = useState(false);
@@ -71,6 +73,7 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
   const total = rated.length + prizes.length + 1;
   const value = person ? scores[person.userId] : award ? awards[award] : awardsOnly ? undefined : gameScore ?? undefined;
   const ballot = mvpBallot(awards);
+  const ballotShort = award === 'mvp' && ballot.length < ballotSize;
   const ratedCount = rated.filter(p => scores[p.userId] !== undefined).length;
   const picked = prizes.filter(key => awards[key] !== undefined).length;
   const answered = awardsOnly || ratedCount > 0 || gameScore !== null;
@@ -102,8 +105,8 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
   const submitLabel = awardsOnly ? picked ? 'Отправить награды' : 'Отправить без наград' : 'Отправить оценки';
   return <ActionSheet title={awardsOnly ? 'Лучшие игроки матча' : 'Оценка матча'} onClose={onClose} busy={busy} footer={<div className="review-rater-footer">
     {error && <p className="field-error" role="alert">{error}</p>}
-    <button className="btn primary wide" disabled={busy || leaving || (final ? !answered : value === undefined)} onClick={event => { if (final) void onSubmit(); else move(step + 1, event.detail === 0); }}>
-      {busy ? 'Отправляем…' : final ? submitLabel : 'Далее'}
+    <button className="btn primary wide" disabled={busy || leaving || (final ? !answered : value === undefined || ballotShort)} onClick={event => { if (final) void onSubmit(); else move(step + 1, event.detail === 0); }}>
+      {busy ? 'Отправляем…' : final ? submitLabel : ballotShort ? `Выбрано ${ballot.length} из ${ballotSize}` : 'Далее'}
     </button>
     <div className="review-step-actions">
       <button className="btn-text" disabled={busy || leaving || step === 0} onClick={event => move(step - 1, event.detail === 0)}><Icon name="back" />Назад</button>
@@ -117,7 +120,7 @@ export function ReviewRater({ players, scores, gameScore, awards, onAward, onSco
       <div>
         <div className="review-step-window">
           <section key={step} className={`card material-blue review-step ${leaving ? 'is-leaving' : ''}`} style={{ '--step-direction': direction } as CSSProperties}>
-            <div className="review-person">{person && <Avatar name={person.name} photoUrl={person.photoUrl} />}<div><h3 ref={heading} tabIndex={-1}>{person ? person.name : award ? AWARD_LABEL[award] : awardsOnly ? 'Твой выбор' : 'Матч в целом'}</h3><p className="muted">{person ? 'Как проявил себя в этом матче?' : award ? AWARD_QUESTION[award] : awardsOnly ? 'Проверь и отправь. Изменить выбор после отправки нельзя.' : 'Твоё общее впечатление от матча'}</p></div></div>
+            <div className="review-person">{person && <Avatar name={person.name} photoUrl={person.photoUrl} />}<div><h3 ref={heading} tabIndex={-1}>{person ? person.name : award ? AWARD_LABEL[award] : awardsOnly ? 'Твой выбор' : 'Матч в целом'}</h3><p className="muted">{person ? 'Как проявил себя в этом матче?' : award === 'mvp' ? mvpQuestion(ballotSize) : award ? AWARD_QUESTION[award] : awardsOnly ? 'Проверь и отправь. Изменить выбор после отправки нельзя.' : 'Твоё общее впечатление от матча'}</p></div></div>
             {person?.stats && <ReviewStatTiles stats={person.stats} />}
             {award === 'mvp' ? <MvpBallotPicker label={AWARD_LABEL.mvp} players={players} scores={scores} value={ballot} disabled={busy || leaving} onChange={next => onAward('mvp', next.length ? next : null)} />
               : award ? <AwardPicker label={AWARD_LABEL[award]} players={players} scores={scores} value={awards[award as Exclude<AwardKey, 'mvp'>]} disabled={busy || leaving} onChange={userId => onAward(award, userId)} />

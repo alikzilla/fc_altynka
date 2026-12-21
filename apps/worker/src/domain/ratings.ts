@@ -214,7 +214,7 @@ export async function submitReview(d: Deps, ev: EventRow, userId: number, input:
   const ids = new Set(participants.flatMap(p => p.userId === null ? [] : [p.userId]));
   if (!ids.has(userId)) return 'forbidden';
   if (new Set(input.scores.map(s => s.userId)).size !== input.scores.length || input.scores.some(s => s.userId === userId || !ids.has(s.userId))) return 'invalid';
-  if (!validMvpBallot(picks) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
+  if (!validMvpBallot(picks, ids.size - 1) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
   // Inserting one immutable submission also inserts its votes via trigger, atomically.
   await d.db.run(sql`INSERT INTO review_submissions(event_id, user_id, payload_json, skipped, game_score, created_at)
     SELECT r.event_id, ${userId}, ${payload}, ${input.skipped ? 1 : 0}, ${input.gameScore}, ${d.now}
@@ -283,7 +283,7 @@ export async function submitReviewAwards(d: Deps, ev: EventRow, userId: number, 
   }
   const participants = await d.db.select().from(matchParticipants).where(eq(matchParticipants.eventId, ev.id));
   const ids = new Set(participants.flatMap(p => p.userId === null ? [] : [p.userId]));
-  if (!validMvpBallot(picks) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
+  if (!validMvpBallot(picks, ids.size - 1) || pickedUserIds(picks).some(id => id === userId || !ids.has(id))) return 'invalid';
   // Only the untouched answer of an open poll is extended; a concurrent different pick loses the race.
   await d.db.run(sql`UPDATE review_submissions SET payload_json = ${next}
     WHERE event_id = ${ev.id} AND user_id = ${userId} AND payload_json = ${own.payloadJson}

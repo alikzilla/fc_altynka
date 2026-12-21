@@ -6,7 +6,7 @@ export type AwardKey = typeof AWARDS[number];
 /** Столько голосов нужно лидеру, чтобы награда была присуждена. */
 export const MIN_AWARD_VOTES = 2;
 /**
- * MVP выбирают как «Золотой мяч»: голосующий ставит до трёх игроков по местам, места дают очки.
+ * MVP выбирают как «Золотой мяч»: голосующий ставит трёх игроков по местам, места дают очки.
  * Пропорции — как у первых трёх мест «Золотого мяча» (15, 12, 10): второе и третье место весят почти
  * как первое, поэтому побеждает тот, кого высоко ставят многие, а не тот, кого первым назвали двое.
  */
@@ -23,7 +23,7 @@ export const AWARD_SHORT_LABEL: Record<AwardKey, string> = {
   mvp: 'MVP матча', forward: 'Нападающий', midfielder: 'Полузащитник', defender: 'Защитник', goalkeeper: 'Вратарь',
 };
 export const AWARD_QUESTION: Record<AwardKey, string> = {
-  mvp: 'Кто лучшие игроки матча? Выбери до трёх по порядку.',
+  mvp: 'Кто лучшие игроки матча? Выбери трёх по порядку.',
   forward: 'Кто опаснее всех играл в атаке?',
   midfielder: 'Кто лучше всех вёл игру в центре?',
   defender: 'Кто лучше всех сыграл в обороне?',
@@ -122,8 +122,18 @@ export function normalizeAwardPicks(picks: AwardPicks | undefined): AwardPicks |
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Бюллетень MVP допустим: от одного до трёх разных игроков. */
-export const validMvpBallot = (picks: AwardPicks | undefined): boolean => {
+/** Сколько мест в полном бюллетене: три, а если кандидатов (кроме голосующего) меньше — все они. */
+export const mvpBallotSize = (candidates: number): number => Math.max(0, Math.min(MVP_PLACES, candidates));
+
+/** Вопрос шага MVP под число мест в бюллетене. */
+export const mvpQuestion = (size: number): string =>
+  size >= MVP_PLACES ? AWARD_QUESTION.mvp : size === 2 ? 'Кто лучшие игроки матча? Расставь обоих по местам.' : 'Кто лучший игрок матча?';
+
+/**
+ * Бюллетень MVP допустим, если он пропущен или полный: ровно `mvpBallotSize(candidates)` разных игроков.
+ * Сохранённые раньше неполные бюллетени эта проверка не трогает: она только для новых ответов.
+ */
+export const validMvpBallot = (picks: AwardPicks | undefined, candidates: number): boolean => {
   const ballot = mvpBallot(picks);
-  return picks?.mvp === undefined || (ballot.length >= 1 && ballot.length <= MVP_PLACES && new Set(ballot).size === ballot.length);
+  return picks?.mvp === undefined || (ballot.length > 0 && ballot.length === mvpBallotSize(candidates) && new Set(ballot).size === ballot.length);
 };
