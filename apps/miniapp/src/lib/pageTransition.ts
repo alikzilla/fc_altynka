@@ -5,6 +5,25 @@ import type { AroundNavHandler } from 'wouter';
 export const SHEET_PATH = /^\/(?:new|event\/\d+\/schedule|profile\/settings\/[^/]+|profile\/availability|profile\/club|players\/\d+)$/;
 
 const ROOT_TABS = new Set(['/', '/matches', '/notifications', '/profile']);
+/** A sheet route counts as the screen it opens over. */
+const SHEET_SUFFIX = /\/(?:schedule|settings\/[^/]+|availability|club)$/;
+
+/**
+ * How far a screen sits from the tabs: the tabs are 0, a match or a menu section is 1, a match's game or review
+ * and the skills questionnaire are 2. Ids do not add a level (`/event/7` is one step from Матчи).
+ */
+function screenLevel(path: string): number {
+  if (ROOT_TABS.has(path)) return 0;
+  const base = path.replace(SHEET_SUFFIX, '') || '/';
+  return ROOT_TABS.has(base) ? 0 : base.split('/').filter(part => part && !/^\d+$/.test(part)).length;
+}
+
+/**
+ * The dock stays on the tabs and one step from them, where people still browse (a match, Статистика, Игроки).
+ * Deeper screens are a single task (the running game, the review, the questionnaire): the dock leaves until
+ * Back, and the screen's own Back is the way out.
+ */
+export const hasDock = (path: string) => screenLevel(path) <= 1;
 export type NavKind = 'forward' | 'back' | 'fade';
 
 /** Dock tabs are level 0; every other screen is as deep as its path. */
@@ -27,7 +46,8 @@ export function consumeScrollTarget(path: string): number {
   return top;
 }
 
-type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+type ViewTransition = { finished: Promise<void>; ready?: Promise<void> };
+type TransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransition };
 type TransitionKind = NavKind | 'tab-forward' | 'tab-back';
 let running = 0;
 
@@ -45,10 +65,14 @@ function transition(kind: TransitionKind, update: () => void, beforeCapture?: ()
   root.dataset.nav = kind;
   const done = () => { if (running === id) delete root.dataset.nav; };
   try {
-    doc.startViewTransition(() => {
+    const vt = doc.startViewTransition(() => {
       flushSync(update);
       beforeCapture?.();
-    }).finished.then(done, done);
+    });
+    vt.finished.then(done, done);
+    // `ready` отклоняется, когда браузер пропускает анимацию (сменился размер окна, ушла вкладка, новый переход).
+    // Экран при этом всё равно обновляется, а ошибку из update по-прежнему отклоняет `updateCallbackDone`.
+    vt.ready?.catch(() => {});
   } catch {
     done();
     update();

@@ -8,6 +8,7 @@ import { memberships, users, type UserRow } from '../db/schema';
 import { openBillsReceivedBy, resyncReceiverBills } from '../domain/bills';
 import { activeMemberships, confirmedMemberships, effectiveRole, nameTaken, type MyMembership } from '../domain/members';
 import { deleteMyData } from '../domain/privacy';
+import { guestMatches } from '../domain/guests';
 import { playerRatings } from '../domain/ratings';
 import type { Env } from '../env';
 import { makeTgClient } from '../telegram/client';
@@ -29,6 +30,7 @@ async function meDto(c: Context<AppEnv>, u: UserRow, groups: MyMembership[]): Pr
     notifications: { enabled: u.notificationsEnabled, available: u.pmAvailable },
     telegram: c.get('telegram'),
     communities: groups.map(g => ({ id: g.community.id, title: g.community.title, role: g.role })),
+    guestMatches: await guestMatches(db, u.id, groups.map(g => g.community.id), now),
   };
 }
 

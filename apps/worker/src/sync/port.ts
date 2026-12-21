@@ -1,15 +1,17 @@
 export type Part = 'event' | 'teams' | 'bill';
-export interface ScheduleSnapshot { startTime: string | null; durationHours: 1 | 2 | null; place: string | null; }
+/** Детали до изменения. date нет в уведомлениях, сохранённых до появления переноса дня. */
+export interface ScheduleSnapshot { date?: string; startTime: string | null; durationHours: 1 | 2 | null; place: string | null; }
 
 export type Notice =
   | { kind: 'promoted'; signupIds: number[] }
   | { kind: 'demoted'; signupIds: number[] }
   | { kind: 'scheduled'; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
-  /** Личные сообщения без дубля в группе: открыта запись, опубликованы составы. */
+  /** Личные сообщения без дубля в группе: открыта запись. */
   | { kind: 'announced' }
-  | { kind: 'teams' }
-  | { kind: 'reminder'; billId: number };
+  | { kind: 'reminder'; billId: number }
+  /** Участника записал другой человек: только личное сообщение записанному. */
+  | { kind: 'added'; signupIds: number[]; byUserId: number };
 
 export interface SyncRequest {
   parts: Part[];

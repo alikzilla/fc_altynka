@@ -14,6 +14,7 @@ import { matchOrigin } from '../lib/navHistory';
 import { Icon } from '../components/Icon';
 import { GroupTag } from '../components/GroupTag';
 import { ActionSheet } from '../components/ActionSheet';
+import { MoveDateSheet } from '../components/MoveDateSheet';
 import { ConfirmButton, ErrorNote, Screen, Sk, useReveal, useToast } from '../components/ui';
 import { EventSkeleton, EventTabSkeleton } from '../components/skeletons';
 import { useResource } from '../hooks/useResource';
@@ -21,6 +22,7 @@ import { useMatchPhase } from '../hooks/useMatchPhase';
 import { MatchParticipation } from './MatchParticipation';
 import { EventList } from './EventList';
 import { MatchRatings } from './MatchRatings';
+import { GuestJoinCard } from '../components/GuestJoinCard';
 
 const Teams = preloadable(() => import('./Teams').then(m => m.Teams));
 const Bill = preloadable(() => import('./Bill').then(m => m.Bill));
@@ -50,6 +52,7 @@ export function Event() {
   const phaseTab: Tab = !ev ? 'list' : ev.status === 'billing' ? 'bill' : ev.protocolVersion === 1 && (ev.status === 'playing' || ev.status === 'closed') && ev.startedAt != null ? 'games' : 'list';
   const tab: Tab = TABS.some(([key]) => key === requestedTab) ? requestedTab as Tab : phaseTab;
   const [menu, setMenu] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   useEffect(() => {
@@ -95,14 +98,23 @@ export function Event() {
     {pending && <EventSkeleton />}
     {error && <ErrorNote text={error.status === 404 ? 'Матч не найден' : 'Не получилось загрузить матч'} retry={reload} />}
     {ev && <>
+      {/* A cancelled match says so first, with what it means for the player; everything under it stays readable but dimmed. */}
+      {ev.status === 'cancelled' && <section className={`card match-cancelled-banner ${reveal}`} role="status">
+        <h2>Матч отменён</h2>
+        <p>Запись закрыта, оплачивать ничего не нужно.</p>
+        <Link className="btn primary" href="/matches">К матчам</Link>
+      </section>}
       <section className={`card material-plum event-summary ${reveal} ${ev.status === 'cancelled' ? 'match-cancelled' : ''}`} aria-label="Матч и твоё участие">
         <div className="match-summary-top"><GroupTag community={ev.community} always /><p className={`match-detail-time ${!ev.startTime ? 'unknown' : ''}`}>{ev.startTime && ev.durationHours ? timeRange(ev.startTime, ev.durationHours) : 'Время уточняется'}</p></div>
         {ev.place && ev.placeMapUrl
           ? <button type="button" className="match-detail-place match-place-copy" aria-label={`${ev.place}, скопировать ссылку ${is2gis(ev.placeMapUrl) ? 'на 2ГИС' : 'на карту'}`} onClick={() => copyPlace(ev.placeMapUrl!)}><Icon name="pin" /><span>{ev.place}</span><Icon name="copy" className="match-place-copy-icon" /></button>
           : <p className="match-detail-place"><Icon name="pin" /><span>{ev.place || 'Поле пока не выбрано'}</span></p>}
+        {/* The organizer's note belongs to the match itself, beside time and place, not between a list heading and its rows. */}
+        {ev.comment && <p className="match-detail-place match-detail-note"><Icon name="chat" /><span>{ev.comment}</span></p>}
         <MatchParticipation key={ev.id} ev={ev} reload={reload} suppressAction={gamePrimary} />
       </section>
       <MatchRatings key={`ratings-${ev.id}`} ev={ev} reload={reload} />
+      <GuestJoinCard ev={ev} reload={reload} />
       <div className={`tabs ${reveal}`} role="tablist" aria-label="Детали матча">{TABS.map(([k, label]) => <button key={k} id={`tab-${k}`} role="tab" aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1} aria-selected={tab === k} className={tab === k ? 'on' : ''} onPointerDown={() => PRELOAD[k]?.()} onClick={() => openTab(k)} onKeyDown={e => {
         const index = TABS.findIndex(([key]) => key === k);
         const next = e.key === 'ArrowRight' ? (index + 1) % TABS.length : e.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
@@ -113,8 +125,10 @@ export function Event() {
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className={`tab-panel ${reveal}`}><Suspense fallback={<EventTabSkeleton tab={tab} />}>{View && <View key={`${id}-${tab}`} ev={ev} reload={reload} actionBlocked={actionBlocked} />}</Suspense></div>
       {menu && manage && <ActionSheet title="Действия матча" onClose={() => setMenu(false)} busy={busy}>
         <Link className="sheet-action" href={`/event/${ev.id}/schedule`} aria-disabled={busy} tabIndex={busy ? -1 : 0} onClick={e => { if (busy) e.preventDefault(); else setMenu(false); }}>{ev.status === 'scheduled' ? 'Изменить время и поле' : 'Назначить матч'}<Icon name="arrow" /></Link>
+        <button type="button" className="sheet-action" disabled={busy} onClick={() => { setMenu(false); setMoving(true); }}>Перенести на другой день<Icon name="arrow" /></button>
         <ConfirmButton className="sheet-action danger-text" label="Отменить матч" confirmLabel="Точно отменить матч?" disabled={busy} onConfirm={cancel} />
       </ActionSheet>}
+      {moving && manage && <MoveDateSheet ev={ev} onClose={() => setMoving(false)} onMoved={reload} />}
     </>}
   </Screen>;
 }

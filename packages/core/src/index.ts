@@ -14,3 +14,6 @@ export * from './feed';
 export * from './ceremony';
 export * from './availability';
 export * from './clubs';
+export * from './gameTimer';
+export * from './goalRuns';
+export * from './chemistry';

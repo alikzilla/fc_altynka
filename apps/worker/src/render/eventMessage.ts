@@ -12,6 +12,8 @@ export interface PersonView {
   name: string;
   tgId: number | null;
   guestOf: { name: string; tgId: number } | null;
+  /** Приглашение по ссылке ещё не приняли. */
+  pending?: boolean;
 }
 
 export interface EventView {
@@ -39,7 +41,8 @@ export function timeRange(start: string, hours: number): string {
 
 /** Имя для списка: без отметок, с пометкой гостя. */
 export function plainName(p: PersonView): string {
-  return p.guestOf ? `${escapeHtml(p.name)} · приглашён: ${escapeHtml(p.guestOf.name)}` : escapeHtml(p.name);
+  const name = p.guestOf ? `${escapeHtml(p.name)} · приглашён: ${escapeHtml(p.guestOf.name)}` : escapeHtml(p.name);
+  return p.pending ? `${name} · ждём ответа` : name;
 }
 
 function statusLine(v: EventView): string {

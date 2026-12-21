@@ -35,7 +35,7 @@ async function mockApp(page: Page, options: { theme?: string; fresh?: boolean; c
       ...(options.stats ? { stats: { games: 6, goals: p.userId === 2 ? 3 : 0, assists: p.userId === 2 ? 2 : p.userId === 3 ? 1 : 0, wins: 4, draws: 1, losses: 1, assistsTracked: true } } : {}) })),
     ...(options.late ? { canAddAwards: !awardsSent } : {}),
     ownSubmission: options.late ? { scores: [{ userId: 2, score: 8 }, { userId: 3, score: 6 }], gameScore: 8, skipped: false } : null,
-    awards: options.closed ? { mvp: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }], votes: 2 }, forward: null, midfielder: null,
+    awards: options.closed ? { mvp: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }], votes: 2, points: 27, contenders: [{ userId: 3, name: 'Руслан', photoUrl: null, points: 22, place: 2 }, { userId: 1, name: 'Данияр', photoUrl: null, points: 10, place: 3 }] }, forward: null, midfielder: null,
       defender: { winners: [{ userId: 2, name: 'Арман', photoUrl: null }, { userId: 3, name: 'Руслан', photoUrl: null }], votes: 2 }, goalkeeper: null } : null });
   const me = () => ({ userId: 1, displayName: 'Данияр', role: 'organizer', kaspiPhone: '+77071234567', profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', theme: options.theme ?? 'dark', rating: assessed ? { ...rating, selfAssessment: savedSkills } : { value: 5, initial: 5, selfAssessment: null, matchesCount: 0 }, community: { id: 1, title: 'FC Altynka' } });
   const match = () => ({ id: 1, date: '2026-11-05', status: 'playing', startTime: '20:00', durationHours: 1, place: 'Шанырак', limit: 10, mainCount: 2, reserveCount: 1, my: 'main', comment: null, main: people.slice(0, 2).map(p => ({ id: p.userId, seq: p.userId, name: p.displayName, userId: p.userId, guestOfName: null, invitedByUserId: null, level: p.rating.value })), reserve: [{ id: 3, seq: 3, name: 'Руслан', userId: 3, guestOfName: null, invitedByUserId: null }], teams: null, bill: null, review: review() });
@@ -148,11 +148,14 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   await reviewSheet.getByRole('button', { name: 'Пропустить игрока', exact: true }).click();
   // Five award steps sit between the players and the match rating.
   await expect(reviewSheet.getByRole('heading', { name: 'MVP матча', exact: true })).toBeVisible();
-  await expect(reviewSheet.getByRole('radio', { name: /Данияр/ })).toHaveCount(0);
-  await expect(reviewSheet.getByRole('radio', { name: /Арман/ })).toBeVisible();
+  await expect(reviewSheet.getByRole('checkbox', { name: /Данияр/ })).toHaveCount(0);
+  await expect(reviewSheet.getByRole('checkbox', { name: /Арман/ })).toBeVisible();
   await expect(reviewSheet.getByText('твоя оценка 8', { exact: true })).toBeVisible();
-  await expect(reviewSheet.getByRole('button', { name: 'Далее', exact: true })).toBeDisabled();
-  await reviewSheet.getByRole('radio', { name: /Арман/ }).check();
+  // Two candidates besides the voter: the MVP ballot is full when both are placed.
+  await expect(reviewSheet.getByRole('button', { name: 'Выбрано 0 из 2', exact: true })).toBeDisabled();
+  await reviewSheet.getByRole('checkbox', { name: /Арман/ }).check();
+  await expect(reviewSheet.getByRole('button', { name: 'Выбрано 1 из 2', exact: true })).toBeDisabled();
+  await reviewSheet.getByRole('checkbox', { name: /Руслан/ }).check();
   await reviewSheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await reviewSheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/ratings/award-step-dark-390.png', fullPage: true });
@@ -164,31 +167,32 @@ test('organizer confirms actual players, then submits an anonymous optional revi
   await reviewSheet.getByRole('slider').press('End');
   await reviewSheet.getByRole('slider').press('ArrowLeft');
   await reviewSheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
-  await expect(reviewSheet.locator('.score-reel')).toHaveAttribute('data-settled', 'true');
+  await expect(reviewSheet.locator('.review-step .score-reel')).toHaveAttribute('data-settled', 'true');
   await page.screenshot({ path: 'artifacts/ratings/review-dark-390.png', fullPage: true });
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/review'));
   await page.getByRole('button', { name: 'Отправить оценки', exact: true }).click();
-  expect((await sent).postDataJSON()).toEqual({ scores: [{ userId: 2, score: 8 }], gameScore: 9, skipped: false, awards: { mvp: 2 } });
+  expect((await sent).postDataJSON()).toEqual({ scores: [{ userId: 2, score: 8 }], gameScore: 9, skipped: false, awards: { mvp: [2, 3] } });
   await expect(page.getByRole('heading', { name: 'Спасибо, оценки отправлены', exact: true })).toBeVisible();
 });
 
-test('closed results display aggregate scores and insufficient data without vote authors', async ({ page }) => {
+for (const theme of ['dark', 'light']) test(`closed results display aggregate scores and insufficient data without vote authors (${theme})`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await mockApp(page, { closed: true });
+  await mockApp(page, { closed: true, theme });
   await page.goto('/event/1/review');
   await expect(page.getByText('Недостаточно оценок', { exact: true })).toBeVisible();
   const awards = page.getByRole('region', { name: 'Награды матча' });
   await expect(awards.locator('.match-award-hero')).toContainText('MVP матча');
-  await expect(awards.locator('.match-award-hero')).toContainText('Арман2 голоса');
-  await expect(awards.getByRole('listitem')).toHaveText(['НападающийНедостаточно голосов', 'ПолузащитникНедостаточно голосов', 'ЗащитникАрман и Руслан2 голоса', 'ВратарьНедостаточно голосов']);
+  await expect(awards.locator('.match-award-hero-main')).toContainText('Арман27 очков · 2 голоса');
+  await expect(awards.getByRole('list', { name: 'Ближайшие претенденты' }).getByRole('listitem')).toHaveText(['2РРуслан22 очка', '3ДДанияр10 очков']);
+  await expect(awards.locator('.match-award-tile')).toHaveText(['НападающийНедостаточно голосов', 'ПолузащитникНедостаточно голосов', 'ЗащитникАрман и Руслан2 голоса', 'ВратарьНедостаточно голосов']);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await expect(page.getByRole('button', { name: 'Отправить оценки', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: 'artifacts/ratings/closed-dark-320.png', fullPage: true });
+  await page.screenshot({ path: `artifacts/ratings/closed-${theme}-320.png`, fullPage: true });
 });
 
-test('questionnaire slider follows a reversible drag and Next stays above the dock', async ({ page }) => {
+test('questionnaire slider follows a reversible drag and Next stays at the bottom without a dock', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await mockApp(page, { fresh: true });
   await page.goto('/profile/skills');
@@ -208,8 +212,9 @@ test('questionnaire slider follows a reversible drag and Next stays above the do
   await expect(slider).toHaveValue('7');
   await expect(page.locator('.score-reel')).toHaveAttribute('data-settled', 'true');
   const action = (await next.boundingBox())!;
-  const dock = (await page.getByRole('navigation', { name: 'Основная навигация' }).boundingBox())!;
-  expect(action.y + action.height).toBeLessThan(dock.y);
+  // The questionnaire is two steps from Профиль: no dock, Next takes its place at the bottom.
+  await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toHaveCount(0);
+  expect(action.y + action.height).toBeLessThanOrEqual(740 - 16 + 1);
   await expect(next).toBeEnabled();
   await page.screenshot({ path: 'artifacts/ratings/slider-drag-dark-320.png' });
   await next.click();
@@ -273,7 +278,7 @@ test('cancelled rating drag does not advance, and reduced motion keeps the same 
   await slider.dispatchEvent('pointercancel', { pointerId, pointerType: 'mouse', isPrimary: true });
   await page.mouse.up();
   await expect(sheet.getByRole('heading', { name: 'Арман', exact: true })).toBeVisible();
-  await expect(sheet.locator('.score-reel')).toHaveAttribute('data-settled', 'true');
+  await expect(sheet.locator('.review-step .score-reel')).toHaveAttribute('data-settled', 'true');
   expect(await sheet.locator('.review-step').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   await sheet.getByRole('button', { name: 'Далее', exact: true }).click();
   await expect(sheet.getByRole('heading', { name: 'Руслан', exact: true })).toBeVisible();
@@ -377,9 +382,10 @@ for (const theme of ['dark', 'light']) test(`late award steps show match stats a
   await page.getByRole('button', { name: 'Выбрать лучших', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Лучшие игроки матча' });
   await expect(sheet.getByRole('heading', { name: 'MVP матча', exact: true })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: /Арман/ }).locator('xpath=ancestor::label')).toContainText('3 гола · 2 паса');
-  await expect(sheet.getByRole('radio', { name: /Руслан/ }).locator('xpath=ancestor::label')).toContainText('1 пас');
-  await sheet.getByRole('radio', { name: /Арман/ }).check();
+  await expect(sheet.getByRole('checkbox', { name: /Арман/ }).locator('xpath=ancestor::label')).toContainText('3 гола · 2 паса');
+  await expect(sheet.getByRole('checkbox', { name: /Руслан/ }).locator('xpath=ancestor::label')).toContainText('1 пас');
+  await sheet.getByRole('checkbox', { name: /Арман/ }).check();
+  await sheet.getByRole('checkbox', { name: /Руслан/ }).check();
   await sheet.locator('.review-step').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {}))); });
   expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: `artifacts/ratings/late-awards-step-${theme}-360.png` });
@@ -392,7 +398,7 @@ for (const theme of ['dark', 'light']) test(`late award steps show match stats a
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/review/awards'));
   await sheet.getByRole('button', { name: 'Отправить награды', exact: true }).click();
-  expect((await sent).postDataJSON()).toEqual({ awards: { mvp: 2 } });
+  expect((await sent).postDataJSON()).toEqual({ awards: { mvp: [2, 3] } });
   await expect(page.getByRole('heading', { name: 'Спасибо, оценки отправлены', exact: true })).toBeVisible();
 });
 

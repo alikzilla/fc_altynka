@@ -117,19 +117,24 @@ test('schedule, its change and cancellation reach signed-up subscribers privatel
   expect(tg.sent.filter(m => m.chatId < 0 && m.html.includes('Матч отменён'))).not.toHaveLength(0);
 });
 
-test('published teams tell each subscribed player their own team', async () => {
+test('published teams go to the group as a pinned reply, never to private chats', async () => {
   const w = await world(1);
   await joinEvent(w.d, w.ev, w.org.id);
   await joinEvent(w.d, w.ev, w.players[0].id);
+  await w.flush();
+  const card = tg.sent.find(m => m.chatId < 0)!;
   const ids = (await loadQueue(db(), w.ev)).main.map(s => s.id);
   expect(await saveTeams(w.d, w.ev, { teamCount: 2, teams: [[ids[0]], [ids[1]]], guestLevels: {} })).toBe('ok');
   expect(await publishTeams(w.d, w.ev)).toBe('ok');
+  const before = tg.sent.length;
   await w.flush();
-  const mine = w.to(501).filter(m => m.html.includes('Составы готовы'));
-  expect(mine).toHaveLength(1);
-  expect(mine[0].html).toMatch(/Ты играешь за .+\./);
-  expect(mine[0].html).toContain('Азамат');
-  expect(JSON.stringify(mine[0].keyboard)).toContain(`startapp=t${w.ev}`);
+  const teams = tg.sent.slice(before).filter(m => m.chatId < 0 && m.html.includes('Составы'));
+  expect(teams).toHaveLength(1);
+  expect(teams[0].replyTo).toBe(card.messageId);
+  expect(teams[0].html).toContain('Азамат');
+  expect(tg.pinned).toContainEqual({ chatId: teams[0].chatId, messageId: teams[0].messageId });
+  expect(tg.sent.slice(before).filter(m => m.chatId > 0)).toHaveLength(0);
   await w.flush();
-  expect(w.to(501).filter(m => m.html.includes('Составы готовы'))).toHaveLength(1);
+  expect(tg.sent.filter(m => m.chatId < 0 && m.html.includes('Составы'))).toHaveLength(1);
+  expect(tg.pinned.filter(p => p.messageId === teams[0].messageId)).toHaveLength(1);
 });

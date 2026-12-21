@@ -1,4 +1,4 @@
-import { SKILLS, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, SKILLS, type ChemistryDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -9,14 +9,16 @@ import { activeMemberships } from '../domain/members';
 import { canManage, getEvent } from '../domain/events';
 import { closeReview, finishMatch, matchReview, playerProfile, playerRatings, submitReview, submitReviewAwards } from '../domain/ratings';
 import { leaderboard } from '../domain/leaderboard';
-import { reigningMvps } from '../domain/awards';
+import { chemistry } from '../domain/chemistry';
 import { body, idParam } from './validate';
 
 export const ratingsApi = new Hono<AppEnv>();
 const score = z.number().int().min(1).max(10);
 const skillsBody = z.object({ teamwork: score, dribbling: score, technique: score, shooting: score, stamina: score, physical: score, passing: score, defending: score }).strict();
 const pick = z.number().int().positive().optional();
-const awardPicks = z.object({ mvp: pick, forward: pick, midfielder: pick, defender: pick, goalkeeper: pick }).strict();
+/** MVP — число (старый мини-апп) или бюллетень игроков по местам; полноту и повторы проверяет домен. */
+const mvpPick = z.union([z.number().int().positive(), z.array(z.number().int().positive()).min(1).max(MVP_PLACES)]).optional();
+const awardPicks = z.object({ mvp: mvpPick, forward: pick, midfielder: pick, defender: pick, goalkeeper: pick }).strict();
 const reviewBody = z.object({ scores: z.array(z.object({ userId: z.number().int().positive(), score }).strict()).max(100), gameScore: score.nullable(), skipped: z.boolean(), awards: awardPicks.optional(), awardsSkipped: z.literal(true).optional() }).strict()
   .refine(v => v.skipped ? v.scores.length === 0 && v.gameScore === null && !Object.keys(v.awards ?? {}).length : v.scores.length > 0 || v.gameScore !== null);
 
@@ -36,13 +38,13 @@ ratingsApi.put('/me/skills', body(skillsBody), async c => {
 ratingsApi.get('/players', async c => {
   const { db, now } = c.get('deps');
   const groups = await activeMemberships(db, c.env, c.get('user'));
-  const rows = groups.length ? await db.select({ communityId: memberships.communityId, userId: memberships.userId, injured: memberships.injured }).from(memberships)
+  const rows = groups.length ? await db.select({ communityId: memberships.communityId, userId: memberships.userId, injured: memberships.injured, reigningMvp: memberships.reigningMvp }).from(memberships)
     .where(and(inArray(memberships.communityId, groups.map(g => g.community.id)), eq(memberships.active, true))) : [];
-  const [ratings, crowns] = await Promise.all([playerRatings(db, rows.map(r => r.userId), now), reigningMvps(db, groups.map(g => g.community.id), now)]);
+  const ratings = await playerRatings(db, rows.map(r => r.userId), now);
   return c.json<PlayersDto>({ groups: groups.map(g => ({
     community: { id: g.community.id, title: g.community.title },
     role: g.role,
-    players: rows.filter(r => r.communityId === g.community.id).flatMap(r => { const p = ratings.get(r.userId); return p ? [{ ...p, injured: r.injured, reigningMvp: crowns.get(r.communityId)?.includes(r.userId) ?? false }] : []; })
+    players: rows.filter(r => r.communityId === g.community.id).flatMap(r => { const p = ratings.get(r.userId); return p ? [{ ...p, injured: r.injured, reigningMvp: r.reigningMvp }] : []; })
       .sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru')),
   })) });
 });
@@ -51,6 +53,11 @@ ratingsApi.get('/statistics', async c => {
   const { db, now } = c.get('deps');
   const groups = await activeMemberships(db, c.env, c.get('user'));
   return c.json<LeaderboardDto>(await leaderboard(db, groups.map(g => g.community), now));
+});
+/** Связки, тройки и дуэли по тем же группам, что и таблица статистики. */
+ratingsApi.get('/statistics/chemistry', async c => {
+  const groups = await activeMemberships(c.get('deps').db, c.env, c.get('user'));
+  return c.json<ChemistryDto>(await chemistry(c.get('deps').db, groups.map(g => g.community)));
 });
 ratingsApi.get('/players/:userId', async c => {
   const userId = idParam(c.req.param('userId'));

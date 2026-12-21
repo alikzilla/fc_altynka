@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-  availabilityDays, bills, events, feedHidden, feedPosts, feedReactions, matchParticipants, matchReviews, memberships, signups,
+  availabilityDays, bills, events, feedHidden, feedPosts, feedReactions, joinRequests, matchParticipants, matchReviews, memberships, signups,
   skillAssessments, users,
 } from '../db/schema';
 import { leaveEvent, type Deps } from './events';
+import { withdrawInvites } from './invites';
 
 /** Имя вместо удалённого человека везде, где он остаётся в истории. */
 export const DELETED_NAME = 'Удалённый игрок';
@@ -36,7 +37,7 @@ function rewriteJson(json: string, userId: number, scrub: (s: string) => string)
 }
 
 /**
- * «Удалить мои данные» (docs/superpowers/specs/2026-11-24-delete-my-data-design.md): профиль обезличивается и
+ * «Удалить мои данные» (openspec/changes/archive/2026-11-24-delete-my-data/design.md): профиль обезличивается и
  * отвязывается от Telegram, личное удаляется, история матчей остаётся под именем «Удалённый игрок».
  */
 export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResult> {
@@ -49,6 +50,12 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
   // Будущие записи — обычным выходом: резерв продвигается, сообщения группы обновляются. Закрытые матчи остаются.
   const active = await d.db.selectDistinct({ eventId: signups.eventId }).from(signups).where(and(eq(signups.userId, userId), isNull(signups.leftAt)));
   for (const { eventId } of active) await leaveEvent(d, eventId, userId);
+  // Кого человек записал, остаётся записанным, но без отметки «записал: …».
+  await d.db.update(signups).set({ addedBy: null }).where(eq(signups.addedBy, userId));
+  // Ждущие приглашения снимаются как выход; принявшие гости остаются, пригласивший у них — «Удалённый игрок».
+  await withdrawInvites(d, userId);
+  await d.db.delete(joinRequests).where(eq(joinRequests.userId, userId));
+  await d.db.update(joinRequests).set({ decidedBy: null }).where(eq(joinRequests.decidedBy, userId));
 
   // Все имена, под которыми человек мог попасть в тексты и снимки.
   const participantNames = await d.db.selectDistinct({ name: matchParticipants.name }).from(matchParticipants).where(eq(matchParticipants.userId, userId));
@@ -79,7 +86,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     d.db.delete(feedReactions).where(eq(feedReactions.userId, userId)),
     ...own.length ? [d.db.delete(feedReactions).where(or(...ownKey(feedReactions))), d.db.delete(feedHidden).where(or(...ownKey(feedHidden)))] : [],
     d.db.delete(feedPosts).where(eq(feedPosts.userId, userId)),
-    d.db.update(memberships).set({ active: false, injured: false }).where(eq(memberships.userId, userId)),
+    d.db.update(memberships).set({ active: false, injured: false, reigningMvp: false }).where(eq(memberships.userId, userId)),
     d.db.update(matchParticipants).set({ name: DELETED_NAME }).where(eq(matchParticipants.userId, userId)),
     ...reviews.map(r => d.db.update(matchReviews).set({ rosterJson: rewriteJson(r.roster, userId, scrub) }).where(eq(matchReviews.eventId, r.eventId))),
     ...games.map(g => d.db.update(events).set({ gameStateJson: rewriteJson(g.state!, userId, scrub) }).where(eq(events.id, g.id))),

@@ -3,6 +3,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Mock } from 'vitest';
 import { api } from '../src/lib/api';
+import { queryClient, resourceKey } from '../src/lib/queryClient';
 import { Teams } from '../src/screens/Teams';
 import { organizer, player, renderWithApp } from './render';
 import { makeProtocol } from './gameFixtures';
@@ -27,6 +28,7 @@ beforeEach(() => (api.send as Mock).mockReset().mockResolvedValue({ kind: 'ok' }
 test('manual start confirms the full-session lineup and moves to games', async () => {
   const reload=vi.fn();
   const manual={...ev,protocolVersion:1 as const,gameProtocol:makeProtocol({state:'not_started',startedAt:null,currentPair:null,canStart:true,canRecord:false}),teams:{teamCount:2 as const,teams:[main.slice(0,5).map(p=>p.id),main.slice(5).map(p=>p.id)],publishedAt:1,stale:false}};
+  queryClient.setQueryData(resourceKey('/api/events/5'),manual);
   const {history}=renderWithApp(<Teams ev={manual} reload={reload}/>,{me:organizer});
   (api.send as Mock).mockResolvedValueOnce({protocol:makeProtocol({teamCount:2,currentPair:[0,1],restingTeamIndex:null,kickoffTeamIndex:1})});
   await userEvent.click(screen.getByRole('button',{name:'Начать матч'}));
@@ -37,7 +39,9 @@ test('manual start confirms the full-session lineup and moves to games', async (
   expect(within(dialog).queryByText('С мячом начинают Синие')).toBeNull();
   expect(await within(dialog).findByText('С мячом начинают Синие',{},{timeout:4000})).toBeVisible();
   await userEvent.click(within(dialog).getByRole('button',{name:'К игре 1'}));
-  expect(reload).toHaveBeenCalled(); expect(history.at(-1)).toBe('/event/5?tab=games');
+  expect(reload).toHaveBeenCalled(); expect(history.at(-1)).toBe('/event/5/game');
+  // The game screen opens on the started match even before the refresh answers.
+  expect(queryClient.getQueryData<EventDetailDto>(resourceKey('/api/events/5'))?.gameProtocol).toMatchObject({state:'playing',currentPair:[0,1]});
 });
 
 test('swapping a guest changes the draft and requires publishing before start', async () => {
@@ -80,6 +84,24 @@ test('organizer splits 10 players into 2 teams of 5 with visible averages', asyn
   expect(namesIn('Синие')).toHaveLength(5);
   expect(screen.queryByRole('group', { name: 'Жёлтые' })).toBeNull();
   expect(within(team('Красные')).getByText(/5 игроков · \d,\d/)).toBeInTheDocument();
+});
+
+test('past chemistry keeps a winning pair apart and the balance card shows the gap with chemistry', async () => {
+  // Четверо: 1 и 2 по рейтингу уравновешиваются только вместе, но вместе они выигрывают заметно чаще.
+  const four = [s(1, 6), s(2, 4), s(3, 6), s(4, 4)];
+  const small = { ...ev, main: four, mainCount: 4 };
+  queryClient.setQueryData(resourceKey('/api/events/5/teams/chemistry'), { pairs: [{ a: 1, b: 2, value: 1, games: 30 }] });
+  for (let i = 0; i < 5; i++) {
+    const { unmount } = renderWithApp(<Teams ev={small} reload={() => {}} />, { me: organizer });
+    await userEvent.click(screen.getByRole('button', { name: 'Разделить на команды' }));
+    expect([namesIn('Красные'), namesIn('Синие')].some(names => names.includes('Игрок1') && names.includes('Игрок2'))).toBe(false);
+    expect(screen.queryByText(/С учётом химии/)).toBeNull();
+    unmount();
+  }
+  renderWithApp(<Teams ev={{ ...small, teams: { teamCount: 2, teams: [[1, 2], [3, 4]], publishedAt: null, stale: false } }} reload={() => {}} />, { me: organizer });
+  expect(screen.getByText('Разница средних — 0,0')).toBeInTheDocument();
+  expect(screen.getByText(/С учётом химии — 0,5/)).toBeInTheDocument();
+  queryClient.removeQueries({ queryKey: resourceKey('/api/events/5/teams/chemistry') });
 });
 
 test('switching to 3 teams splits into three groups', async () => {
@@ -326,4 +348,25 @@ test('a kit color changes at the tap and comes back with the sheet when the serv
   expect(screen.getByRole('group', { name: 'Красные' })).toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'Зелёные' })).toBeNull();
   expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Не получилось сохранить цвета');
+});
+
+test('the coin answer appears where its outline stood', async () => {
+  const manual={...ev,protocolVersion:1 as const,gameProtocol:makeProtocol({state:'not_started',startedAt:null,currentPair:null,canStart:true,canRecord:false}),teams:{teamCount:2 as const,teams:[main.slice(0,5).map(p=>p.id),main.slice(5).map(p=>p.id)],publishedAt:1,stale:false}};
+  (api.send as Mock).mockResolvedValue({protocol:makeProtocol({teamCount:2,currentPair:[0,1],restingTeamIndex:null,kickoffTeamIndex:1})});
+  renderWithApp(<Teams ev={manual} reload={()=>{}}/>,{me:organizer});
+  await userEvent.click(screen.getByRole('button',{name:'Начать матч'}));
+  const dialog=screen.getByRole('dialog',{name:'Начинаем матч'});
+  expect(within(dialog).getByText('Подбрось монету — здесь появится, кто начинает')).toBeVisible();
+  expect(within(dialog).queryByRole('button',{name:'К игре 1'})).toBeNull();
+  await userEvent.click(within(dialog).getByRole('button',{name:'Подбросить монету'}));
+  expect(await within(dialog).findByText('С мячом начинают Синие',{},{timeout:4000})).toBeVisible();
+  expect(within(dialog).queryByText('Подбрось монету — здесь появится, кто начинает')).toBeNull();
+  expect(within(dialog).getByRole('status')).toHaveClass('reveal');
+});
+
+test('three teams: the coin outline says who rests', async () => {
+  const three={...ev,protocolVersion:1 as const,gameProtocol:makeProtocol({state:'not_started',startedAt:null,currentPair:null,canStart:true,canRecord:false}),teams:{teamCount:3 as const,teams:[main.slice(0,3).map(p=>p.id),main.slice(3,6).map(p=>p.id),main.slice(6).map(p=>p.id)],publishedAt:1,stale:false}};
+  renderWithApp(<Teams ev={three} reload={()=>{}}/>,{me:organizer});
+  await userEvent.click(screen.getByRole('button',{name:'Начать матч'}));
+  expect(within(screen.getByRole('dialog',{name:'Начинаем матч'})).getByText('Подбрось монету — здесь появится, кто отдыхает')).toBeVisible();
 });

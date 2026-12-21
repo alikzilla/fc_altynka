@@ -6,12 +6,12 @@ import { communityByChat } from '../domain/members';
 import type { Env } from '../env';
 import type { EventView, PersonView, Rendered } from '../render/eventMessage';
 import { scheduleChange, type OutNotice } from '../render/notices';
-import { AVAILABLE_NOTE, matchCard, personalCancelled, personalMovement, personalPayment, personalSchedule, personalTeams, placeIn, signupOpen } from '../render/personal';
+import { AVAILABLE_NOTE, matchCard, personalAdded, personalCancelled, personalMovement, personalPayment, personalSchedule, placeIn, signupOpen } from '../render/personal';
 import { getEvent } from '../domain/events';
 import { availabilityOn } from '../domain/availability';
-import { loadPublishedTeams } from './teamsPart';
 import { TgForbidden, TgMessageGone, TgRateLimited, TgRejected, type TgClient } from '../telegram/client';
 import { loadEventView } from './parts';
+import { isMatchGuest } from '../domain/guests';
 
 export const REMINDER_GAP_MS = 24 * 3600_000;
 /** Столько получателей объявления обходит один прогон alarm; остальные — в следующем, со своим лимитом подзапросов. */
@@ -27,7 +27,7 @@ export class PersonalDelivery {
   /** Объявление разослано не всем: уведомление нужно вернуть в очередь без ошибки. */
   more = false;
   private report: DeliveryReport = { at: Date.now(), sent: 0, unavailable: 0, skipped: 0, failed: 0, status: 'complete' };
-  constructor(private db: Db, private env: Env, private tg: TgClient, private storage: DurableObjectStorage, private chatId: number) {}
+  constructor(private db: Db, private env: Env, private tg: TgClient, private storage: DurableObjectStorage, private chatId: number, private eventId?: number) {}
 
   /** Automatic deliveries use the same opt-in, membership and error handling, without group fallback. */
   async automatic(tgId: number, key: string, rendered: Rendered): Promise<boolean | null> {
@@ -47,8 +47,9 @@ export class PersonalDelivery {
     if (!u.notificationsEnabled) return null;
     const [member] = await this.db.select().from(memberships)
       .where(and(eq(memberships.communityId, community.id), eq(memberships.userId, u.id)));
-    if (!member) return null;
-    return await this.tg.isMember(this.chatId, tgId) ? u : null;
+    if (member && await this.tg.isMember(this.chatId, tgId)) return u;
+    // Гость матча не в группе, но о своём матче узнаёт лично, как участник.
+    return this.eventId !== undefined && await isMatchGuest(this.db, this.eventId, u.id) ? u : null;
   }
 
   private async deliver(tgId: number, key: string, rendered: Rendered, editOnly = false, force = false): Promise<boolean | null> {
@@ -132,14 +133,6 @@ export class PersonalDelivery {
     }
   }
 
-  private async teams(eventId: number): Promise<void> {
-    const published = await loadPublishedTeams(this.db, eventId);
-    if (!published) return;
-    for (const tgId of recipientIds(published.teams.flatMap(t => t.players))) {
-      await this.deliver(tgId, `pm:teams:${tgId}`, personalTeams(this.env, published.view, published.teams, tgId));
-    }
-  }
-
   async notice(n: OutNotice, view: EventView): Promise<OutNotice> {
     if (n.kind === 'cancelled') {
       if (view.status === 'cancelled') for (const tgId of recipientIds([...view.main, ...view.reserve])) {
@@ -148,7 +141,11 @@ export class PersonalDelivery {
       return n;
     }
     if (n.kind === 'announced') { await this.announce(view); return n; }
-    if (n.kind === 'teams') { await this.teams(view.id); return n; }
+    if (n.kind === 'added') {
+      if (view.status !== 'collecting' && view.status !== 'scheduled') return n;
+      for (const p of n.people) if (p.tgId !== null) await this.deliver(p.tgId, `pm:added:${p.signupId}`, personalAdded(this.env, view, p, n.byName));
+      return n;
+    }
     if (n.kind === 'moves') {
       if (view.status !== 'collecting' && view.status !== 'scheduled') return { ...n, promoted: [], demoted: [] };
       const route = async (people: PersonView[], promoted: boolean) => {

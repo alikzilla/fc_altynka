@@ -1,6 +1,5 @@
 import { matchPhase, myMatchResult, splitQueue, teamColorsFor, type GameState, type CommunityDto, type EventDetailDto, type EventsListDto, type EventSummaryDto, type MatchArchiveDto, type QueueSplit, type Role, type SignupDto } from '@altynka/core';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, or } from 'drizzle-orm';
-import { reigningMvps } from './awards';
 import type { Db } from '../db/client';
 import { events, memberships, signups, venues, type EventRow, type SignupRow } from '../db/schema';
 import { usersById } from '../sync/parts';
@@ -10,6 +9,7 @@ import { matchReview, playerRatings } from './ratings';
 import { billDtoFromRow, getBillByEvent } from './bills';
 import { gameProtocolFromEvent } from './gameStart';
 import { activeEventFilter, pastEventFilter } from './eventPhase';
+import { guestView } from './guests';
 
 const { gameStateJson: _protocolJson, ...summaryColumns } = getTableColumns(events);
 type SummaryEvent = Omit<EventRow, 'gameStateJson'>;
@@ -121,19 +121,22 @@ export async function matchArchive(db: Db, groups: CommunityDto[], viewerUserId:
 export async function eventDetail(
   db: Db,
   eventId: number,
-  viewer: { userId: number; role: Role; community: CommunityDto },
+  viewer: { userId: number; role: Role; community: CommunityDto; guest?: boolean },
   now = Date.now(),
 ): Promise<EventDetailDto | null> {
   const ev = await getEvent(db, eventId);
   if (!ev || ev.communityId !== viewer.community.id) return null;
   const q = await loadQueue(db, eventId, ev.baseLimit);
   const all = [...q.main, ...q.reserve];
-  const byId = await usersById(db, all.flatMap(s => [s.userId, s.invitedBy]).filter((x): x is number => x !== null));
+  const byId = await usersById(db, all.flatMap(s => [s.userId, s.invitedBy, s.addedBy]).filter((x): x is number => x !== null));
   const showLevels = viewer.role !== 'player';
   const playerIds = all.flatMap(s => s.userId === null ? [] : [s.userId]);
-  const injured = new Set(playerIds.length ? (await db.select({ userId: memberships.userId }).from(memberships).where(and(
-    eq(memberships.communityId, ev.communityId), eq(memberships.injured, true), inArray(memberships.userId, playerIds)))).map(r => r.userId) : []);
-  const crowned = new Set(playerIds.length ? (await reigningMvps(db, [ev.communityId], now)).get(ev.communityId) ?? [] : []);
+  // Травма и корона — флаги членства в группе матча: одна выборка, без пересчёта голосов прошлых матчей.
+  const flags = playerIds.length ? await db.select({ userId: memberships.userId, injured: memberships.injured, reigningMvp: memberships.reigningMvp })
+    .from(memberships).where(and(eq(memberships.communityId, ev.communityId), inArray(memberships.userId, playerIds),
+      or(eq(memberships.injured, true), eq(memberships.reigningMvp, true)))) : [];
+  const injured = new Set(flags.filter(f => f.injured).map(f => f.userId));
+  const crowned = new Set(flags.filter(f => f.reigningMvp).map(f => f.userId));
   const levels = new Map<number, number>();
   if (showLevels) {
     const ratings = await playerRatings(db, all.flatMap(s => s.userId === null ? [] : [s.userId]), now, byId);
@@ -147,7 +150,11 @@ export async function eventDetail(
       userId: s.userId,
       guestOfName: s.userId === null && s.invitedBy !== null ? (byId.get(s.invitedBy)?.displayName ?? null) : null,
       invitedByUserId: s.userId === null ? s.invitedBy : null,
+      addedByName: s.addedBy !== null ? (byId.get(s.addedBy)?.displayName ?? null) : null,
+      addedByUserId: s.addedBy,
     };
+    if (s.userId === null && s.inviteToken !== null && s.inviteExpiresAt !== null) base.invite = { expiresAt: s.inviteExpiresAt };
+    if (s.userId !== null && s.invitedBy !== null) base.invitedByName = byId.get(s.invitedBy)?.displayName ?? null;
     if (s.userId !== null) base.photoUrl = byId.get(s.userId)?.photoUrl ?? null;
     if (showLevels) base.level = s.userId !== null ? (levels.get(s.userId) ?? 5) : (s.guestLevel ?? 5);
     if (showLevels && s.userId !== null) base.kaspiPhone = byId.get(s.userId)?.kaspiPhone ?? null;
@@ -165,6 +172,7 @@ export async function eventDetail(
     gameProtocol: await gameProtocolFromEvent({db,now,sync:{request:async()=>{}}}, ev, showLevels, { teams, mainCount: q.main.length }),
     ...summary(ev, q, viewer.userId, now, viewer.community),
     viewerRole: viewer.role,
+    ...(viewer.guest ? { guest: await guestView(db, ev.communityId, viewer.userId) } : {}),
     placeMapUrl: venue?.mapUrl ?? null,
     comment: ev.comment,
     main: q.main.map(dto),

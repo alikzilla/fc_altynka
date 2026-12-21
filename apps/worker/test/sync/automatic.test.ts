@@ -1,7 +1,7 @@
 import { FUTURE_START, futureDate, futureTime } from '../futureClock';
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { communities, events, users } from '../../src/db/schema';
+import { communities, events, matchParticipants, users } from '../../src/db/schema';
 import { closeBill, markPaid, upsertBill } from '../../src/domain/bills';
 import { addGuest, cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, loadQueue, scheduleEvent } from '../../src/domain/events';
 import { finishMatch, submitReview } from '../../src/domain/ratings';
@@ -225,8 +225,11 @@ async function awardWorld() {
   await joinEvent(w.d, w.ev, erlan.id);
   await w.finish();
   const ev = (await getEvent(db(), w.ev))!;
+  const played = (await db().select().from(matchParticipants).where(eq(matchParticipants.eventId, w.ev))).flatMap(p => p.userId === null ? [] : [p.userId]);
   for (const voter of [w.org.id, erlan.id]) {
-    expect(await submitReview(w.d, ev, voter, { scores: [], gameScore: 7, skipped: false, awards: { mvp: w.payer.id } })).toBe('ok');
+    // Полный бюллетень: Тимур первым, дальше остальные сыгравшие, кроме самого голосующего.
+    const mvp = [w.payer.id, ...played.filter(id => id !== voter && id !== w.payer.id)].slice(0, 3);
+    expect(await submitReview(w.d, ev, voter, { scores: [], gameScore: 7, skipped: false, awards: { mvp } })).toBe('ok');
   }
   const closesAt = futureTime('17:00:00', 3); // 72 часа после завершения, 22:00 по Алматы: тихие часы
   const congrats = () => w.personal().filter(m => m.html.includes('MVP матча — это ты'));
@@ -241,7 +244,7 @@ test('award winners are congratulated once after voting closes, in delivery hour
   expect(await w.alarm()).toBe(futureTime('05:00:00', 4));
   now = (await w.alarm())!; await w.flush();
   expect(w.congrats()).toHaveLength(1);
-  expect(w.congrats()[0].html).toContain('За тебя проголосовали 2 партнёра.');
+  expect(w.congrats()[0].html).toContain('За тебя проголосовали 2 партнёра — 30 очков в бюллетенях.');
   expect(w.congrats()[0].html).toContain('Новый уровень: «MVP», дерево.');
   expect(w.congrats()[0].keyboard?.inline_keyboard[0][0]).toMatchObject({ text: 'Посмотреть награды', url: expect.stringContaining(`startapp=e${w.ev}`) });
   await w.stub.request(w.ev, { parts: [], review: true }); await w.flush();

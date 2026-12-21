@@ -9,7 +9,7 @@ test('default dry run shows the public configuration without reading credentials
   assert.match(logs.join('\n'), /dry-run/);
   const scopes = config.filter(c => c.method === 'setMyCommands');
   assert.deepEqual(scopes.map(c => c.payload.scope.type), ['all_private_chats', 'all_group_chats']);
-  assert.deepEqual(scopes[1].payload.commands.map(c => c.command), ['matches', 'help']);
+  assert.deepEqual(scopes[1].payload.commands.map(c => c.command), ['matches', 'help', 'all', 'signed', 'unsigned']);
   assert.equal(scopes[0].payload.commands.some(c => c.command === 'newmatch'), false);
   assert.equal(config.find(c => c.method === 'setChatMenuButton').payload.menu_button.text, 'Открыть');
   assert.equal(config.find(c => c.method === 'setChatMenuButton').payload.menu_button.web_app.url, 'https://t.me/fc_altynka_bot/fc_altynka_app');

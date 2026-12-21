@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { TEAM_COLORS, type TeamColor } from '@altynka/core';
+import { TEAM_COLORS, type TeamChemistryDto, type TeamColor } from '@altynka/core';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import { getEvent } from '../domain/events';
 import { publishTeams, saveTeams, updateTeamColors } from '../domain/teams';
+import { teamChemistry } from '../domain/chemistry';
 import { body, idParam, statusFor } from './validate';
 
 export const teamsApi = new Hono<AppEnv>();
@@ -27,6 +28,14 @@ teamsApi.put('/events/:id/teams', body(teamsBody), async c => {
   const guestLevels = Object.fromEntries(Object.entries(v.guestLevels).map(([k, lvl]) => [Number(k), lvl]));
   const r = await saveTeams(c.get('deps'), ev.id, { teamCount: v.teamCount, teams: v.teams, guestLevels, refreshRatings: v.refreshRatings, ratingSnapshot: v.ratingSnapshot });
   return c.json({ kind: r }, r === 'invalid' ? 400 : statusFor(r));
+});
+
+/** Химия пар основы для «Разделить» и «Перемешать»: сильные связки расходятся по разным командам. */
+teamsApi.get('/events/:id/teams/chemistry', async c => {
+  const id = idParam(c.req.param('id'));
+  const ev = id === null ? null : await getEvent(c.get('deps').db, id);
+  if (!ev || ev.communityId !== c.get('community').id) return c.json({ error: 'not_found' }, 404);
+  return c.json<TeamChemistryDto>(await teamChemistry(c.get('deps').db, ev.id, ev.communityId));
 });
 
 teamsApi.post('/events/:id/teams/publish', async c => {

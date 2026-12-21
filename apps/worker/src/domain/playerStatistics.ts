@@ -12,9 +12,9 @@ export async function playerGameStatistics(db: Db, userId: number, viewerId: num
   const rows = await db.all<{eventId:number;date:string;place:string|null;communityId:number;communityTitle:string;state:string;colors:string|null;score:number|null}>(sql`
     SELECT e.id AS eventId,e.date,e.place,c.id AS communityId,c.title AS communityTitle,
       e.game_state_json AS state,e.team_colors AS colors,
-      (SELECT CASE WHEN count(v.score) >= ${MIN_REVIEW_VOTES} THEN round(avg(v.score),1) ELSE NULL END
-        FROM player_votes v JOIN match_reviews r ON r.event_id=v.event_id
-        WHERE v.event_id=e.id AND v.recipient_id=${userId} AND r.closes_at<=${now}) AS score
+      (SELECT CASE WHEN s.votes >= ${MIN_REVIEW_VOTES} THEN round(s.total*1.0/s.votes,1) ELSE NULL END
+        FROM match_scores s JOIN match_reviews r ON r.event_id=s.event_id
+        WHERE s.event_id=e.id AND s.user_id=${userId} AND r.closes_at<=${now}) AS score
     FROM events e JOIN communities c ON c.id=e.community_id
     WHERE e.protocol_version=1 AND e.started_at IS NOT NULL AND e.game_state_json IS NOT NULL
       AND e.status<>'cancelled' AND EXISTS (SELECT 1 FROM json_each(e.game_state_json,'$.roster') person

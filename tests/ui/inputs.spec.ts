@@ -44,7 +44,8 @@ for (const width of [280, 320, 390, 430]) {
         await page.getByRole('spinbutton', { name: 'Сумма расхода 1' }).fill('10000000');
       }
       if (path.includes('tab=list')) {
-        await page.getByRole('button', { name: 'Добавить друга', exact: true }).click();
+        await page.getByRole('button', { name: 'Добавить', exact: true }).click();
+        await page.getByRole('button', { name: 'Друга по ссылке', exact: true }).click();
         scope = page.getByRole('dialog', { name: 'Привести друга' });
         await page.getByLabel('Имя друга').fill('ДругСОченьДлиннымИменем');
       }

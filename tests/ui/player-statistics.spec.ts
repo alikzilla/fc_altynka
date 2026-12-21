@@ -94,3 +94,16 @@ test('peer profile retains sports information without private settings',async({p
   await expect(sheet.getByText(/Kaspi/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+for(const theme of ['dark','light','black','white'])test(`rating keeps its tier colours and the empty medal stays a hexagon outline (${theme})`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});await mock(page,theme,null);await page.goto('/profile');
+  const empty=page.locator('.achievement-pinned .achievement-medal[data-empty]');
+  await expect(empty).toBeVisible();
+  expect(await empty.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  await page.getByRole('region',{name:'Профиль игрока'}).getByRole('button',{name:/Рейтинг 2,9 из 10/}).click();
+  const legend=page.locator('.rating-legend .rating-emblem>strong');
+  await expect(legend).toHaveCount(5);
+  const colours=await legend.evaluateAll(els=>els.map(el=>getComputedStyle(el).color));
+  expect(new Set(colours).size).toBe(5);
+  const [r,g,b]=colours[1].match(/\d+/g)!.map(Number);
+  expect(g).toBeGreaterThan(r+40);expect(g).toBeGreaterThan(b+40);
+});

@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm';
-import type { GameProtocolDto, GameResultInput } from '@altynka/core';
+import type { GameLive, GameProtocolDto, GameResultInput, GoalRuns } from '@altynka/core';
 import { events } from '../../src/db/schema';
+import { getEvent } from '../../src/domain/events';
 import { getGameProtocol, startGameSession } from '../../src/domain/gameStart';
+import { setGameLive } from '../../src/domain/gameLive';
 import { recordGameResult, editGameResult, undoLastGame } from '../../src/domain/games';
 import { gameFixture } from './gameFixture';
 
@@ -125,5 +127,65 @@ describe('assists', () => {
     expect((await record({...base,assists:[]},'same')).kind).toBe('ok');
     const changed = await record({...base,assists:[{scorerSignupId:scorer.signupId,assistSignupId:passer.signupId,goals:1}]},'same',protocol.revision);
     expect(changed.kind).not.toBe('ok');
+  });
+});
+
+describe('live score', () => {
+  const sides = () => {
+    const pair = protocol.currentPair!;
+    const own = protocol.roster.filter(p=>p.teamIndex===pair[0]).map(p=>p.signupId);
+    return { own };
+  };
+  const live = async (gameSequence: number, runs: GoalRuns): Promise<GameLive> => {
+    const value = { gameSequence, updatedAt: w.d.now + 1000, runs };
+    expect(await setGameLive(w.d,w.eventId,value)).toEqual({kind:'ok',live:value});
+    return value;
+  };
+  const storedLive = async () => (await getEvent(w.d.db,w.eventId))?.gameLiveJson ?? null;
+  const recorded = async (input: GameResultInput) => { const r = await record(input); if (r.kind !== 'ok') throw new Error(r.kind); return r.protocol; };
+
+  test('recording a game clears the live score', async () => {
+    const { own } = sides();
+    await live(1,[[{signupId:own[0],assist:null,goals:1}],[]]);
+    const after = await recorded({score:[1,0],scorers:[{signupId:own[0],goals:1}]});
+    expect(after.live).toBeNull();
+    expect(await storedLive()).toBeNull();
+    // A retried record under the same request ID leaves the live score of the next game alone.
+    const next = await live(2,[[{signupId:null,assist:null,goals:1}],[]]);
+    expect((await record({score:[1,0],scorers:[{signupId:own[0],goals:1}]},'record',protocol.revision)).kind).toBe('ok');
+    expect((await getGameProtocol(w.d,w.eventId,true))?.live).toEqual(next);
+  });
+
+  test('undo turns the removed game into the live score', async () => {
+    const { own } = sides();
+    const first = await recorded({score:[2,1],scorers:[{signupId:own[0],goals:2}],assists:[{scorerSignupId:own[0],assistSignupId:own[1],goals:1}]});
+    await live(2,[[{signupId:null,assist:null,goals:2}],[]]);
+    w.d.now += 5000;
+    const undone = await undoLastGame(w.d,w.eventId,w.actorId,{requestId:'undo',expectedRevision:first.revision});
+    if (undone.kind !== 'ok') throw new Error(undone.kind);
+    expect(undone.protocol.live).toEqual({
+      gameSequence: 1, updatedAt: w.d.now,
+      runs: [[{signupId:own[0],assist:own[1],goals:1},{signupId:own[0],assist:null,goals:1}],[{signupId:null,assist:null,goals:1}]],
+    });
+  });
+
+  test('an edit that changes the current pair clears the live score', async () => {
+    const first = await recorded({score:[1,0],scorers:[]});
+    await live(2,[[{signupId:null,assist:null,goals:1}],[]]);
+    const edited = await editGameResult(w.d,w.eventId,first.games[0].id,w.actorId,{requestId:'edit',expectedRevision:first.revision},{score:[0,1],scorers:[]});
+    if (edited.kind !== 'ok') throw new Error(edited.kind);
+    expect(edited.protocol.currentPair).not.toEqual(first.currentPair);
+    expect(edited.protocol.live).toBeNull();
+    expect(await storedLive()).toBeNull();
+  });
+
+  test('an edit that keeps the pair keeps the live score', async () => {
+    const { own } = sides();
+    const first = await recorded({score:[1,0],scorers:[{signupId:own[0],goals:1}]});
+    const next = await live(2,[[{signupId:null,assist:null,goals:1}],[]]);
+    const edited = await editGameResult(w.d,w.eventId,first.games[0].id,w.actorId,{requestId:'edit',expectedRevision:first.revision},{score:[1,0],scorers:[{signupId:own[1],goals:1}]});
+    if (edited.kind !== 'ok') throw new Error(edited.kind);
+    expect(edited.protocol.currentPair).toEqual(first.currentPair);
+    expect(edited.protocol.live).toEqual(next);
   });
 });

@@ -1,10 +1,13 @@
-import { contrastRatio, type AppTheme, type Club, type ClubPattern } from '@altynka/core';
+import { contrastRatio, type Club, type ClubPattern } from '@altynka/core';
 
-const PAGE_BG: Record<AppTheme, string> = { dark: '#08090b', light: '#f4f2f7' };
+/** Схема страницы: чёрная и белая темы красят клуб как тёмная и светлая. */
+export type Scheme = 'dark' | 'light';
+
+const PAGE_BG: Record<Scheme, string> = { dark: '#08090b', light: '#f4f2f7' };
 /** Текст и подсказка страницы (--text, --hint в app.css и themes.css): подзаголовок экрана стоит прямо на шапке. */
-const PAGE_TEXT: Record<AppTheme, [string, string]> = { dark: ['#f2f1f8', '#b6b2c2'], light: ['#241f2e', '#655c71'] };
+const PAGE_TEXT: Record<Scheme, [string, string]> = { dark: ['#f2f1f8', '#b6b2c2'], light: ['#241f2e', '#655c71'] };
 /** Прозрачность узора шапки по спеке; ниже, если иначе текст на узоре не читается. */
-const PATTERN_OPACITY: Record<AppTheme, number> = { dark: 0.55, light: 0.3 };
+const PATTERN_OPACITY: Record<Scheme, number> = { dark: 0.55, light: 0.3 };
 const STRIPE_WIDTH = 34;
 /** Доля акцента в мягком фоне чипов (поверх цвета страницы). */
 const SOFT_SHARE = 0.1;
@@ -42,7 +45,7 @@ export function clubPatternCss(pattern: ClubPattern): string {
  * Самая сильная прозрачность узора (шаг 0,01, не выше спеки), при которой текст и подсказка страницы
  * поверх каждого цвета узора дают не меньше 4,5:1. Верх шапки — узор в полную силу, без маски.
  */
-function patternOpacity(club: Club, theme: AppTheme): number {
+function patternOpacity(club: Club, theme: Scheme): number {
   const bg = PAGE_BG[theme];
   const colors = patternColors(club.pattern);
   const readable = (alpha: number) => colors.every(color => {
@@ -58,7 +61,7 @@ function patternOpacity(club: Club, theme: AppTheme): number {
 export const CLUB_VARIABLES = ['--accent', '--accent-ink', '--on-accent', '--accent-soft', '--club-accent', '--club-on-accent', '--club-pattern', '--club-pattern-opacity'] as const;
 
 /** Переменные, которыми клуб перекрашивает акцент приложения в выбранной теме. */
-export function clubVariables(club: Club, theme: AppTheme): Record<(typeof CLUB_VARIABLES)[number], string> {
+export function clubVariables(club: Club, theme: Scheme): Record<(typeof CLUB_VARIABLES)[number], string> {
   const t = club[theme];
   return {
     '--accent': t.accent,

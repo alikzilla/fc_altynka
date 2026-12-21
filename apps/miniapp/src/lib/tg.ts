@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getTheme } from './theme';
+import { getTheme, paintTheme, THEME_BACKGROUND } from './theme';
 
 interface TgWebApp {
   initData: string;
@@ -12,8 +12,8 @@ interface TgWebApp {
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   setBottomBarColor?(color: string): void;
-  onEvent?(event: string, callback: () => void): void;
-  offEvent?(event: string, callback: () => void): void;
+  onEvent?(event: string, callback: (event?: { isStateStable?: boolean }) => void): void;
+  offEvent?(event: string, callback: (event?: { isStateStable?: boolean }) => void): void;
   platform?: string;
   isFullscreen?: boolean;
   requestFullscreen?(): void;
@@ -24,6 +24,7 @@ interface TgWebApp {
   openTelegramLink?(url: string): void;
   close?(): void;
   requestWriteAccess?(callback: (granted: boolean) => void): void;
+  shareMessage?(msgId: string, callback?: (sent: boolean) => void): void;
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy'): void;
     notificationOccurred(type: 'success' | 'error' | 'warning'): void;
@@ -43,9 +44,8 @@ export function ready(): () => void {
   const app = wa();
   const syncTheme = () => {
     const theme = getTheme();
-    const color = theme === 'light' ? '#f4f2f7' : '#08090b';
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
+    const color = THEME_BACKGROUND[theme];
+    paintTheme(theme);
     if (app?.isVersionAtLeast?.('6.9')) app.setHeaderColor?.(color);
     if (app?.isVersionAtLeast?.('6.1')) app.setBackgroundColor?.(color);
     if (app?.isVersionAtLeast?.('7.10')) app.setBottomBarColor?.(color);
@@ -112,6 +112,20 @@ export function watchHomeScreen(report: (status: HomeScreenStatus) => void): () 
   return () => app.offEvent?.('homeScreenAdded', added);
 }
 
+/**
+ * Telegram's own report that the mini app's viewport changed (the client resized the web view, e.g. for the
+ * keyboard on Android, or the panel moved). Calls back only once the size has settled (`isStateStable`; clients
+ * that send no flag count as settled), so a sheet takes the final value rather than every step of the motion.
+ * Returns the unsubscribe; outside Telegram nothing is reported.
+ */
+export function watchViewport(settled: () => void): () => void {
+  const app = wa();
+  if (!app?.onEvent) return () => {};
+  const changed = (event?: { isStateStable?: boolean }) => { if (event?.isStateStable !== false) settled(); };
+  app.onEvent('viewportChanged', changed);
+  return () => app.offEvent?.('viewportChanged', changed);
+}
+
 export function addToHomeScreen(): void {
   try { wa()?.addToHomeScreen?.(); } catch { /* not available on this client */ }
 }
@@ -144,6 +158,19 @@ export function openTelegramLink(url: string): void {
 /** Telegram's own «Переслать» chooser with a link and a line of text. */
 export function shareLink(url: string, text: string): void {
   openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+}
+
+/** Telegram's chat picker for a message the bot prepared; null — this client cannot (Bot API 8.0+). */
+export async function shareMessage(id: string): Promise<boolean | null> {
+  const app = wa();
+  if (!app?.isVersionAtLeast?.('8.0') || !app.shareMessage) return null;
+  return new Promise(resolve => {
+    try {
+      app.shareMessage!(id, sent => resolve(sent));
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 /** null means the client cannot offer the native permission dialog. */

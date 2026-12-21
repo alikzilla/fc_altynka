@@ -67,10 +67,11 @@ test('the match card names its group even for a single-group player', async () =
   expect(within(card).getByText('FC Altynka')).toBeVisible();
 });
 
-test('«Добавить друга» opens a bottom sheet over the match instead of a new screen', async () => {
+test('«Добавить» → «Друга» opens a bottom sheet over the match instead of a new screen', async () => {
   ev.status = 'collecting';
   const { loc } = open();
-  await userEvent.click(await screen.findByRole('button', { name: 'Добавить друга' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Друга по ссылке' }));
   expect(await screen.findByRole('dialog', { name: 'Привести друга' })).toBeVisible();
   expect(loc.history.at(-1)).toBe('/event/7?tab=list');
 });
@@ -320,3 +321,20 @@ test('an organizer removal takes the row away at once and puts it back when the 
   expect(screen.getByText('Ерлан')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /Резерв/ })).toBeInTheDocument();
 });
+
+test("the organizer's note sits in the match card beside time and place", async () => {
+  open();
+  const card = await screen.findByRole('region', { name: 'Матч и твоё участие' });
+  expect(card).toHaveTextContent('Берём две футболки');
+});
+
+test('a cancelled match opens with a banner that closes the question of signing up and paying', async () => {
+  ev = { ...ev, status: 'cancelled' };
+  open();
+  const banner = (await screen.findByRole('heading', { name: 'Матч отменён' })).closest('section')!;
+  expect(banner).toHaveAttribute('role', 'status');
+  expect(banner).toHaveTextContent('Матч отменён');
+  expect(banner).toHaveTextContent('оплачивать ничего не нужно');
+  expect(within(banner).getByRole('link', { name: 'К матчам' })).toHaveAttribute('href', '/matches');
+});
+

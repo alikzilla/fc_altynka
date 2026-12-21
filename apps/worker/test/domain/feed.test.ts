@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { feedPosts, users } from '../../src/db/schema';
-import { cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, scheduleEvent } from '../../src/domain/events';
+import { cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, scheduleEvent } from '../../src/domain/events';
 import { awardsToPublish, hideFeedPost, listFeed, setFeedReaction } from '../../src/domain/feed';
 import { env } from 'cloudflare:test';
 import { startGameSession } from '../../src/domain/gameStart';
@@ -12,6 +12,9 @@ import { gameFixture } from './gameFixture';
 type World = Awaited<ReturnType<typeof gameFixture>>;
 const feed = async (w: World) => (await listFeed(w.d, [w.community], w.actorId)).posts;
 const kinds = async (w: World) => (await feed(w)).map(p => p.kind).sort();
+/** A full MVP ballot: the given players first, then the other players, never the voter; three places of four candidates. */
+const fullBallot = (w: World, voterId: number, ...first: number[]) =>
+  [...first, ...w.people.map(p => p.id).filter(id => id !== voterId && !first.includes(id))].slice(0, 3);
 
 async function play(w: World) {
   await startGameSession(w.d, w.eventId, w.actorId, { requestId: 'start', expectedRevision: 0 });
@@ -37,6 +40,18 @@ test('news before the match: signup, time, teams; a new time replaces the old wo
   expect(after).toHaveLength(1);
   expect(after[0].text).toContain('21:30');
   expect(after[0].createdAt).toBe(w.d.now);
+});
+
+test('moving a match rewrites the dates in its pre-match news and keeps their order', async () => {
+  const w = await gameFixture(2);
+  w.d.now = Date.parse('2026-11-08T05:00:00Z');
+  const before = await feed(w);
+  expect(await moveEvent(w.d, w.eventId, '2026-11-15')).toBe('ok');
+  const after = await feed(w);
+  expect(after.map(p => [p.kind, p.createdAt, p.eventDate])).toEqual(before.map(p => [p.kind, p.createdAt, '2026-11-15']));
+  for (const p of after) expect(p.text).not.toMatch(/8 ноября|воскресенье, 8/i);
+  expect(after.find(p => p.kind === 'signup_open')!.text).toMatch(/15 ноября/);
+  expect(after.find(p => p.kind === 'scheduled')!.text).toContain('20:00');
 });
 
 test('«состав собран» appears when the main squad fills and leaves with the first free place', async () => {
@@ -165,7 +180,8 @@ test('the ceremony is posted once after voting closes and replaces the best-rate
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 4)) {
     const scores = [{ userId: w.people[0].id, score: 9 }, { userId: w.people[4].id, score: 6 }];
-    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: w.people[0].id, goalkeeper: w.people[4].id } })).toBe('ok');
+    // The MVP ballot also names runners-up: the results carry contenders, the ceremony must not.
+    expect(await submitReview(w.d, ev, voter.id, { scores, gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id, w.people[4].id), goalkeeper: w.people[4].id } })).toBe('ok');
   }
   expect(await kinds(w)).not.toContain('ceremony');
   w.d.now += 73 * 3_600_000;
@@ -175,6 +191,9 @@ test('the ceremony is posted once after voting closes and replaces the best-rate
   expect(post.ceremony!.map(c => [c.award, c.userId, c.votes])).toEqual([['mvp', w.people[0].id, 3], ['goalkeeper', w.people[4].id, 3]]);
   expect(post.ceremony![0]).toMatchObject({ name: 'Игрок 0', photoUrl: null, stats: { goals: 3, games: 2, wins: 2, assists: 0 }, sharedWith: [] });
   expect(post.ceremony![0].text).toContain('Игрок 0');
+  const [stored] = await w.d.db.select({ payloadJson: feedPosts.payloadJson }).from(feedPosts).where(eq(feedPosts.id, post.id));
+  expect(stored.payloadJson).not.toContain('contenders');
+  expect(post.ceremony!.some(c => 'contenders' in c)).toBe(false);
   const after = await kinds(w);
   expect(after.filter(k => k === 'ceremony')).toHaveLength(1);
   expect(after).not.toContain('top_rated');
@@ -202,9 +221,9 @@ test('a match where no award reached two votes is not picked up for publishing a
   const w = await gameFixture(2);
   await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
-  // Three voters, three different MVPs: votes exist, nobody wins.
+  // Three voters, three different defenders: votes exist, nobody wins. (A full MVP ballot from three voters always finds a winner.)
   for (const [i, voter] of w.people.slice(1, 4).entries()) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[[0, 4, 1][i]].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { defender: w.people[[0, 4, 1][i]].id } })).toBe('ok');
   }
   w.d.now += 73 * 3_600_000;
   expect(await awardsToPublish(w.d, [w.community.id])).toEqual([]);
@@ -230,7 +249,7 @@ test('a match that already has an old awards post never gets a ceremony', async 
   await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 4)) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[0].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id) } })).toBe('ok');
   }
   await w.d.db.insert(feedPosts).values({ communityId: w.community.id, eventId: w.eventId, kind: 'awards', slot: 'awards', variant: 0, position: 0, text: 'MVP матча: Игрок 0.', createdAt: w.d.now });
   w.d.now += 73 * 3_600_000;
@@ -245,7 +264,7 @@ test('the ceremony survives a correction of the match result unchanged', async (
   const gameId = await play(w);
   const ev = (await getEvent(w.d.db, w.eventId))!;
   for (const voter of w.people.slice(1, 3)) {
-    await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: w.people[0].id } });
+    expect(await submitReview(w.d, ev, voter.id, { scores: [{ userId: w.people[0].id, score: 9 }], gameScore: 8, skipped: false, awards: { mvp: fullBallot(w, voter.id, w.people[0].id) } })).toBe('ok');
   }
   w.d.now += 73 * 3_600_000;
   const before = (await feed(w)).find(p => p.kind === 'ceremony')!;

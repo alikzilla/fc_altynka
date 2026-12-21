@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS } from '@altynka/core';
+import { ACHIEVEMENT_IDS, APP_THEMES } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -7,6 +7,12 @@ export const communities = sqliteTable('communities', {
   tgChatId: integer('tg_chat_id').notNull().unique(),
   title: text('title').notNull(),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  /** Срок закрытия последнего голосования группы, уже учтённого в короне MVP; null — корону ещё не считали. */
+  crownClosesAt: integer('crown_closes_at'),
+  /** Ссылка группы с одобрением для заявок гостей; создаёт бот при первой заявке. */
+  joinLink: text('join_link'),
+  /** Есть ли у бота право «Добавлять участников» (обновляют /bind и my_chat_member). */
+  canInvite: integer('can_invite', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const users = sqliteTable('users', {
@@ -20,7 +26,7 @@ export const users = sqliteTable('users', {
   profileCompletedAt: integer('profile_completed_at'),
   playingPosition: text('playing_position', { enum: ['goalkeeper', 'defender', 'midfielder', 'forward', 'universal'] }),
   dominantFoot: text('dominant_foot', { enum: ['right', 'left', 'both'] }),
-  theme: text('theme', { enum: ['dark', 'light'] }).notNull().default('dark'),
+  theme: text('theme', { enum: APP_THEMES }).notNull().default('dark'),
   pinnedAchievement: text('pinned_achievement', { enum: ACHIEVEMENT_IDS }),
   favoriteClub: text('favorite_club'),
   notificationsEnabled: integer('notifications_enabled', { mode: 'boolean' }).notNull().default(false),
@@ -48,6 +54,8 @@ export const memberships = sqliteTable(
     legacy: integer('legacy', { mode: 'boolean' }).notNull().default(false),
     /** Травму отмечает администратор группы; видна только в этой группе. */
     injured: integer('injured', { mode: 'boolean' }).notNull().default(false),
+    /** Действующий MVP группы; пересчитывает refreshCrowns, когда закрывается голосование. */
+    reigningMvp: integer('reigning_mvp', { mode: 'boolean' }).notNull().default(false),
   },
   t => [primaryKey({ columns: [t.communityId, t.userId] }), index('memberships_user').on(t.userId, t.communityId)],
 );
@@ -59,6 +67,8 @@ export const events = sqliteTable('events', {
   gameRevision: integer('game_revision').notNull().default(0),
   rosterRevision: integer('roster_revision').notNull().default(0),
   gameStateJson: text('game_state_json'),
+  gameTimerJson: text('game_timer_json'),
+  gameLiveJson: text('game_live_json'),
   reviewSyncPending: integer('review_sync_pending', { mode: 'boolean' }).notNull().default(false),
   ratingEnabled: integer('rating_enabled', { mode: 'boolean' }).notNull().default(false),
   ratingSnapshot: text('rating_snapshot'),
@@ -94,17 +104,41 @@ export const signups = sqliteTable(
     userId: integer('user_id').references(() => users.id),
     guestName: text('guest_name'),
     invitedBy: integer('invited_by').references(() => users.id),
+    /** Кто записал участника на матч; null — записался сам. */
+    addedBy: integer('added_by').references(() => users.id),
     seq: integer('seq').notNull(),
     /** Не используется: очередь строгая, ручного перевода в основу нет. Колонка осталась от первой версии. */
     manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
     leftAt: integer('left_at'),
     guestLevel: integer('guest_level'),
     createdAt: integer('created_at').notNull(),
+    /** Ждущее приглашение по ссылке: токен из `startapp=i<token>`; после принятия — null. */
+    inviteToken: text('invite_token'),
+    inviteExpiresAt: integer('invite_expires_at'),
   },
   t => [
     uniqueIndex('signups_event_seq').on(t.eventId, t.seq),
     uniqueIndex('signups_event_user').on(t.eventId, t.userId).where(sql`user_id is not null`),
+    uniqueIndex('signups_invite_token').on(t.inviteToken).where(sql`invite_token is not null`),
   ],
+);
+
+export const JOIN_REQUEST_STATUSES = ['opened', 'pending', 'approved', 'declined', 'cancelled'] as const;
+/** Заявка гостя в группу: opened — открыл ссылку группы, pending — Telegram прислал заявку. */
+export const joinRequests = sqliteTable(
+  'join_requests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    communityId: integer('community_id').notNull().references(() => communities.id),
+    userId: integer('user_id').notNull().references(() => users.id),
+    eventId: integer('event_id').references(() => events.id),
+    status: text('status', { enum: JOIN_REQUEST_STATUSES }).notNull(),
+    createdAt: integer('created_at').notNull(),
+    requestedAt: integer('requested_at'),
+    decidedBy: integer('decided_by').references(() => users.id),
+    decidedAt: integer('decided_at'),
+  },
+  t => [uniqueIndex('join_requests_open').on(t.communityId, t.userId).where(sql`status in ('opened', 'pending')`)],
 );
 
 export const teamAssignments = sqliteTable('team_assignments', {
@@ -146,6 +180,7 @@ export type UserRow = typeof users.$inferSelect;
 export type MembershipRow = typeof memberships.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type SignupRow = typeof signups.$inferSelect;
+export type JoinRequestRow = typeof joinRequests.$inferSelect;
 export type BillRow = typeof bills.$inferSelect;
 export type BillLineRow = typeof billLines.$inferSelect;
 
@@ -198,16 +233,27 @@ export const playerVotes = sqliteTable('player_votes', {
   foreignKey({ columns: [t.eventId, t.recipientId], foreignColumns: [matchParticipants.eventId, matchParticipants.userId] }),
   check('player_vote_score', sql`typeof(${t.score}) = 'integer' and ${t.score} between 1 and 10`),
   check('player_vote_other', sql`${t.authorId} <> ${t.recipientId}`), index('player_votes_recipient').on(t.recipientId, t.eventId)]);
+/** Итоги оценок игрока в матче, которые ведёт триггер на player_votes: средняя = total / votes. */
+export const matchScores = sqliteTable('match_scores', {
+  eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
+  userId: integer('user_id').notNull().references(() => users.id),
+  total: integer('total').notNull(),
+  votes: integer('votes').notNull(),
+}, t => [primaryKey({ columns: [t.eventId, t.userId] }), index('match_scores_user').on(t.userId, t.eventId)]);
 export const awardVotes = sqliteTable('award_votes', {
   eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
   authorId: integer('author_id').notNull().references(() => users.id),
   award: text('award').$type<import('@altynka/core').AwardKey>().notNull(),
+  /** Место в бюллетене MVP (1–3, `0027_mvp_ballot`); у наград по позициям всегда 1. */
+  place: integer('place').notNull().default(1),
   recipientId: integer('recipient_id').notNull().references(() => users.id),
-}, t => [primaryKey({ columns: [t.eventId, t.authorId, t.award] }),
+}, t => [primaryKey({ columns: [t.eventId, t.authorId, t.award, t.place] }),
   foreignKey({ columns: [t.eventId, t.authorId], foreignColumns: [reviewSubmissions.eventId, reviewSubmissions.userId] }),
   foreignKey({ columns: [t.eventId, t.recipientId], foreignColumns: [matchParticipants.eventId, matchParticipants.userId] }),
   check('award_vote_kind', sql`${t.award} in ('mvp', 'forward', 'midfielder', 'defender', 'goalkeeper')`),
-  check('award_vote_other', sql`${t.authorId} <> ${t.recipientId}`), index('award_votes_recipient').on(t.recipientId, t.eventId)]);
+  check('award_vote_other', sql`${t.authorId} <> ${t.recipientId}`),
+  check('award_vote_place', sql`typeof(${t.place}) = 'integer' and ${t.place} between 1 and 3 and (${t.award} = 'mvp' or ${t.place} = 1)`),
+  index('award_votes_recipient').on(t.recipientId, t.eventId), uniqueIndex('award_votes_ballot').on(t.eventId, t.authorId, t.award, t.recipientId)]);
 
 /** Лента группы: текст готов при записи, `variant` помнит использованную формулировку. */
 export const feedPosts = sqliteTable('feed_posts', {

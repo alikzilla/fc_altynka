@@ -1,4 +1,4 @@
-import type { AppTheme, MeDto } from '@altynka/core';
+import { appThemeLabel, type AppTheme, type MeDto } from '@altynka/core';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { useMe, useReloadMe, useUpdateMe } from '../state/me';
@@ -8,6 +8,7 @@ import { useHomeScreen } from '../hooks/useHomeScreen';
 import { Icon } from '../components/Icon';
 import { applyTheme, getTheme } from '../lib/theme';
 import { useToast } from '../components/ui';
+import { ThemeSheet } from '../components/ThemeSheet';
 
 // Ownership survives route unmounts: an obsolete failure must not roll back a newer choice.
 let latestThemeOperation = 0;
@@ -20,6 +21,7 @@ export function SystemSettings() {
   const [notifications, setNotifications] = useState(me.notifications);
   const [theme, setTheme] = useState<AppTheme>(me.theme ?? getTheme());
   const [busy, setBusy] = useState(false);
+  const [choosingTheme, setChoosingTheme] = useState(false);
   const saving = useRef(false);
   useEffect(() => setNotifications(me.notifications), [me.notifications]);
   useEffect(() => { if (me.theme) setTheme(me.theme); }, [me.theme]);
@@ -64,11 +66,11 @@ export function SystemSettings() {
     } finally { saving.current = false; setBusy(false); }
   }
 
-  async function changeTheme(dark: boolean) {
+  async function changeTheme(next: AppTheme) {
     if (saving.current) return;
     saving.current = true; setBusy(true);
     const previous = theme;
-    const next = dark ? 'dark' : 'light';
+    haptic('light');
     const operation = ++latestThemeOperation;
     setTheme(next); applyTheme(next);
     try {
@@ -95,11 +97,10 @@ export function SystemSettings() {
         {enabled && !available && <div className="system-setting-recovery"><p className="muted">Бот пока не может писать тебе. Разреши сообщения в Telegram.</p><button type="button" className="btn-text" disabled={busy} onClick={() => void changeNotifications(true)}>Разрешить сообщения</button></div>}
       </div>
       <div className="system-setting-item">
-        <label className="system-switch-row">
-          <span className="system-switch-copy"><b>Тёмная тема</b><small id="theme-switch-description">{theme === 'dark' ? 'Включена' : 'Светлая тема'}</small></span>
-          <input className="system-switch-input" type="checkbox" role="switch" aria-label="Тёмная тема" aria-describedby="theme-switch-description" checked={theme === 'dark'} disabled={busy} onChange={e => void changeTheme(e.target.checked)} />
-          <span className="system-switch-control" aria-hidden="true" />
-        </label>
+        <button type="button" className="system-switch-row system-theme-row" onClick={() => setChoosingTheme(true)}>
+          <span className="system-switch-copy"><b>Тема</b>{' '}<small>{appThemeLabel[theme]}</small></span>
+          <Icon name="back" className="chevron-right" />
+        </button>
       </div>
       {canFullscreen() && <div className="system-setting-item">
         <label className="system-switch-row">
@@ -122,5 +123,6 @@ export function SystemSettings() {
             <Icon name="back" className="chevron-right" />
           </button>}
     </div>}
+    {choosingTheme && <ThemeSheet theme={theme} busy={busy} onPick={next => void changeTheme(next)} onClose={() => setChoosingTheme(false)} />}
   </section>;
 }

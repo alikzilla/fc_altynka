@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MATCH_LIMITS, limitFor, todayAlmaty, type MatchLimit } from '@altynka/core';
+import { MATCH_LIMITS, limitFor, todayAlmaty, type AddMembersDto, type InviteCreatedDto, type MatchLimit } from '@altynka/core';
+import { createInvite } from '../domain/invites';
+import { openJoinRequest } from '../domain/joinRequests';
+import { inviteMessage } from './invites';
 import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import {
-  addGuest, canManage, cancelEvent, createEvent, getEvent, joinEvent, leaveEvent, removeSignup, scheduleEvent,
+  addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
 } from '../domain/events';
 import { activeMemberships, confirmedMembership, effectiveRole, getCommunity } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
@@ -70,6 +73,7 @@ eventsApi.get('/events/:id', async c => {
           userId: c.get('user').id,
           role: c.get('role'),
           community: c.get('community'),
+          guest: c.get('guest'),
         }, c.get('deps').now);
   return dto ? c.json(dto) : c.json({ error: 'not_found' }, 404);
 });
@@ -88,14 +92,40 @@ eventsApi.post('/events/:id/leave', async c => {
   return c.json(r, statusFor(r.kind));
 });
 
-eventsApi.post('/events/:id/guests', body(z.object({ name: trimmed(1, 24) })), async c => {
+eventsApi.post('/events/:id/invites', body(z.object({ name: trimmed(1, 24) })), async c => {
   const id = await ownEvent(c);
   if (id === null) return c.json({ error: 'not_found' }, 404);
-  // Organizers sign up guests for people without Telegram, so the per-player limit does not apply to them.
-  const r = await addGuest(c.get('deps'), id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
-  if (r.kind === 'duplicate') return c.json({ error: 'guest_exists' }, 409);
-  if (r.kind === 'guest_limit') return c.json({ error: 'guest_limit' }, 409);
-  return c.json(r, statusFor(r.kind));
+  const d = c.get('deps');
+  // Организатор зовёт гостей без лимита, игрок — не больше MAX_GUESTS_PER_PLAYER.
+  const r = await createInvite(d, id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
+  if (!('token' in r)) return r.kind === 'not_found' ? c.json({ error: 'not_found' }, 404) : c.json({ error: r.kind }, 409);
+  const [row] = await d.db.select().from(signups).where(eq(signups.id, r.signupId));
+  const message = await inviteMessage(d.db, c.env, c.get('user'), row);
+  return c.json<InviteCreatedDto>({ kind: r.kind, position: r.position, signupId: r.signupId, expiresAt: r.expiresAt, ...message });
+});
+
+eventsApi.get('/events/:id/members', async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  return c.json(await groupmatesToAdd(c.get('deps').db, id));
+});
+
+const userIds = z.array(z.number().int().positive()).min(1).max(20).refine(ids => new Set(ids).size === ids.length);
+eventsApi.post('/events/:id/members', body(z.object({ userIds })), async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  const r = await addMembers(c.get('deps'), id, c.get('user').id, c.req.valid('json').userIds);
+  if (r.kind !== 'ok') return c.json({ error: r.kind }, statusFor(r.kind));
+  return c.json<AddMembersDto>({ added: r.added.map(({ userId, kind, position }) => ({ userId, kind, position })), skipped: r.skipped });
+});
+
+eventsApi.post('/events/:id/join-request', async c => {
+  const id = await ownEvent(c);
+  // Просится в группу только гость матча: участник группы уже в ней.
+  if (id === null || !c.get('guest')) return c.json({ error: 'not_found' }, 404);
+  const r = await openJoinRequest(c.get('deps'), makeTgClient(c.env), id, c.get('user').id);
+  if (r.kind === 'not_found') return c.json({ error: 'not_found' }, 404);
+  return r.kind === 'ok' ? c.json({ link: r.link }) : c.json({ error: r.kind }, 409);
 });
 
 eventsApi.post(
@@ -115,9 +145,18 @@ eventsApi.post(
     if (id === null) return c.json({ error: 'not_found' }, 404);
     const v = c.req.valid('json');
     const r = await scheduleEvent(c.get('deps'), id, { startTime: v.startTime, durationHours: v.durationHours, place: v.place || null, limit: v.limit ?? limitFor(v.durationHours) });
-    return c.json({ kind: r }, statusFor(r));
+    // Мини-апп читает причину отказа из error.
+    return c.json(r === 'ok' ? { kind: r } : { error: r }, statusFor(r));
   },
 );
+
+eventsApi.post('/events/:id/date', requireRole('organizer'), body(z.object({ date: z.iso.date() }).strict()), async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  const r = await moveEvent(c.get('deps'), id, c.req.valid('json').date);
+  if (r === 'past_date') return c.json({ error: 'past_date' }, 400);
+  return c.json(r === 'ok' ? { kind: r } : { error: r }, statusFor(r));
+});
 
 eventsApi.post('/events/:id/cancel', requireRole('organizer'), async c => {
   const id = await ownEvent(c);

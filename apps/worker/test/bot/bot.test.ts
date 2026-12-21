@@ -98,6 +98,30 @@ test('group upgraded to a supergroup moves the binding', async () => {
   expect((await getCommunity(db()))!.tgChatId).toBe(-100123);
 });
 
+test('renamed group: the new Telegram title replaces the stored one', async () => {
+  const t = makeTestBot();
+  await t.bot.handleUpdate({ update_id: 9001, message: {
+    message_id: 9001, date: 0, chat: { id: -100500, type: 'supergroup', title: 'Футбол по средам' },
+    from: { id: 1, is_bot: false, first_name: 'Админ' }, new_chat_title: 'Футбол по средам',
+  } } as never);
+  expect((await getCommunity(db()))!.title).toBe('Футбол по средам');
+});
+
+test('a title changed while the bot missed the rename is picked up from the next group update', async () => {
+  const t = makeTestBot();
+  await t.bot.handleUpdate({ ...tap(501, `j:${ev}`), callback_query: { ...tap(501, `j:${ev}`).callback_query!,
+    message: { message_id: 1, date: 0, chat: { id: -100500, type: 'supergroup', title: 'Алтынка' } } as never } });
+  expect((await getCommunity(db()))!.title).toBe('Алтынка');
+  expect((await loadQueue(db(), ev)).main).toHaveLength(1);
+});
+
+test('updates from other chats never rename the group', async () => {
+  const t = makeTestBot();
+  await t.bot.handleUpdate(groupCommand(1, '/help', -100777));
+  await t.bot.handleUpdate(privateCommand(1, '/start'));
+  expect((await getCommunity(db()))!.title).toBe('Футбол');
+});
+
 test('a failing update is logged and dropped, and the tapped button still gets an answer', async () => {
   const { env } = await import('cloudflare:test');
   const { createBot } = await import('../../src/bot/bot');

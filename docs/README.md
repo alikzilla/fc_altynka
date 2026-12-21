@@ -6,32 +6,25 @@
 - [PRODUCT.md](../PRODUCT.md) — назначение продукта и пользовательские сценарии.
 - [DESIGN.md](../DESIGN.md) — актуальные правила интерфейса и навигации.
 - [Устройство мини-приложения](../apps/miniapp/README.md) — папки, зависимости и команды.
-- [Аудит проекта](project-audit.md) — архитектура и состояние интеграций на момент аудита.
-
-## Интерфейс
-
-- [Перенос Airofit](airofit-implementation-review.md)
-- [Матчи и навигация](match-ux-review.md)
-- [Страница матча: исследование и план редизайна](superpowers/plans/2026-11-05-match-page-redesign.md) — предложение без реализации.
-- [Страница матча: утверждённый дизайн](superpowers/specs/2026-11-05-match-page-approved-design.md) и [реализация](superpowers/plans/2026-11-05-match-page-implementation.md) — учтены правки макета и уведомления сверху.
-- [Нижние окна и пустые состояния](bottom-sheet-review.md)
-- [Поля ввода](input-sizing-review.md)
-- [Настройки профиля](profile-settings-review.md)
-- [Игровые характеристики и рейтинги](player-ratings-review.md) — анкета, анонимные оценки и профили игроков.
-- [Публикация рейтингов](player-ratings-deployment.md) — рабочая версия, миграция и проверки после деплоя.
-- [Игровой протокол и статистика](game-statistics-review.md) — ручной старт, ротация, результаты, таблица и порядок обновления.
-- [Публикация игровой статистики](game-statistics-deployment.md) — миграция 0011, production-версия и проверки сохранности данных.
-- [Ввод счёта и история коротких матчей](match-score-controls-deployment.md) — кнопки счёта, карточки авторов, последние три результата и полный список.
-- [Оптимизация чтения матча](match-read-optimization-review.md) и [публикация](match-read-optimization-deployment.md) — сокращение повторных SQL-чтений, сравнение ответов и проверка CPU.
-
-- [Редактор команд и цвета формы](team-editor-review.md), [публикация](team-editor-deployment.md) — явный обмен, отмена в уведомлении, выбор реальных цветов и миграция 0012.
-
-## Telegram-бот
-
-- [Сценарии и тексты](bot-copy-draft.md)
-- [Доставка сообщений и проверка реализации](bot-delivery-review.md)
+- [Брендбук](brandbook.md).
 - [Посты в канале новостей](channel-posts.md) — журнал публикаций бота в @fc_altynka_news.
 
-## История решений
+## Как система ведёт себя сейчас
 
-[Спецификации](superpowers/specs/) и [планы](superpowers/plans/) сохраняют решения на дату их написания. Старые пути и ранние варианты интерфейса в них могут отличаться от текущего проекта. Актуальная структура описана в README, визуальное поведение — в DESIGN.md.
+[`openspec/specs/`](../openspec/specs/) — требования и сценарии по возможностям: запись, составы, игра, деньги, рейтинг,
+награды, лента, статистика, календарь, площадки, группы, уведомления, приватность, защита API.
+
+## Изменения
+
+- Новое изменение: `openspec/changes/<имя>/` — `proposal.md`, `design.md`, `tasks.md` и дельты спек.
+  Скиллы `openspec-propose` → `openspec-apply-change` → `openspec-archive-change`.
+- Сделанные изменения: [`openspec/changes/archive/`](../openspec/changes/archive/), папка `ГГГГ-ММ-ДД-<имя>` на фичу.
+  В старых папках (до 16.12.2026) лежат исходные документы: `design.md` (спека), `plan.md` (план),
+  `review.md` (проверка), `deployment.md` (запись о прод-релизе). Они фиксируют решения на дату написания,
+  пути и интерфейс в них могли устареть.
+
+Ключевые старые документы:
+
+- [Первый дизайн бота](../openspec/changes/archive/2026-11-03-football-sbor-bot/design.md) и [аудит проекта](../openspec/changes/archive/2026-11-04-airofit-redesign/project-audit.md).
+- [Сценарии и тексты бота](../openspec/changes/archive/2026-11-04-bot-delivery/copy.md), [доставка сообщений](../openspec/changes/archive/2026-11-04-bot-delivery/review.md).
+- [Рейтинги](../openspec/changes/archive/2026-11-05-player-ratings/design.md), [игровая статистика](../openspec/changes/archive/2026-11-06-game-statistics/review.md), [таймер игры](../openspec/changes/archive/2026-11-25-game-timer/design.md).

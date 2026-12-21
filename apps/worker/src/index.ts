@@ -1,3 +1,4 @@
+import { expireDueInvites } from './domain/invites';
 import { webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { Hono } from 'hono';
@@ -7,7 +8,9 @@ import { getDb } from './db/client';
 import type { Env } from './env';
 import { doSyncPort } from './sync/port';
 import { recoverPendingGameReviews } from './domain/gameRecovery';
+import { refreshCrowns } from './domain/awards';
 import { sendAvailabilityReminders } from './domain/availabilityReminder';
+import { refreshCommunityTitles } from './domain/members';
 import { makeTgClient, TgRateLimited } from './telegram/client';
 import { sameSecret } from './auth/secret';
 import { checkAlerts, cronIsStale, makeOpsTelegram, markCronRan, recordIncident } from './ops/alerts';
@@ -70,7 +73,11 @@ export default {
         await recordIncident(db, 'cron_failed', `game_review_recovery: ${result.failed} не восстановлено`, now);
       }
     });
+    await task('invite_expiry', async () => { await expireDueInvites({ db, now, sync: doSyncPort(env) }); });
     await task('availability_reminder', async () => { await sendAvailabilityReminders({ db, now, tg: makeTgClient(env), env }); });
+    // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.
+    await task('community_titles', async () => { await refreshCommunityTitles(db, makeTgClient(env), now); });
+    await task('crown_refresh', () => refreshCrowns(db, now));
     await task('cron_heartbeat', () => markCronRan(db, now));
     // Последней: сбои задач выше попадают в эту же сводку.
     try { await checkAlerts({ db, now, tg: makeOpsTelegram(env), chatId: Number(env.ALERT_CHAT_ID) || null }); }

@@ -33,7 +33,7 @@ test('legacy: a bill requires appointment; rejected requests leave signup, phone
   w.tg.members.add(w.org.id); w.tg.members.add(w.player.id);
   expect((await post(`/api/events/${id}/join`)).status).toBe(409);
   expect((await post(`/api/events/${id}/leave`)).status).toBe(409);
-  expect((await post(`/api/events/${id}/guests`, { name: 'Друг' })).status).toBe(409);
+  expect((await post(`/api/events/${id}/invites`, { name: 'Друг' })).status).toBe(409);
   expect((await put()).status).toBe(200);
   expect((await post(`/api/events/${id}/schedule`, { startTime: '22:00', durationHours: 2 })).status).toBe(409);
   expect((await post(`/api/events/${id}/cancel`)).status).toBe(409);

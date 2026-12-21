@@ -20,7 +20,11 @@ import { availabilityApi } from './availability';
 import { venuesApi } from './venues';
 import { clientErrorsApi } from './clientErrors';
 import { feedbackApi } from './feedback';
+import { invitesApi } from './invites';
+import { joinRequestsApi } from './joinRequests';
+import { joinRequestCommunity } from '../domain/joinRequests';
 import { venueCommunity } from '../domain/venues';
+import { isMatchGuest } from '../domain/guests';
 import { idParam } from './validate';
 
 const defaultDeps = (env: Env): Deps => ({ db: getDb(env.DB), now: Date.now(), sync: doSyncPort(env) });
@@ -59,6 +63,10 @@ const groupOf = {
     const id = param(c, 'id');
     return id === null ? null : venueCommunity(c.get('deps').db, id);
   },
+  joinRequest: async (c: C) => {
+    const id = param(c, 'id');
+    return id === null ? null : joinRequestCommunity(c.get('deps').db, id);
+  },
   /** Group management names its group explicitly: `?communityId=`. */
   query: async (c: C) => idParam(c.req.query('communityId') ?? ''),
 };
@@ -76,6 +84,17 @@ const ownBillPayment = async (c: C) => {
     .where(and(eq(billLines.billId, id), eq(billLines.userId, c.get('user').id)))));
 };
 
+/** What a match guest may do in their match: read it, leave, the post-match survey and the request to join the group. */
+const GUEST_ROUTES: [string, RegExp][] = [
+  ['GET', /^\/api\/events\/\d+(\/games|\/review)?$/],
+  ['POST', /^\/api\/events\/\d+\/(leave|review|review\/awards|join-request)$/],
+];
+const matchGuest = async (c: C) => {
+  const id = param(c, 'id');
+  return id !== null && GUEST_ROUTES.some(([m, re]) => m === c.req.method && re.test(c.req.path))
+    && isMatchGuest(c.get('deps').db, id, c.get('user').id);
+};
+
 /** The largest real body (a bill or a game protocol with 100 entries) is a few KB. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -87,15 +106,17 @@ api.use('*', identityMiddleware(env => depsFactory(env)));
 // Person-scoped routes (/me, /events list, /matches, /feed, /notifications, /players, /statistics) need no group.
 // Object-scoped routes resolve the group from the object; a foreign object looks like a missing one.
 // Hono's `/events/:id/*` also matches `/events/:id`, but not `/events` (list and create).
-api.use('/events/:id/*', scopeCommunity(groupOf.event));
+api.use('/events/:id/*', scopeCommunity(groupOf.event, 404, undefined, matchGuest));
 api.use('/bills/:id/*', scopeCommunity(groupOf.bill, 404, ownBillPayment));
 api.use('/bill-lines/:id', scopeCommunity(groupOf.billLine, 404, ownLine));
 api.use('/signups/:id', scopeCommunity(groupOf.signup));
+api.use('/signups/:id/invite-message', scopeCommunity(groupOf.signup));
 api.use('/members', scopeCommunity(groupOf.query, 403));
 api.use('/members/:userId', scopeCommunity(groupOf.query, 403));
 api.use('/availability/summary', scopeCommunity(groupOf.query, 403));
 api.use('/venues', scopeCommunity(groupOf.query, 403));
 api.use('/venues/:id', scopeCommunity(groupOf.venue));
+api.use('/join-requests/:id/*', scopeCommunity(groupOf.joinRequest));
 api.route('/', communitiesApi);
 api.route('/', eventsApi);
 api.route('/', membersApi);
@@ -109,3 +130,6 @@ api.route('/', availabilityApi);
 api.route('/', venuesApi);
 api.route('/', clientErrorsApi);
 api.route('/', feedbackApi);
+// Открывший ссылку-приглашение ещё не в группе: маршруты по токену не требуют членства.
+api.route('/', invitesApi);
+api.route('/', joinRequestsApi);

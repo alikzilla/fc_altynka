@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 const saturday = { id: 1, title: 'Футбол по субботам' };
 const work = { id: 2, title: 'Друзья с работы' };
 const names = ['Алихан', 'Дамир', 'Ернар', 'Тимур', 'Санжар', 'Константинопольский-Задунайский'];
-const row = (i: number, over: object) => ({ userId: i + 1, displayName: names[i], photoUrl: null, rating: 5 + i * .4, meetings: 3 + i, games: 20 + i, goals: 0, assists: 0, assistsTracked: true, wins: 5, ...over });
+const row = (i: number, over: object) => ({ userId: i + 1, displayName: names[i], photoUrl: null, rating: 5 + i * .4, meetings: 3 + i, games: 20 + i, goals: 0, assists: 0, assistsTracked: true, assistMeetings: 3 + i, wins: 5, ...over });
 const statistics = { groups: [
   { community: saturday, players: [row(0, { goals: 31, assists: 18 }), row(1, { goals: 38, assists: 11 }), row(2, { goals: 22, assists: 25 }), row(4, { goals: 12, assists: 14 }), row(5, { goals: 9, assistsTracked: false })] },
   { community: work, players: [row(0, { goals: 9, assists: 4 }), row(2, { goals: 6, assists: 9 }), row(3, { goals: 17, assists: 5 })] },

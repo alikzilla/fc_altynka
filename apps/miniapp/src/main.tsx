@@ -20,6 +20,7 @@ import './styles/venues.css';
 import './styles/statistics.css';
 import './styles/ceremony.css';
 import './styles/transitions.css';
+import './styles/mono.css';
 
 trackErrors();
 initializeTheme();

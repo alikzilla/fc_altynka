@@ -7,8 +7,8 @@ export type OutNotice =
   | { kind: 'moves'; promoted: PersonView[]; demoted: PersonView[]; scheduled: boolean; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
   | { kind: 'announced' }
-  | { kind: 'teams' }
-  | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> };
+  | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> }
+  | { kind: 'added'; people: PersonView[]; byName: string };
 
 /** Отметка человека; для гостя отмечается пригласивший. */
 export function personMention(p: PersonView): string {
@@ -16,25 +16,33 @@ export function personMention(p: PersonView): string {
   return p.tgId !== null ? mention(p.tgId, p.name) : escapeHtml(p.name);
 }
 
-/** «Игра назначена» или что именно изменилось; null — время и поле те же. */
+/** «Игра назначена» или что именно изменилось; null — день, время и поле те же. */
 export function scheduleChange(v: EventView, previous?: ScheduleSnapshot): string | null {
   const date = formatDateRu(v.date);
   const when = v.startTime && v.durationHours ? timeRange(v.startTime, v.durationHours) : 'Время пока не назначено';
-  if (!previous) return `<b>Игра назначена · ${date}</b>\n${when}${v.place ? ` · ${escapeHtml(v.place)}` : ''}`;
+  const at = (place: string | null) => place ? ` · ${escapeHtml(place)}` : '';
+  if (!previous) return `<b>Игра назначена · ${date}</b>\n${when}${at(v.place)}`;
+  const changedDate = previous.date !== undefined && previous.date !== v.date;
   const changedTime = previous.startTime !== v.startTime || previous.durationHours !== v.durationHours;
   const changedPlace = previous.place !== v.place;
-  if (!changedTime && !changedPlace) return null;
+  if (!changedDate && !changedTime && !changedPlace) return null;
+  const oldTime = previous.startTime && previous.durationHours ? timeRange(previous.startTime, previous.durationHours) : null;
+  if (changedDate) {
+    // Без назначенного времени перенос — это просто другой день.
+    const was = [formatDateRu(previous.date!), ...(oldTime ? [oldTime] : [])].join(' · ');
+    const now = [date, ...(v.startTime && v.durationHours ? [when] : [])].join(' · ');
+    return `<b>Матч перенесён · ${date}</b>\nБыло: ${was}${at(previous.place)}\nТеперь: ${now}${at(v.place)}`;
+  }
   const title = changedTime && changedPlace ? 'Изменились детали матча' : changedTime ? 'Изменилось время' : 'Изменилось поле';
-  const oldTime = previous.startTime && previous.durationHours ? timeRange(previous.startTime, previous.durationHours) : 'Время не назначено';
-  return `<b>${title} · ${date}</b>\nБыло: ${oldTime}${previous.place ? ` · ${escapeHtml(previous.place)}` : ''}\nТеперь: ${when}${v.place ? ` · ${escapeHtml(v.place)}` : ''}`;
+  return `<b>${title} · ${date}</b>\nБыло: ${oldTime ?? 'Время не назначено'}${at(previous.place)}\nТеперь: ${when}${at(v.place)}`;
 }
 
 export function renderNotice(n: OutNotice, v: EventView): string {
   const date = formatDateRu(v.date);
   switch (n.kind) {
-    // Группа уже видит карточку матча и составы: эти события уходят только лично.
+    // Группа уже видит карточку матча: объявление уходит только лично.
     case 'announced':
-    case 'teams':
+    case 'added':
       return '';
     case 'cancelled':
       return `<b>Матч отменён · ${date}</b>\nЗапись закрыта.`;

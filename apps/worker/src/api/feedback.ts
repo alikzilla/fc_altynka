@@ -8,7 +8,7 @@ import { activeMemberships } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
 import { body } from './validate';
 
-/** Не чаще одного сообщения в 30 секунд от человека: лимит на запись (60 в минуту) слишком щедр для лички админа. */
+/** Не чаще одного сообщения в 30 секунд от человека: лимит на запись (60 в минуту) слишком щедр для канала логов. */
 export const FEEDBACK_INTERVAL_MS = 30_000;
 
 const report = z.object({
@@ -19,7 +19,7 @@ const report = z.object({
 
 /**
  * «Сообщить о проблеме»: текст человека с тем, кто он, из каких групп, с какого экрана и какой версии, сразу
- * уходит в личку `FEEDBACK_CHAT_ID`. Ссылка на автора позволяет ответить ему напрямую.
+ * уходит в канал логов `FEEDBACK_CHAT_ID`. Ссылка на автора позволяет ответить ему напрямую.
  */
 export const feedbackApi = new Hono<AppEnv>();
 

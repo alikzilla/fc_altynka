@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Mock } from 'vitest';
 import { api, ApiError } from '../src/lib/api';
@@ -17,8 +17,8 @@ test('profile shows name and payment edit actions, the position edit in the card
   expect(screen.getByRole('link', { name: 'Изменить позицию и рабочую ногу' })).toHaveAttribute('href', '/profile/settings/football');
   expect(screen.queryByRole('link', { name: /Изменить футбольные данные/ })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Системные настройки' })).toBeInTheDocument();
-  expect(screen.getAllByRole('switch')).toHaveLength(2);
-  expect(screen.getByRole('switch', { name: 'Тёмная тема' })).toBeChecked();
+  expect(screen.getAllByRole('switch')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Тема Тёмная' })).toBeInTheDocument();
   expect(screen.getByRole('switch', { name: 'Уведомления' })).not.toBeChecked();
   expect(screen.queryByRole('heading', { name: 'Управление' })).not.toBeInTheDocument();
   // A player's players link sits under a neutral heading, never «Команда».
@@ -27,15 +27,35 @@ test('profile shows name and payment edit actions, the position edit in the card
   expect(screen.getByRole('link', { name: /^Игроки/ })).toHaveAttribute('href', '/players');
 });
 
-test('theme switch saves the actual preference and rolls back a failed save', async () => {
+test('theme sheet applies a tile at once, keeps the sheet open and saves the choice', async () => {
+  document.documentElement.dataset.theme = 'dark';
+  (api.send as Mock).mockResolvedValue({ ...player, profileCompleted: true, theme: 'white' });
+  renderWithApp(<Profile />, { me: { ...player, profileCompleted: true, theme: 'dark' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Тема Тёмная' }));
+  const sheet = screen.getByRole('dialog', { name: 'Тема' });
+  expect(within(sheet).getByRole('button', { name: 'Тёмная' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(sheet).getAllByRole('button', { pressed: false }).map(b => b.textContent)).toEqual(['Светлая', 'Чёрная', 'Белая']);
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Белая' }));
+  expect(api.send).toHaveBeenCalledWith('PATCH', '/api/me', { theme: 'white' });
+  expect(document.documentElement.dataset.theme).toBe('light');
+  expect(document.documentElement.dataset.palette).toBe('mono');
+  expect(within(sheet).getByRole('button', { name: 'Белая' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('dialog', { name: 'Тема' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Тема Белая' })).toBeInTheDocument();
+  delete document.documentElement.dataset.palette;
+});
+
+test('a failed theme save rolls the app back to the previous theme', async () => {
   document.documentElement.dataset.theme = 'dark';
   (api.send as Mock).mockRejectedValue(new Error('offline'));
   renderWithApp(<Profile />, { me: { ...player, profileCompleted: true, theme: 'dark' } });
-  await userEvent.click(screen.getByRole('switch', { name: 'Тёмная тема' }));
-  expect(api.send).toHaveBeenCalledWith('PATCH', '/api/me', { theme: 'light' });
+  await userEvent.click(screen.getByRole('button', { name: 'Тема Тёмная' }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Тема' })).getByRole('button', { name: 'Чёрная' }));
+  expect(api.send).toHaveBeenCalledWith('PATCH', '/api/me', { theme: 'black' });
   expect(await screen.findByText('Не получилось сохранить тему. Попробуй ещё раз.')).toBeInTheDocument();
   expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(screen.getByRole('switch', { name: 'Тёмная тема' })).toBeChecked();
+  expect(document.documentElement.dataset.palette).toBeUndefined();
+  expect(within(screen.getByRole('dialog', { name: 'Тема' })).getByRole('button', { name: 'Тёмная' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('permission availability does not opt a player into notifications', () => {

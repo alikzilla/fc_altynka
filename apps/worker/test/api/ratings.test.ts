@@ -2,6 +2,7 @@ import { REVIEW_WINDOW_MS, type EventDetailDto, type MatchReviewDto, type Player
 import { eq } from 'drizzle-orm';
 import { communities, events, signups, users } from '../../src/db/schema';
 import { createEvent, joinEvent } from '../../src/domain/events';
+import { refreshCrowns } from '../../src/domain/awards';
 import { reviewedMatch, vote } from '../domain/awardsFixture';
 import { apiRequest, db, seedUser } from '../helpers';
 import { setupApiWorld, teardownApiWorld, type ApiWorld } from './setup';
@@ -268,6 +269,16 @@ test('statistics list only the groups of the viewer', async () => {
   expect(body.groups[0].players).toMatchObject([{ userId: w.playerUserId, games: 1, goals: 1, wins: 1, assistsTracked: true }]);
 });
 
+test('chemistry lists only the groups of the viewer', async () => {
+  const [foreign] = await db().insert(communities).values({ tgChatId: -778, title: 'Чужая' }).returning();
+  const res = await request('/api/statistics/chemistry');
+  expect(res.status).toBe(200);
+  const body = await res.json<import('@altynka/core').ChemistryDto>();
+  expect(body.groups.map(g => g.community.id)).toEqual([w.communityId]);
+  expect(body.groups.map(g => g.community.id)).not.toContain(foreign.id);
+  expect(body.all).toEqual({ links: [], trios: [], duels: [] });
+});
+
 test('the players list and a peer profile carry the saved Telegram photo', async () => {
   await db().update(users).set({ photoUrl: 'https://t.me/i/userpic/org.jpg' }).where(eq(users.id, w.orgUserId));
   const list = await (await request('/api/players')).json<PlayersDto>();
@@ -285,18 +296,23 @@ test('the match roster carries the Telegram photo of players', async () => {
   expect(detail.main.find(s => s.userId === w.playerUserId)?.photoUrl).toBeNull();
 });
 
-test('review accepts a body without awards (old mini app) and with picks, rejects an unknown award', async () => {
+test('review accepts a body without awards (old mini app) and with picks, rejects an unknown award and a malformed ballot', async () => {
   const { eventId, roster, extra } = await playedMatch();
   await request(`/api/events/${eventId}/finish`, w.org, { participantSignupIds: roster.map(s => s.id) });
   const path = `/api/events/${eventId}/review`;
   const body = { scores: [{ userId: w.playerUserId, score: 8 }], gameScore: null, skipped: false };
   expect((await request(path, w.org, body)).status).toBe(200);
   expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { captain: w.playerUserId } })).status).toBe(400);
+  // The MVP ballot is full: three places out of four candidates; position awards stay a single pick.
+  const ballot = [w.playerUserId, w.orgUserId, extra[1].id];
+  for (const awards of [{ mvp: [] }, { mvp: [1, 2, 3, 4] }, { forward: [w.playerUserId] }, { mvp: w.playerUserId }, { mvp: ballot.slice(0, 2) }]) {
+    expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards })).status).toBe(400);
+  }
   expect((await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { scores: [], gameScore: null, skipped: true, awards: { mvp: w.playerUserId } })).status).toBe(400);
-  const picked = await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { mvp: w.playerUserId } });
+  const picked = await request(path, { id: extra[0].tgId, first_name: 'Партнёр' }, { ...body, awards: { mvp: ballot } });
   expect(picked.status).toBe(200);
   const own = await picked.json() as MatchReviewDto;
-  expect(own.ownSubmission?.awards).toEqual({ mvp: w.playerUserId });
+  expect(own.ownSubmission?.awards).toEqual({ mvp: ballot });
   expect(own.awards).toBeNull();
 });
 
@@ -310,10 +326,13 @@ test('late awards: an answer without the award step adds picks through /review/a
   expect(sent).toMatchObject({ state: 'submitted', canAddAwards: true });
   expect((await request(`${path}/awards`, partner, { awards: { captain: w.playerUserId } })).status).toBe(400);
   expect((await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId }, skipped: true })).status).toBe(400);
-  expect((await request(`${path}/awards`, partner, { awards: { mvp: extra[0].id } })).status).toBe(400);
-  const added = await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId } });
+  const ballot = [w.playerUserId, w.orgUserId, extra[1].id];
+  expect((await request(`${path}/awards`, partner, { awards: { mvp: [extra[0].id, w.orgUserId, extra[1].id] } })).status).toBe(400);
+  // A part-filled ballot is refused: four candidates, three places.
+  expect((await request(`${path}/awards`, partner, { awards: { mvp: w.playerUserId } })).status).toBe(400);
+  const added = await request(`${path}/awards`, partner, { awards: { mvp: ballot } });
   expect(added.status).toBe(200);
-  expect(await added.json()).toMatchObject({ canAddAwards: false, ownSubmission: { awards: { mvp: w.playerUserId } } });
+  expect(await added.json()).toMatchObject({ canAddAwards: false, ownSubmission: { awards: { mvp: ballot } } });
   expect((await request(`${path}/awards`, partner, { awards: { mvp: w.orgUserId } })).status).toBe(409);
   const org = await (await request(path, w.org)).json() as MatchReviewDto;
   expect(org.participants.find(p => p.userId === extra[0].id)).toMatchObject({ voted: true });
@@ -324,6 +343,7 @@ test('the reigning MVP is flagged in the players list, the profile and a match l
   const extra = await Promise.all([10, 11].map(tgId => seedUser(`Партнёр ${tgId}`, { tgId, communityId: w.communityId })));
   const ev = await reviewedMatch(w.communityId, [w.playerUserId, w.orgUserId, ...extra.map(u => u.id)], { closesAt: w.clock.now - 3600000 });
   for (const voter of extra) await vote(ev.id, voter.id, { [w.playerUserId]: 8 }, { mvp: w.playerUserId });
+  await refreshCrowns(db(), w.clock.now); // крон, после закрытия голосования
   const list = await (await request('/api/players')).json() as PlayersDto;
   const players = list.groups[0].players;
   expect(players.find(p => p.userId === w.playerUserId)?.reigningMvp).toBe(true);

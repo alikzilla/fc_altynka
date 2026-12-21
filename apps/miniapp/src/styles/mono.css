@@ -1,0 +1,229 @@
+/* Чёрная и белая темы: строгая палитра поверх тёмной и светлой схемы.
+   lib/theme.ts ставит на <html> data-theme (схема) и data-palette="mono". Файл подключается последним,
+   поэтому его правила перебивают и стили по умолчанию, и :root[data-theme='light'] из themes.css.
+   Цветные материалы становятся графитом; цветными остаются только смысловые метки
+   (команды, статусы, ошибки, награды, рейтинг, группы). */
+
+/* ───────────── Чёрная ───────────── */
+:root[data-palette='mono'][data-theme='dark'] {
+  --bg: #000;
+  --card: #111113;
+  --text: #fafafa;
+  --hint: #a1a1aa;
+  --accent: #fafafa;
+  --accent-ink: #fafafa;
+  --on-accent: #09090b;
+  --accent-soft: #232326;
+  --line: #2c2c31;
+  --plum-ink: #e4e4e7;
+  --plum-ink-strong: #f4f4f5;
+  --blue-ink: #d4d4d8;
+  --coral-ink: #d4d4d8;
+  --field-bg: #161618;
+  --field-border: #71717a;
+  --switch-off: #52525b;
+  --rim: inset 0 1px 1px rgb(255 255 255 / 14%), inset 0 -1px 2px rgb(255 255 255 / 5%);
+  --sk: #232326;
+}
+:root[data-palette='mono'][data-theme='dark'] ::selection { background: #3f3f46; color: #fff; }
+:root[data-palette='mono'][data-theme='dark'] :is(:focus-visible, .temporal-field:focus-within) { outline-color: #e4e4e7; }
+
+/* Материалы: главная карточка светлее, остальные — ровный графит. */
+:root[data-palette='mono'][data-theme='dark'] .material-plum { background: radial-gradient(ellipse 110% 40% at 40% -12%, #3a3a41 0%, #1b1b1f 55%, transparent 100%), #121214; box-shadow: var(--rim); }
+:root[data-palette='mono'][data-theme='dark'] :is(.material-blue, .material-coral, .material-graphite) { background: radial-gradient(ellipse 100% 55% at 20% -28%, #2a2a2f 0%, transparent 100%), #111113; box-shadow: var(--rim); }
+:root[data-palette='mono'][data-theme='dark'] .match-cancelled { background: #18181b; }
+
+/* Кнопки, чипы, вкладки, док. */
+:root[data-palette='mono'][data-theme='dark'] .btn { background: linear-gradient(155deg, #2e2e33, #1c1c1f); }
+:root[data-palette='mono'][data-theme='dark'] :is(.btn.primary, .material-coral .btn.primary, .game-dial-play) { background: #fafafa; color: #09090b; box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #0000001f; }
+:root[data-palette='mono'][data-theme='dark'] :is(.game-timer-playing, .game-timer-last_minute, .game-timer-last_attack, .game-timer-over) .game-dial-play { background: linear-gradient(155deg, #2e2e33, #1c1c1f); color: var(--text); box-shadow: var(--rim), 0 8px 20px #0007; }
+:root[data-palette='mono'][data-theme='dark'] :is(.task-card .btn:not(.primary), .team-shuffle) { background: #ffffff1a; }
+:root[data-palette='mono'][data-theme='dark'] .chip { background: #232326; color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .count { background: #27272a; color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] :is(.back-link, .sheet-close) { background: #1c1c1f; }
+:root[data-palette='mono'][data-theme='dark'] .section-heading > :is(a, button) { color: #a1a1aa; }
+:root[data-palette='mono'][data-theme='dark'] :is(.status-text, .profile-handle, .profile-settings-row small) { color: #a1a1aa; }
+:root[data-palette='mono'][data-theme='dark'] .status-dot { background: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .tabs { background: #111113; }
+:root[data-palette='mono'][data-theme='dark'] :is(.tabs button.on, .tabs > .tab-sk.on) { background: #2a2a2e; color: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .toast { background: #fafafa; color: #09090b; }
+:root[data-palette='mono'][data-theme='dark'] .nav { background: radial-gradient(ellipse 110% 100% at 22% -40%, #3a3a41 0%, #1b1b1f 55%, transparent 100%), #141416; box-shadow: var(--rim), 0 6px 16px #0009; }
+:root[data-palette='mono'][data-theme='dark'] .nav a { color: #a1a1aa; }
+:root[data-palette='mono'][data-theme='dark'] .nav a.on { color: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .nav a.on .nav-icon { background: #ffffff1f; }
+:root[data-palette='mono'][data-theme='dark'] :is(.nav .nav-create, .menu-pearl) { background: #fafafa; color: #09090b; box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px #0000001f; }
+:root[data-palette='mono'][data-theme='dark'] .nav-dot { background: #fafafa; }
+
+/* Тексты и детали на бывших цветных карточках. */
+:root[data-palette='mono'][data-theme='dark'] :is(.event-meta svg, .match-detail-place, .match-personal-status svg, .match-personal-detail, .match-personal > .btn-text, .profile-card-football dt, .profile-role, .profile-form label, .player-position-line) { color: #d4d4d8; }
+:root[data-palette='mono'][data-theme='dark'] :is(.material-coral .muted, .task-copy small, .material-blue .task-copy small, .event-row > svg, .event-date-tile small, .event-row-copy .muted, .payment-person-label, .match-cancelled :is(.match-detail-time, .match-detail-place)) { color: #a1a1aa; }
+:root[data-palette='mono'][data-theme='dark'] :is(.match-personal, .profile-card-football) { border-top-color: #ffffff1f; }
+:root[data-palette='mono'][data-theme='dark'] .profile-settings-row + .profile-settings-row { border-top-color: var(--line); }
+:root[data-palette='mono'][data-theme='dark'] :is(.match-tag:not(.on, .reserve), .material-blue .match-tag:not(.on, .reserve), .podium-me, .game-current .game-rest, .team-count-control) { background: #00000059; }
+:root[data-palette='mono'][data-theme='dark'] .team-bar-track { background: #00000080; }
+:root[data-palette='mono'][data-theme='dark'] :is(.payment-mark, .result-card-link) { color: #f4f4f5; }
+:root[data-palette='mono'][data-theme='dark'] .payment-mark-prominent { background: linear-gradient(155deg, #2e2e33, #1c1c1f); color: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .avatar { background: #27272a; color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .avatar-large { background: radial-gradient(ellipse at 25% 0%, #52525b, transparent 80%), #1f1f23; }
+:root[data-palette='mono'][data-theme='dark'] .profile-role { background: #1f1f23; }
+:root[data-palette='mono'][data-theme='dark'] .profile-form.material-blue input { background: #0a0a0b; }
+:root[data-palette='mono'][data-theme='dark'] .match-progress li > span { background: #1f1f23; }
+:root[data-palette='mono'][data-theme='dark'] .match-progress .done > span { background: #3f3f46; }
+:root[data-palette='mono'][data-theme='dark'] :is(.check, .person) input[type='checkbox'] { accent-color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .group-tag { background: #18181bb8; }
+:root[data-palette='mono'][data-theme='dark'] .row-chip.result { background: #27272a; color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .team-pick-row { background: #1f1f23f5; }
+:root[data-palette='mono'][data-theme='dark'] .team-panel { background: #111113f2; }
+:root[data-palette='mono'][data-theme='dark'] .menu-plum { background: radial-gradient(ellipse 120% 60% at 40% -10%, #46464e 0%, #1f1f23 55%, transparent 100%), #18181b; }
+:root[data-palette='mono'][data-theme='dark'] :is(.menu-blue, .menu-coral, .venue-card-icon) { background: radial-gradient(ellipse 110% 70% at 20% -20%, #34343a 0%, transparent 100%), #18181b; }
+:root[data-palette='mono'][data-theme='dark'] .menu-pop-card { background: #141416; }
+:root[data-palette='mono'][data-theme='dark'] :is(.score-description) { color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider-track { background: #3f3f46; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider-track > span { background: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range'] { accent-color: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']::-webkit-slider-thumb { border-color: #fafafa; background: #fff; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']::-moz-range-thumb { border-color: #fafafa; background: #fff; }
+:root[data-palette='mono'][data-theme='dark'] .rating-slider input[type='range']:focus-visible { outline-color: #fafafa; }
+:root[data-palette='mono'][data-theme='dark'] .rating-emblem[data-tier=unknown] { --rank-color: #8a8a93; }
+:root[data-palette='mono'][data-theme='dark'] .achievement-medal[data-tier=locked]:not([data-empty]) { background: #232326; color: #a1a1aa; }
+@media (prefers-contrast: more) {
+  :root[data-palette='mono'][data-theme='dark'] :is(.card, .nav, .tabs) { background: #111113; outline-color: #a1a1aa; }
+  :root[data-palette='mono'][data-theme='dark'] :is(.btn, .btn.primary, .nav .nav-create, .material-coral .btn.primary) { background: #fafafa; color: #09090b; }
+}
+
+/* ───────────── Белая ───────────── */
+/* Основа — светлая тема; фон белый, карточки светло-серые, ink тёмный и на бывших цветных карточках. */
+:root[data-palette='mono'][data-theme='light'],
+:root[data-palette='mono'][data-theme='light'] :is(.material-plum, .material-blue, .material-coral, .form.material-blue) {
+  color-scheme: light;
+  --card: #f4f4f5;
+  --text: #131316;
+  --hint: #62626c;
+  --accent: #131316;
+  --accent-ink: #131316;
+  --on-accent: #fff;
+  --accent-soft: #e4e4e7;
+  --line: #e4e4e7;
+  --warn: #795021;
+  --warn-soft: #fff0d8;
+  --danger: #a62b4b;
+  --danger-soft: #fbe3e8;
+  --rim: inset 0 1px 1px #fff;
+}
+:root[data-palette='mono'][data-theme='light'] {
+  --bg: #fff;
+  --plum-ink: #3f3f46;
+  --plum-ink-strong: #27272a;
+  --blue-ink: #3f3f46;
+  --coral-ink: #3f3f46;
+  --field-bg: #fff;
+  --field-border: #8a8a93;
+  --switch-off: #8a8a93;
+  --sk: #e4e4e7;
+}
+:root[data-palette='mono'][data-theme='light'] ::selection { background: #d4d4d8; color: #09090b; }
+:root[data-palette='mono'][data-theme='light'] :is(:focus-visible, .temporal-field:focus-within) { outline-color: #3f3f46; }
+:root[data-palette='mono'][data-theme='light'] :is(.material-plum, .material-blue, .material-coral, .form.material-blue) { color: var(--text); }
+
+:root[data-palette='mono'][data-theme='light'] .material-plum { background: linear-gradient(165deg, #f7f7f8, #e9e9ec); box-shadow: var(--rim); }
+:root[data-palette='mono'][data-theme='light'] :is(.material-blue, .material-coral, .material-graphite, .form.material-blue) { background: #f4f4f5; box-shadow: var(--rim); }
+:root[data-palette='mono'][data-theme='light'] .match-cancelled { background: #ececee; }
+
+:root[data-palette='mono'][data-theme='light'] :is(.btn, .form.material-blue .btn, :is(.material-plum, .material-blue, .material-coral) .btn) { background: #fff; color: #131316; box-shadow: 0 0 0 1px #0000000f, 0 1px 2px #0000000d; }
+:root[data-palette='mono'][data-theme='light'] :is(.btn.primary, .form.material-blue .btn.primary, :is(.material-plum, .material-blue, .material-coral) .btn.primary, .material-coral .btn.primary, .game-dial-play) { background: #131316; color: #fff; box-shadow: inset 0 1px 1px #ffffff2e, 0 2px 6px #0000001f; }
+:root[data-palette='mono'][data-theme='light'] :is(.game-timer-playing, .game-timer-last_minute, .game-timer-last_attack, .game-timer-over) .game-dial-play { background: #fff; color: #131316; box-shadow: 0 0 0 1px #0000000f, 0 4px 12px #0000001a; }
+:root[data-palette='mono'][data-theme='light'] :is(.task-card .btn:not(.primary), .team-shuffle) { background: #fff; color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .chip { background: #e4e4e7; color: #27272a; }
+:root[data-palette='mono'][data-theme='light'] .count { background: #e4e4e7; color: #27272a; }
+:root[data-palette='mono'][data-theme='light'] :is(.back-link, .sheet-close) { background: #f4f4f5; }
+:root[data-palette='mono'][data-theme='light'] .section-heading > :is(a, button) { color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] .tabs { background: #f4f4f5; }
+:root[data-palette='mono'][data-theme='light'] :is(.tabs button.on, .tabs > .tab-sk.on) { background: #fff; color: #131316; box-shadow: 0 1px 4px #00000014; }
+:root[data-palette='mono'][data-theme='light'] .create-sheet { background: #fff; box-shadow: 0 -12px 48px #00000024; }
+:root[data-palette='mono'][data-theme='light'] .create-sheet::backdrop { background: #09090b59; }
+:root[data-palette='mono'][data-theme='light'] .toast { background: #131316; color: #fff; }
+:root[data-palette='mono'][data-theme='light'] .nav { background: #f4f4f5; box-shadow: inset 0 1px 1px #fff, 0 8px 24px #0000001a; }
+:root[data-palette='mono'][data-theme='light'] .nav a { color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] .nav a.on { color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .nav a.on .nav-icon { background: #e4e4e7; box-shadow: none; }
+:root[data-palette='mono'][data-theme='light'] :is(.nav .nav-create, .menu-pearl) { background: #131316; color: #fff; box-shadow: inset 0 1px 1px #ffffff2e; }
+:root[data-palette='mono'][data-theme='light'] .nav-dot { background: #131316; }
+
+/* Бывшие цветные карточки: светлые надписи становятся тёмными. */
+:root[data-palette='mono'][data-theme='light'] :is(.match-when, .match-tag:not(.on, .reserve), .result-card-link, .payment-mark, .player-identity h2, .player-awards dd, .player-statistics dd, .player-statistics .foot-stat dd, .live-score-minus, .slider-scale > p[data-active]) { color: #131316; }
+:root[data-palette='mono'][data-theme='light'] :is(.event-meta svg, .match-detail-place, .match-personal-status svg, .match-personal-detail, .match-personal > .btn-text, .profile-form label, .player-position-line, .score-description) { color: #3f3f46; }
+:root[data-palette='mono'][data-theme='light'] :is(.material-coral .muted, .task-copy small, .material-blue .task-copy small, .payment-person-label, .event-row > svg, .event-date-tile small, .event-row-copy .muted, :is(.material-plum, .material-blue, .material-coral) :is(.event-row > svg, .event-date-tile small, .event-row-copy .muted), .match-cancelled :is(.match-detail-time, .match-detail-place)) { color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] :is(.match-personal, .player-awards, .live-score-goals) { border-top-color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] :is(.event-row, :is(.material-plum, .material-blue, .material-coral) .event-row, .profile-settings-row + .profile-settings-row) { border-color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] :is(.match-tag:not(.on, .reserve), .material-blue .match-tag:not(.on, .reserve)) { background: #ffffffb3; box-shadow: inset 0 0 0 1px #0000000f; }
+:root[data-palette='mono'][data-theme='light'] :is(.task-icon, .feed-icon, :is(.material-plum, .material-blue, .material-coral) .task-icon) { background: #fff; box-shadow: 0 0 0 1px #0000000f; }
+:root[data-palette='mono'][data-theme='light'] .feed-icon[class*='team-'] { box-shadow: inset 0 0 0 1.5px var(--kit); }
+:root[data-palette='mono'][data-theme='light'] .payment-mark-prominent { background: #fff; color: #131316; box-shadow: 0 0 0 1px #0000000f; }
+:root[data-palette='mono'][data-theme='light'] :is(.podium-me, .game-current .game-rest, .team-count-control, .podium-block, .player-statistics-section, .player-awards > div, .game-score-pill, .game-medal, .team-kit-chip, .team-color-option, .team-level-option, .start-kit) { background: #0000000a; }
+:root[data-palette='mono'][data-theme='light'] .team-count-control button[aria-pressed='true'] { background: #fff; color: #131316; box-shadow: 0 1px 4px #00000014; }
+:root[data-palette='mono'][data-theme='light'] .team-bar-track { background: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] :is(.game-standings tbody tr + tr, .game-result, .game-scorers-list > li + li) { border-top-color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] .live-score-frame { border-color: #0000001a; background: #fff; }
+:root[data-palette='mono'][data-theme='light'] .live-score-plus { border-color: #131316; background: #131316; color: #fff; }
+:root[data-palette='mono'][data-theme='light'] .live-score-minus { border-color: #d4d4d8; }
+:root[data-palette='mono'][data-theme='light'] .live-score-plus:disabled { border-color: #d4d4d8; background: #e4e4e7; color: #71717a; }
+:root[data-palette='mono'][data-theme='light'] .player-sports-card .avatar-large { background: #fff; box-shadow: inset 0 0 0 1px #0000001a; color: #27272a; }
+:root[data-palette='mono'][data-theme='light'] .avatar:not(.avatar-large) { background: #e4e4e7; color: #3f3f46; }
+:root[data-palette='mono'][data-theme='light'] .avatar:not(.avatar-large) .avatar-injury { box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #d4d4d8; }
+:root[data-palette='mono'][data-theme='light'] .avatar-large { background: radial-gradient(ellipse at 25% 0%, #fff, transparent 80%), #e4e4e7; color: #27272a; }
+:root[data-palette='mono'][data-theme='light'] .profile-role { background: #e4e4e7; color: #3f3f46; }
+:root[data-palette='mono'][data-theme='light'] .profile-handle { color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] .profile-card-football { border-top-color: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] .profile-card-football dt { color: #3f3f46; }
+:root[data-palette='mono'][data-theme='light'] .profile-form.material-blue input { background: #fff; }
+:root[data-palette='mono'][data-theme='light'] :is(.form select, .pick select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362626c' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+:root[data-palette='mono'][data-theme='light'] :is(.check, .person) input[type='checkbox'] { accent-color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .match-progress li > span { background: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] .match-progress .done > span { background: #d4d4d8; color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .row-chip.result { background: #e4e4e7; color: #27272a; }
+:root[data-palette='mono'][data-theme='light'] .group-tag { background: #fffffff2; color: #27272a; box-shadow: inset 0 0 0 1px #0000000f; }
+:root[data-palette='mono'][data-theme='light'] .team-panel { background: #fffffff2; box-shadow: var(--rim), 0 -10px 30px #0000001f; }
+:root[data-palette='mono'][data-theme='light'] .team-pick-row { background: #f4f4f5f5; }
+:root[data-palette='mono'][data-theme='light'] .team-white .team-shirt path { stroke: #62626c; }
+:root[data-palette='mono'][data-theme='light'] :is(.menu-plum, .menu-blue, .menu-coral, .venue-card-icon) { background: #f4f4f5; color: #131316; box-shadow: inset 0 0 0 1px #0000000f; }
+:root[data-palette='mono'][data-theme='light'] .menu-icon-tile { color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .menu-scrim { background: #09090b; }
+:root[data-palette='mono'][data-theme='light'] .menu-pop-card { background: #fff; box-shadow: 0 14px 34px #00000026; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider-track { background: #d4d4d8; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider-track > span { background: #131316; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range'] { accent-color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range']::-webkit-slider-thumb { border-color: #131316; background: #fff; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range']::-moz-range-thumb { border-color: #131316; background: #fff; }
+:root[data-palette='mono'][data-theme='light'] .rating-slider input[type='range']:focus-visible { outline-color: #131316; }
+:root[data-palette='mono'][data-theme='light'] .rank-track { stroke: #e4e4e7; }
+/* Цвет рейтинга — смысловой: на светлой карточке те же оттенки, только темнее; в шкале кольца на тёмном круге и остаются яркими. */
+:root[data-palette='mono'][data-theme='light'] .rating-emblem[data-tier=unknown] { --rank-color: #71717a; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=neutral] { --rank-color: #52525b; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=green] { --rank-color: #15803d; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=yellow] { --rank-color: #a16207; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=orange] { --rank-color: #c2410c; }
+:root[data-palette='mono'][data-theme='light'] .rating-badge .rating-emblem[data-tier=red] { --rank-color: #c8102e; }
+:root[data-palette='mono'][data-theme='light'] :is(.achievement-progress progress, .achievement-progress progress::-webkit-progress-bar) { background: #e4e4e7; }
+:root[data-palette='mono'][data-theme='light'] .achievement-medal[data-tier=locked]:not([data-empty]) { background: #e4e4e7; color: #62626c; }
+:root[data-palette='mono'][data-theme='light'] .connection-notice { box-shadow: 0 4px 14px #0000001f; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-palette='mono'][data-theme='light'] .event-row:hover { background: #0000000a; }
+}
+@media (prefers-contrast: more) {
+  :root[data-palette='mono'][data-theme='light'] :is(.card, .nav, .tabs) { background: #fff; outline-color: #62626c; }
+  :root[data-palette='mono'][data-theme='light'] :is(.btn, .btn.primary, .nav .nav-create) { background: #131316; color: #fff; }
+}
+
+/* ───────────── Превью тем в шторке выбора (одинаковы во всех темах) ───────────── */
+.theme-preview-dark { background: #08090b; }
+.theme-preview-dark i:first-child,
+.theme-preview-light i:first-child { background: radial-gradient(ellipse 100% 70% at 40% -10%, #cf65aa, #803766 50%, #240b24); }
+.theme-preview-dark i:last-child { background: #ece8f5; }
+.theme-preview-light { background: #f4f2f7; }
+.theme-preview-light i:last-child { background: #5f4085; }
+.theme-preview-black { background: #000; }
+.theme-preview-black i:first-child { background: radial-gradient(ellipse 100% 70% at 40% -10%, #5c5c64, #26262b 60%, #18181b); }
+.theme-preview-black i:last-child { background: #fafafa; }
+.theme-preview-white { background: #fff; }
+.theme-preview-white i:first-child { background: #ececee; }
+.theme-preview-white i:last-child { background: #131316; }

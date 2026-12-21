@@ -55,7 +55,7 @@ test('publish requests teams part sync and personal team messages', async () => 
   expect(await publishTeams(d, ev)).toBe('no_teams');
   await saveTeams(d, ev, { teamCount: 2, teams: split(ids), guestLevels: {} });
   expect(await publishTeams(d, ev)).toBe('ok');
-  expect(d.sync.calls.at(-1)).toEqual({ eventId: ev, req: { parts: ['teams'], notices: [{ kind: 'teams' }] } });
+  expect(d.sync.calls.at(-1)).toEqual({ eventId: ev, req: { parts: ['teams'] } });
   expect((await teamsDto(d.db, ev, ids))!.publishedAt).toBe(5_000);
 });
 

@@ -9,7 +9,7 @@ import { HOUR, NOW, reviewedMatch } from './awardsFixture';
 
 const deps = (now = NOW) => ({ db: db(), now, sync: new FakeSync() });
 const rate = (userId: number, extra: Partial<ReviewInput> = {}): ReviewInput => ({ scores: [{ userId, score: 8 }], gameScore: null, skipped: false, ...extra });
-const awardRows = async (authorId: number) => (await env.DB.prepare('SELECT award, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY award').bind(authorId).all()).results;
+const awardRows = async (authorId: number) => (await env.DB.prepare('SELECT award, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY award, place').bind(authorId).all()).results;
 const closesAt = async (eventId: number) => (await db().select().from(matchReviews).where(eq(matchReviews.eventId, eventId)))[0].closesAt;
 
 async function trio() {
@@ -24,15 +24,27 @@ describe('late award picks', () => {
     const w = await trio();
     await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));
     expect((await matchReview(db(), w.ev, w.a.id, false, NOW)).canAddAwards).toBe(true);
-    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: w.b.id, goalkeeper: w.d.id } })).toBe('ok');
-    expect(await awardRows(w.a.id)).toEqual([{ award: 'goalkeeper', r: w.d.id }, { award: 'mvp', r: w.b.id }]);
+    // Two candidates besides the voter: a part-filled ballot is refused, the full one names both.
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: w.b.id, goalkeeper: w.d.id } })).toBe('invalid');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.b.id, w.d.id], goalkeeper: w.d.id } })).toBe('ok');
+    expect(await awardRows(w.a.id)).toEqual([{ award: 'goalkeeper', r: w.d.id }, { award: 'mvp', r: w.b.id }, { award: 'mvp', r: w.d.id }]);
     const view = await matchReview(db(), w.ev, w.a.id, false, NOW);
     expect(view.canAddAwards).toBe(false);
-    expect(view.ownSubmission).toEqual({ scores: [{ userId: w.b.id, score: 8 }], gameScore: null, skipped: false, awards: { mvp: w.b.id, goalkeeper: w.d.id } });
-    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { goalkeeper: w.d.id, mvp: w.b.id } })).toBe('ok');
-    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: w.d.id } })).toBe('conflict');
+    expect(view.ownSubmission).toEqual({ scores: [{ userId: w.b.id, score: 8 }], gameScore: null, skipped: false, awards: { mvp: [w.b.id, w.d.id], goalkeeper: w.d.id } });
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { goalkeeper: w.d.id, mvp: [w.b.id, w.d.id] } })).toBe('ok');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.d.id, w.b.id] } })).toBe('conflict');
     expect(await submitReviewAwards(deps(), w.ev, w.a.id, { skipped: true })).toBe('conflict');
-    expect(await awardRows(w.a.id)).toHaveLength(2);
+    expect(await awardRows(w.a.id)).toHaveLength(3);
+  });
+  it('late awards accept an MVP ballot and write it place by place', async () => {
+    const w = await trio();
+    await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.b.id, w.b.id] } })).toBe('invalid');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.d.id, w.b.id] } })).toBe('ok');
+    expect((await env.DB.prepare("SELECT place, recipient_id AS r FROM award_votes WHERE author_id = ? ORDER BY place").bind(w.a.id).all()).results)
+      .toEqual([{ place: 1, r: w.d.id }, { place: 2, r: w.b.id }]);
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.d.id, w.b.id] } })).toBe('ok');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.b.id, w.d.id] } })).toBe('conflict');
   });
   it('skipping the late awards is stored and hides the offer', async () => {
     const w = await trio();
@@ -47,8 +59,8 @@ describe('late award picks', () => {
     const w = await trio();
     expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: w.b.id } })).toBe('conflict');
     await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));
-    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: w.a.id } })).toBe('invalid');
-    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: 999 } })).toBe('invalid');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [w.a.id, w.b.id] } })).toBe('invalid');
+    expect(await submitReviewAwards(deps(), w.ev, w.a.id, { awards: { mvp: [999, w.b.id] } })).toBe('invalid');
     expect(await submitReviewAwards(deps(), w.ev, w.a.id, {})).toBe('invalid');
     await submitReview(deps(), w.ev, w.b.id, { scores: [], gameScore: null, skipped: true });
     expect((await matchReview(db(), w.ev, w.b.id, false, NOW)).canAddAwards).toBe(false);
@@ -70,7 +82,7 @@ describe('closing when everyone answered waits for the award step', () => {
   it('stays open while someone has not passed the award step, closes after their late awards', async () => {
     const w = await trio();
     await submitReview(deps(), w.ev, w.a.id, rate(w.b.id));
-    await submitReview(deps(), w.ev, w.b.id, rate(w.a.id, { awards: { mvp: w.a.id } }));
+    expect(await submitReview(deps(), w.ev, w.b.id, rate(w.a.id, { awards: { mvp: [w.a.id, w.d.id] } }))).toBe('ok');
     await submitReview(deps(), w.ev, w.d.id, { scores: [], gameScore: null, skipped: true });
     expect(await closesAt(w.ev.id)).toBe(NOW + HOUR);
     const org = await matchReview(db(), w.ev, w.a.id, true, NOW);

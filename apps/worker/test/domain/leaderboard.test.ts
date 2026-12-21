@@ -31,7 +31,7 @@ test('totals are counted per group from stored protocols; guests and unplayed me
   const result = await leaderboard(db(), groupsOf(w), 2);
   expect(result.groups.map(g => g.community.title)).toEqual(['Альфа', 'Бета']);
   expect(result.groups[0].players).toMatchObject([
-    { userId: w.scorer.id, displayName: 'Алихан', meetings: 2, games: 2, goals: 4, assists: 0, wins: 2, assistsTracked: true },
+    { userId: w.scorer.id, displayName: 'Алихан', meetings: 2, games: 2, goals: 4, assists: 0, wins: 2, assistsTracked: true, assistMeetings: 2 },
     { userId: w.passer.id, displayName: 'Дамир', meetings: 2, games: 2, goals: 0, assists: 2, wins: 0 },
   ]);
   // Дамир сыграл в «Бете» по протоколу, но не состоит в ней.
@@ -44,7 +44,7 @@ test('cancelled and unstarted matches are skipped, a member who left disappears,
   await session(w.a.id, w.scorer.id, w.passer.id, { status: 'cancelled' });
   await session(w.a.id, w.scorer.id, w.passer.id, { startedAt: null });
   expect((await leaderboard(db(), groupsOf(w), 2)).groups[0].players).toMatchObject([
-    { userId: w.scorer.id, games: 1, goals: 2, assistsTracked: false }, { userId: w.passer.id, games: 1, assistsTracked: false }]);
+    { userId: w.scorer.id, games: 1, goals: 2, assistsTracked: false, assistMeetings: 0 }, { userId: w.passer.id, games: 1, assistsTracked: false }]);
   await db().update(memberships).set({ active: false }).where(eq(memberships.userId, w.passer.id));
   expect((await leaderboard(db(), groupsOf(w), 2)).groups[0].players.map(p => p.userId)).toEqual([w.scorer.id]);
   expect(await leaderboard(db(), [], 2)).toEqual({ groups: [] });

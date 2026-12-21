@@ -1,7 +1,6 @@
-import { ACHIEVEMENT_TIER_LABEL, ACHIEVEMENT_TIER_TO, AWARD_LABEL, escapeHtml, formatDateRu, formatKzPhone, formatTenge, plural, type BillDto, type BillLineDto, type AchievementTier, type AwardKey, type CeremonyStats, type PlayerAchievement, type PlayerProtocolSummary } from '@altynka/core';
+import { ACHIEVEMENT_TIER_LABEL, ACHIEVEMENT_TIER_TO, AWARD_LABEL, escapeHtml, formatDateRu, formatKzPhone, formatTenge, plural, pointsWord, type BillDto, type BillLineDto, type AchievementTier, type AwardKey, type CeremonyStats, type PlayerAchievement, type PlayerProtocolSummary } from '@altynka/core';
 import { miniAppLink, type LinkEnv } from '../telegram/links';
 import { timeRange, type EventView, type PersonView, type Rendered } from './eventMessage';
-import { teamBlocks } from './teamsMessage';
 
 export function personalPayment(env: LinkEnv, view: EventView, bill: BillDto, line: BillLineDto, receiverTgId: number, reminder = false): Rendered {
   const date = formatDateRu(view.date);
@@ -31,6 +30,20 @@ export function personalMovement(env: LinkEnv, view: EventView, person: PersonVi
       promoted ? 'Освободилось место — запись перешла из резерва в основу.' : `Лимит основы изменился. Место в резерве — ${position}.`,
       `${when}${view.place ? ` · ${escapeHtml(view.place)}` : ''}`, '',
       promoted ? 'Если планы изменились, отмени запись в матче.' : 'Если место освободится, бот сообщит.'].join('\n'),
+    keyboard: { inline_keyboard: [[{ text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) }]] },
+  };
+}
+
+/** Участника записал на матч другой человек. */
+export function personalAdded(env: LinkEnv, view: EventView, person: PersonView, byName: string): Rendered {
+  const inMain = view.main.some(p => p.signupId === person.signupId);
+  const position = (inMain ? view.main : view.reserve).findIndex(p => p.signupId === person.signupId) + 1;
+  const when = view.startTime && view.durationHours ? timeRange(view.startTime, view.durationHours) : 'Время пока не назначено';
+  return {
+    html: [...teamTitle(view), `<b>${escapeHtml(byName)} записал тебя на матч · ${formatDateRu(view.date)}</b>`,
+      `Ты ${inMain ? 'в основе' : 'в резерве'}, №${position}.`,
+      `${when}${view.place ? ` · ${escapeHtml(view.place)}` : ''}`, '',
+      'Не сможешь — открой матч и нажми «Не иду».'].join('\n'),
     keyboard: { inline_keyboard: [[{ text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) }]] },
   };
 }
@@ -139,21 +152,6 @@ export function personalCancelled(env: LinkEnv, view: EventView): Rendered {
   };
 }
 
-/** Составы для одного получателя: сначала его команда и команды его гостей, ниже все составы. */
-export function personalTeams(env: LinkEnv, view: EventView, teams: { emoji: string; name: string; players: PersonView[] }[], tgId: number): Rendered {
-  const mine = teams.flatMap(t => t.players.flatMap(p => {
-    const team = `${escapeHtml(t.emoji)} ${escapeHtml(t.name)}`;
-    if (p.tgId === tgId) return [`Ты играешь за ${team}.`];
-    return p.guestOf?.tgId === tgId ? [`${escapeHtml(p.name)} играет за ${team}.`] : [];
-  }));
-  const details = [view.startTime && view.durationHours ? timeRange(view.startTime, view.durationHours) : '', view.place ? escapeHtml(view.place) : ''].filter(Boolean).join(' · ');
-  return {
-    html: [[...teamTitle(view), `<b>Составы готовы · ${formatDateRu(view.date)}</b>`, ...(details ? [details] : []), '', ...mine].join('\n'),
-      ...teamBlocks(teams.map(t => ({ emoji: t.emoji, name: t.name, players: t.players.map(p => escapeHtml(p.name)) })))].join('\n\n'),
-    keyboard: { inline_keyboard: [[{ text: 'Открыть составы', url: miniAppLink(env, `t${view.id}`) }]] },
-  };
-}
-
 /** Итог встречи для одного игрока: его голы, передачи, короткие игры и открытые этой встречей уровни достижений. */
 export function personalResult(env: LinkEnv, view: EventView, summary: Omit<PlayerProtocolSummary, 'results'>, raised: PlayerAchievement[]): Rendered {
   const g = summary.goals;
@@ -199,17 +197,18 @@ function seedHash(text: string): number {
 /** Поздравление победителю наград матча: одно сообщение на матч, даже если наград несколько. */
 export function personalAwards(env: LinkEnv, view: EventView, v: {
   seed: string;
-  awards: { award: AwardKey; votes: number; sharedWith: string[] }[];
+  awards: { award: AwardKey; votes: number; points?: number; sharedWith: string[] }[];
   stats: CeremonyStats | null;
   progress: { ladder: 'mvp' | 'position-best'; total: number; raised: AchievementTier | null; nextTier: AchievementTier | null; remaining: number | null }[];
 }): Rendered {
   const [main] = v.awards;
   const votes = (n: number) => `${n} ${plural(n, 'голос', 'голоса', 'голосов')}`;
+  const points = (n: number | undefined) => n === undefined ? '' : `, ${pointsWord(n)}`;
   const title = v.awards.length > 1 ? `${COUNTED[v.awards.length] ?? v.awards.length} наград${v.awards.length > 4 ? '' : 'ы'} за матч` : AWARD_HEADLINE[main.award];
   const openings = AWARD_OPENING[main.award];
   const lines: string[] = [...teamTitle(view), `<b>🏆 ${title} · ${formatDateRu(view.date)}</b>`, openings[seedHash(v.seed) % openings.length]];
-  if (v.awards.length > 1) lines.push(...v.awards.map(a => `${AWARD_LABEL[a.award]} — ${votes(a.votes)}`));
-  else lines.push(`За тебя проголосовали ${main.votes} ${plural(main.votes, 'партнёр', 'партнёра', 'партнёров')}.`);
+  if (v.awards.length > 1) lines.push(...v.awards.map(a => `${AWARD_LABEL[a.award]} — ${votes(a.votes)}${points(a.points)}`));
+  else lines.push(`За тебя проголосовали ${main.votes} ${plural(main.votes, 'партнёр', 'партнёра', 'партнёров')}${main.points === undefined ? '' : ` — ${pointsWord(main.points)} в бюллетенях`}.`);
   for (const a of v.awards) if (a.sharedWith.length) {
     const names = ['ты', ...a.sharedWith.map(escapeHtml)];
     lines.push(`Награда ${SHARED[names.length] ?? `на ${names.length}`}: ${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}.`);

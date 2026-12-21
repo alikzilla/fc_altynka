@@ -40,8 +40,23 @@ export interface Rated {
   level: number;
 }
 
-export function spread(teams: Rated[][]): number {
-  const s = teams.map(t => t.reduce((a, p) => a + Math.round(p.level * 10), 0));
+/**
+ * Прибавка к силе команды от пар внутри неё (химия), в баллах рейтинга; ключ — id игроков «меньший:больший».
+ * Без неё команды равняются только по рейтингу.
+ */
+export type Synergy = ReadonlyMap<string, number>;
+export const synergyKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`;
+
+/** Сила команды: сумма рейтингов и химии всех пар внутри неё. */
+export function teamStrength(team: readonly Rated[], synergy?: Synergy): number {
+  let total = team.reduce((a, p) => a + Math.round(p.level * 10), 0);
+  if (synergy?.size) for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++)
+    total += Math.round((synergy.get(synergyKey(team[i].id, team[j].id)) ?? 0) * 10);
+  return total;
+}
+
+export function spread(teams: Rated[][], synergy?: Synergy): number {
+  const s = teams.map(t => teamStrength(t, synergy));
   return (Math.max(...s) - Math.min(...s)) / 10;
 }
 
@@ -73,7 +88,7 @@ function shuffle<T>(xs: T[], rng: () => number): T[] {
 }
 
 /** Случайный старт + обмены пар между командами, пока разброс сумм уменьшается. */
-function localSearch(players: Rated[], count: number, rng: () => number): Rated[][] {
+function localSearch(players: Rated[], count: number, rng: () => number, synergy?: Synergy): Rated[][] {
   const sizes = sizesFor(players.length, count);
   const pool = shuffle(players, rng);
   const teams: Rated[][] = [];
@@ -82,7 +97,7 @@ function localSearch(players: Rated[], count: number, rng: () => number): Rated[
     teams.push(pool.slice(k, k + size));
     k += size;
   }
-  let cur = spread(teams);
+  let cur = spread(teams, synergy);
   let improved = true;
   while (improved && cur > 0) {
     improved = false;
@@ -91,7 +106,7 @@ function localSearch(players: Rated[], count: number, rng: () => number): Rated[
         for (let i = 0; i < teams[x].length; i++)
           for (let j = 0; j < teams[y].length; j++) {
             [teams[x][i], teams[y][j]] = [teams[y][j], teams[x][i]];
-            const next = spread(teams);
+            const next = spread(teams, synergy);
             if (next < cur) {
               cur = next;
               improved = true;
@@ -110,12 +125,12 @@ function canonical(teams: number[][]): string {
 }
 
 /** Массив id по командам в порядке TEAMS; размеры равны или отличаются на 1. */
-export function balanceTeams(players: Rated[], count: TeamCount, rng: () => number = Math.random): number[][] {
+export function balanceTeams(players: Rated[], count: TeamCount, rng: () => number = Math.random, synergy?: Synergy): number[][] {
   let best: Rated[][] | null = null;
   let bestSpread = Infinity;
   for (let r = 0; r < RESTARTS && bestSpread > 0; r++) {
-    const t = localSearch(players, count, rng);
-    const s = spread(t);
+    const t = localSearch(players, count, rng, synergy);
+    const s = spread(t, synergy);
     if (s < bestSpread) {
       bestSpread = s;
       best = t;
@@ -130,12 +145,13 @@ export function alternativeSplit(
   count: TeamCount,
   current: number[][],
   rng: () => number = Math.random,
+  synergy?: Synergy,
 ): number[][] {
   const found = new Map<string, { ids: number[][]; spread: number }>();
   let bestSpread = Infinity;
   for (let r = 0; r < RESTARTS; r++) {
-    const t = localSearch(players, count, rng);
-    const s = spread(t);
+    const t = localSearch(players, count, rng, synergy);
+    const s = spread(t, synergy);
     const ids = toIds(t);
     found.set(canonical(ids), { ids, spread: s });
     bestSpread = Math.min(bestSpread, s);
@@ -144,6 +160,6 @@ export function alternativeSplit(
   const options = [...found.entries()]
     .filter(([key, v]) => key !== exclude && v.spread <= bestSpread + 1)
     .map(([, v]) => v.ids);
-  if (!options.length) return balanceTeams(players, count, rng);
+  if (!options.length) return balanceTeams(players, count, rng, synergy);
   return options[Math.floor(rng() * options.length)];
 }

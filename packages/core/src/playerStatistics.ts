@@ -88,6 +88,8 @@ export interface LeaderboardRowDto {
   /** Рейтинг общий для всех групп человека. */
   rating: number;
   meetings: number; games: number; goals: number; assists: number; assistsTracked: boolean; wins: number;
+  /** Встречи, где записывали пасы: по ним считается среднее число пасов за матч. */
+  assistMeetings: number;
   /** Награды «MVP матча» в этой группе по закрытым голосованиям. */
   mvps: number;
 }
@@ -96,6 +98,12 @@ export interface LeaderboardDto { groups: { community: { id: number; title: stri
 
 export const LEADERBOARD_BOARDS = ['goals', 'assists', 'points', 'games', 'wins', 'mvps'] as const;
 export type LeaderboardBoard = typeof LEADERBOARD_BOARDS[number];
+/** `total` — сумма за всё время, `average` — в среднем за матч (встречу). */
+export type LeaderboardMode = 'total' | 'average';
+/** Показатели, у которых есть среднее за матч. */
+export const AVERAGE_BOARDS: readonly LeaderboardBoard[] = ['goals', 'assists', 'points'];
+/** Меньше матчей — слишком случайное среднее: игрок без среднего стоит в конце с «—». */
+export const AVERAGE_MIN_MEETINGS = 3;
 
 /** `communityId === null` складывает человека по всем группам: он остаётся одной строкой. */
 export function mergeLeaderboard(groups: LeaderboardDto['groups'], communityId: number | null): LeaderboardRowDto[] {
@@ -105,7 +113,7 @@ export function mergeLeaderboard(groups: LeaderboardDto['groups'], communityId: 
     for (const player of group.players) {
       const row = rows.get(player.userId);
       if (!row) { rows.set(player.userId, { ...player }); continue; }
-      for (const key of ['meetings', 'games', 'goals', 'assists', 'wins', 'mvps'] as const) row[key] += player[key];
+      for (const key of ['meetings', 'games', 'goals', 'assists', 'assistMeetings', 'wins', 'mvps'] as const) row[key] += player[key];
       row.assistsTracked ||= player.assistsTracked;
     }
   }
@@ -113,15 +121,30 @@ export function mergeLeaderboard(groups: LeaderboardDto['groups'], communityId: 
 }
 
 /** Пасы до появления их учёта неизвестны: такой игрок не получает выдуманный ноль. */
-export function leaderboardValue(row: LeaderboardRowDto, board: LeaderboardBoard): number | null {
+export function leaderboardValue(row: LeaderboardRowDto, board: LeaderboardBoard, mode: LeaderboardMode = 'total'): number | null {
+  if (mode === 'average' && AVERAGE_BOARDS.includes(board)) return leaderboardAverage(row, board);
   if (board === 'points') return row.goals + (row.assistsTracked ? row.assists : 0);
   if (board === 'assists') return row.assistsTracked ? row.assists : null;
   return row[board];
 }
 
+/** Голы делятся на все матчи, пасы — только на матчи, где их записывали; гол+пас — сумма этих средних. */
+function leaderboardAverage(row: LeaderboardRowDto, board: LeaderboardBoard): number | null {
+  const assists = row.assistsTracked && row.assistMeetings >= AVERAGE_MIN_MEETINGS ? row.assists / row.assistMeetings : null;
+  if (board === 'assists') return assists;
+  if (row.meetings < AVERAGE_MIN_MEETINGS) return null;
+  const goals = row.goals / row.meetings;
+  return board === 'points' ? goals + (row.assistsTracked && row.assistMeetings ? row.assists / row.assistMeetings : 0) : goals;
+}
+
+/** Среднее за матч с двумя знаками и запятой: «1,33». */
+export function formatLeaderboardAverage(value: number): string {
+  return value.toFixed(2).replace('.', ',');
+}
+
 /** По убыванию показателя; при равенстве — больше голов, больше пасов, меньше игр, затем имя. */
-export function rankLeaderboard(rows: readonly LeaderboardRowDto[], board: LeaderboardBoard): LeaderboardRowDto[] {
-  const value = (row: LeaderboardRowDto) => leaderboardValue(row, board) ?? -1;
+export function rankLeaderboard(rows: readonly LeaderboardRowDto[], board: LeaderboardBoard, mode: LeaderboardMode = 'total'): LeaderboardRowDto[] {
+  const value = (row: LeaderboardRowDto) => leaderboardValue(row, board, mode) ?? -1;
   return [...rows].sort((a, b) => value(b) - value(a) || b.goals - a.goals || b.assists - a.assists || a.games - b.games
     || a.displayName.localeCompare(b.displayName, 'ru') || a.userId - b.userId);
 }

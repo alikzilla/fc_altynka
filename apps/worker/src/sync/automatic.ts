@@ -154,7 +154,7 @@ export class AutomaticNotifications {
           const wonMvp = mine.filter(w => w.award === 'mvp').length, wonPosition = mine.length - wonMvp;
           await append({ key, tgId: person.tgId, at, payment: false, rendered: personalAwards(this.env, view, {
             seed: `${eventId}:${person.tgId}`,
-            awards: mine.map(w => ({ award: w.award, votes: w.votes, sharedWith: w.sharedWith.map(id => names.get(id) ?? 'Игрок') })),
+            awards: mine.map(w => ({ award: w.award, votes: w.votes, points: w.points, sharedWith: w.sharedWith.map(id => names.get(id) ?? 'Игрок') })),
             stats: mine[0].stats,
             progress: [
               ...(wonMvp ? [{ ladder: 'mvp' as const, ...awardProgress('mvp', counts.mvp, wonMvp) }] : []),
@@ -168,7 +168,7 @@ export class AutomaticNotifications {
   }
 
   async run(eventId: number): Promise<void> {
-    const delivery = new PersonalDelivery(this.db, this.env, this.tg, this.storage, this.chatId);
+    const delivery = new PersonalDelivery(this.db, this.env, this.tg, this.storage, this.chatId, eventId);
     for (const candidate of await this.tasks(eventId)) {
       if (candidate.at > Date.now()) continue;
       // A previous recipient's Telegram request may have allowed payments, leaves or submissions.

@@ -1,4 +1,4 @@
-import { DAY_PARTS, DAY_PART_LABEL, WEEKDAY_SHORT, availabilityDates, formatDateRu, plural, todayAlmaty, weekdayOf, type AvailabilityPersonDto, type AvailabilitySummaryDto } from '@altynka/core';
+import { todayAlmaty } from '@altynka/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../lib/api';
@@ -7,49 +7,7 @@ import { ConnectGroupButton, CONNECT_BOT_TEXT } from '../components/ConnectGroup
 import { useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ActionSheet } from '../components/ActionSheet';
-import { AvailabilityGrid } from '../components/AvailabilityGrid';
-import { useResource } from '../hooks/useResource';
-
-const names = (people: AvailabilityPersonDto[]) => people.map(p => p.name).join(', ');
-
-/** Матч создаётся не дальше двух недель: лента — единственный выбор даты. Игроки отмечают только текущую неделю, до воскресенья. */
-const PICKER_DAYS = 14;
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * Дата матча: лента на две недели. Когда группа известна, под каждым днём — сколько человек может,
- * под лентой — строка с итогом по выбранному дню; полная статистика раскрывается по нажатию.
- * Без сводки (она не загрузилась или группа не выбрана) лента просто выбирает дату.
- */
-function MatchDatePicker({ communityId, date, onPick }: { communityId: number | null; date: string; onPick: (date: string) => void }) {
-  const { data } = useResource<AvailabilitySummaryDto>(communityId === null ? null : `/api/availability/summary?communityId=${communityId}`);
-  const marked = new Map((data?.days ?? []).map(d => [d.date, d]));
-  const day = marked.get(date);
-  const total = day ? day.yes.length + day.no.length + day.unknown : 0;
-  return <section className="availability-summary" aria-label="Дата матча">
-    <p className="availability-date-heading"><span>Дата</span><b>{capital(formatDateRu(date))}</b></p>
-    <AvailabilityGrid slider label="Дата" selected={date} onSelect={onPick} cells={availabilityDates(todayAlmaty(new Date()), PICKER_DAYS).map(d => {
-      const known = marked.get(d);
-      return {
-        key: d, top: WEEKDAY_SHORT[weekdayOf(d)], main: String(Number(d.slice(8))), tone: null, count: known?.yes.length ?? 0,
-        label: `${formatDateRu(d)}${!data?.days ? '' : !known ? ' — отметок пока нет' : known.yes.length ? ` — ${plural(known.yes.length, 'может', 'могут', 'могут')} ${known.yes.length}` : ' — никто не отметил, что может'}`,
-      };
-    })} />
-    {day ? <details className="availability-details">
-      <summary><span className="availability-details-title">Могут играть · <b>{day.yes.length}</b> из {total}</span><span className="availability-details-toggle">Кто может<Icon name="back" /></span></summary>
-      <div className="availability-day">
-        {day.yes.length > 0 && <ul className="availability-windows" aria-label="Кто может по времени">
-          {DAY_PARTS.map(part => {
-            const people = day.yes.filter(p => p.parts.includes(part));
-            return <li key={part} className={people.length ? '' : 'none'}><span className="availability-window-time">{DAY_PART_LABEL[part]}</span><b>{people.length}</b><span className="availability-window-names">{people.length ? names(people) : 'никто'}</span></li>;
-          })}
-        </ul>}
-        <p><b>Не могут · {day.no.length}</b>{day.no.length ? `: ${names(day.no)}` : ''}</p>
-        <p className="muted">Не отметили · {day.unknown}. О новом матче бот напишет всем, кроме тех, кто не может.</p>
-      </div>
-    </details> : data?.days ? <p className="muted">На этот день отметок ещё нет: игроки отмечают только текущую неделю.</p> : null}
-  </section>;
-}
+import { MatchDatePicker } from '../components/MatchDatePicker';
 
 export function NewEvent({ onClose }: { onClose: () => void }) {
   const me = useMe();

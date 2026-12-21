@@ -32,6 +32,24 @@ export async function bindCommunity(db: Db, tgChatId: number, title: string): Pr
   return row;
 }
 
+/** Telegram-название группы сменилось — подхватываем его; запись только если название действительно другое. */
+export async function renameCommunity(db: Db, tgChatId: number, title: string): Promise<void> {
+  const clean = title.trim();
+  if (!clean) return;
+  await db.update(communities).set({ title: clean }).where(and(eq(communities.tgChatId, tgChatId), ne(communities.title, clean)));
+}
+
+/** Раз в час сверяет названия всех привязанных групп с Telegram: переименование подхватывается и в тихой группе. */
+export async function refreshCommunityTitles(db: Db, tg: TgClient, now: number): Promise<number> {
+  if (new Date(now).getUTCMinutes() >= 5) return 0;
+  let renamed = 0;
+  for (const c of await db.select({ tgChatId: communities.tgChatId, title: communities.title }).from(communities)) {
+    const title = (await tg.chatTitle(c.tgChatId))?.trim();
+    if (title && title !== c.title) { await renameCommunity(db, c.tgChatId, title); renamed++; }
+  }
+  return renamed;
+}
+
 const nameKey = (n: string) => n.trim().toLocaleLowerCase('ru');
 
 /** Люди, с которыми есть общая группа, где оба активны (без самого человека). */

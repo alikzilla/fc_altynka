@@ -1,4 +1,4 @@
-import { AWARDS, formatRating, type AwardPicks, type MatchReviewDto, type ReviewInput } from '@altynka/core';
+import { AWARDS, formatRating, normalizeAwardPicks, type AwardKey, type AwardPicks, type MatchReviewDto, type ReviewInput } from '@altynka/core';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { useMe } from '../state/me';
@@ -34,12 +34,18 @@ export function MatchReview({ eventId: givenId }: { eventId?: number }) {
     return () => clearTimeout(timer);
   }, [data, reload]);
   const picked = AWARDS.filter(key => awards[key] !== undefined).length;
+  const pickAward = (award: AwardKey, value: number | number[] | null) => setAwards(current => {
+    const next: AwardPicks = { ...current };
+    if (value === null) delete next[award];
+    else (next as Record<AwardKey, number | number[]>)[award] = value;
+    return next;
+  });
   async function send(skipped = false) {
     if (locked.current || review?.state !== 'open') return;
     const input: ReviewInput = skipped ? { scores: [], gameScore: null, skipped: true } : {
       scores: Object.entries(scores).map(([userId, score]) => ({ userId: Number(userId), score })), gameScore, skipped: false,
       // Picks, or an explicit "went through the award step without picking": either way no late offer follows.
-      ...(picked ? { awards } : review.participants.some(p => p.userId !== me.userId) ? { awardsSkipped: true as const } : {}),
+      ...(picked ? { awards: normalizeAwardPicks(awards) } : review.participants.some(p => p.userId !== me.userId) ? { awardsSkipped: true as const } : {}),
     };
     if (!skipped && input.scores.length === 0 && input.gameScore === null) return;
     locked.current = true; setBusy(true); setFailure(null);
@@ -55,7 +61,7 @@ export function MatchReview({ eventId: givenId }: { eventId?: number }) {
     if (locked.current || !review?.canAddAwards) return;
     locked.current = true; setBusy(true); setFailure(null);
     try {
-      const result = await api.send<MatchReviewDto>('POST', `/api/events/${eventId}/review/awards`, picked ? { awards } : { skipped: true });
+      const result = await api.send<MatchReviewDto>('POST', `/api/events/${eventId}/review/awards`, picked ? { awards: normalizeAwardPicks(awards) } : { skipped: true });
       setSaved(result); replace(result); setAwardsOpen(false);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) { setFailure('Опрос уже закрыт или награды отправлены. Обновляем результат.'); setAwardsOpen(false); reload(); }
@@ -86,7 +92,7 @@ export function MatchReview({ eventId: givenId }: { eventId?: number }) {
       </section>
       {failure && !ratingOpen && <p className="field-error" role="alert">{failure}</p>}
       {ratingOpen && <ReviewRater players={review.participants.filter(p => p.userId !== me.userId)} scores={scores} gameScore={gameScore} awards={awards} busy={busy} error={failure}
-        onAward={(award, userId) => setAwards(current => { const next = { ...current }; if (userId === null) delete next[award]; else next[award] = userId; return next; })}
+        onAward={pickAward}
         onScore={(userId, value) => setScores(current => { const next = { ...current }; if (value === null) delete next[userId]; else next[userId] = value; return next; })}
         onGameScore={setGameScore} onClose={() => setRatingOpen(false)} onSubmit={() => send()} />}
 
@@ -101,7 +107,7 @@ export function MatchReview({ eventId: givenId }: { eventId?: number }) {
       </section>
       {failure && !awardsOpen && <p className="field-error" role="alert">{failure}</p>}
       {awardsOpen && <ReviewRater mode="awards" players={review.participants.filter(p => p.userId !== me.userId)} scores={review.ownSubmission ? Object.fromEntries(review.ownSubmission.scores.map(s => [s.userId, s.score])) : {}} gameScore={null} awards={awards} busy={busy} error={failure}
-        onAward={(award, userId) => setAwards(current => { const next = { ...current }; if (userId === null) delete next[award]; else next[award] = userId; return next; })}
+        onAward={pickAward}
         onScore={() => {}} onGameScore={() => {}} onClose={() => setAwardsOpen(false)} onSubmit={sendAwards} />}
     </> : review.state === 'submitted' || review.state === 'skipped' ? <section className="card material-blue review-done"><h2>{review.state === 'submitted' ? 'Спасибо, оценки отправлены' : 'Опрос пропущен'}</h2><p className="muted">{review.state === 'submitted' ? 'Твоё имя рядом с оценками никто не увидит. Средние появятся, когда ответят все участники или закончится голосование, и наберётся минимум три оценки на игрока.' : 'Средние появятся, когда ответят все участники или закончится голосование, и наберётся минимум три оценки на игрока.'}</p>{review.closesAt && <p className="muted">Голосование до {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' }).format(review.closesAt)} · Алматы</p>}<Link className="btn wide" href={`/event/${eventId}`}>К матчу</Link></section>
       : review.state === 'closed' ? <>{review.awards && <MatchAwards awards={review.awards} />}<section className="rating-history"><h2>Оценки за матч</h2><p className="muted">Показаны средние при наличии минимум трёх оценок. Авторы и отдельные голоса скрыты.</p><ul className="card list">{review.participants.map(person => <li key={person.userId}><Link className="rating-history-row" href={`/players/${person.userId}`}><span>{person.name}</span><span className={person.score === null ? 'muted rating-insufficient' : 'rating-small'}>{person.score === null ? 'Недостаточно оценок' : formatRating(person.score)}</span></Link></li>)}</ul><div className="card"><h3>Матч в целом</h3><p>{review.gameScore === null ? 'Недостаточно оценок' : `${formatRating(review.gameScore)} / 10`}</p></div></section></>

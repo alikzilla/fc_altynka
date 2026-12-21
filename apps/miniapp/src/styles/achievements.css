@@ -62,7 +62,7 @@ button.achievement-pinned { cursor: pointer; border-radius: 18px; }
 
 :root[data-theme=light] .achievement-progress progress,
 :root[data-theme=light] .achievement-progress progress::-webkit-progress-bar { background: #e3dde9; }
-:root[data-theme=light] .achievement-medal[data-tier=locked] { background: #e3dfe8; color: #6b6273; }
+:root[data-theme=light] .achievement-medal[data-tier=locked]:not([data-empty]) { background: #e3dfe8; color: #6b6273; }
 :root[data-theme=light] [data-tier=wood] { --tier-ink: #7a4a26; } :root[data-theme=light] [data-tier=bronze] { --tier-ink: #8a4a1e; }
 :root[data-theme=light] [data-tier=silver] { --tier-ink: #4f5866; } :root[data-theme=light] [data-tier=gold] { --tier-ink: #735400; }
 :root[data-theme=light] [data-tier=platinum] { --tier-ink: #1f6a66; } :root[data-theme=light] [data-tier=diamond] { --tier-ink: #2a4fa8; }

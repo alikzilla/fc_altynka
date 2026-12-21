@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aroundNav, consumeScrollTarget, navKind } from '../src/lib/pageTransition';
+import { aroundNav, consumeScrollTarget, hasDock, navKind } from '../src/lib/pageTransition';
 
 describe('navKind', () => {
   it('moves forward into deeper screens and back out of them', () => {
@@ -27,6 +27,21 @@ describe('navKind', () => {
   });
 });
 
+describe('hasDock', () => {
+  it('keeps the dock on the tabs, one step from them and on the sheets over those screens', () => {
+    for (const path of ['/', '/matches', '/notifications', '/profile', '/profile/club', '/profile/availability', '/profile/settings/name',
+      '/event/5', '/event/5/schedule', '/stats', '/players', '/players/7', '/venues']) {
+      expect(hasDock(path), path).toBe(true);
+    }
+  });
+
+  it('hides it on the deeper task screens', () => {
+    for (const path of ['/event/5/game', '/event/5/review', '/profile/skills']) {
+      expect(hasDock(path), path).toBe(false);
+    }
+  });
+});
+
 describe('aroundNav scroll memory', () => {
   afterEach(() => { vi.restoreAllMocks(); window.history.replaceState(null, '', '/'); });
   const go = (to: string) => aroundNav(path => window.history.pushState(null, '', String(path)), to, undefined);
@@ -51,5 +66,24 @@ describe('aroundNav scroll memory', () => {
     go('/');
     go('/matches');
     expect(consumeScrollTarget('/matches')).toBe(0);
+  });
+});
+
+describe('skipped view transition', () => {
+  afterEach(() => {
+    delete (document as { startViewTransition?: unknown }).startViewTransition;
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('still changes the screen and handles the rejection when the browser skips the animation', () => {
+    const ready = Promise.reject(new DOMException('Skipping view transition because viewport size changed.', 'InvalidStateError'));
+    const handled = vi.spyOn(ready, 'catch');
+    Object.assign(document, {
+      startViewTransition: (update: () => void) => { update(); return { finished: Promise.resolve(), ready }; },
+    });
+    window.history.replaceState(null, '', '/matches');
+    aroundNav(path => window.history.pushState(null, '', String(path)), '/event/5', undefined);
+    expect(window.location.pathname).toBe('/event/5');
+    expect(handled).toHaveBeenCalled();
   });
 });

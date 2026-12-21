@@ -6,6 +6,7 @@ import { closeBill, markPaid, upsertBill } from '../../src/domain/bills';
 import { addGuest, createEvent, joinEvent, leaveEvent, loadQueue, scheduleEvent } from '../../src/domain/events';
 import { __setTgClientForTests, TgForbidden, TgRateLimited } from '../../src/telegram/client';
 import { FakeTg } from '../fakes/fakeTg';
+import { claimInvite, createInvite } from '../../src/domain/invites';
 import { FakeSync } from '../fakes/fakeSync';
 import { setMemberProfile, localUser, db, seedCommunity, seedUser } from '../helpers';
 
@@ -214,4 +215,24 @@ test('reminder retries preserve already delivered recipients and report totals',
   expect(tg.sent.filter(m => m.chatId === 502)).toHaveLength(1);
   expect(tg.sent.filter(m => m.chatId === 501)).toHaveLength(1);
   expect(await w.stub.deliveryReport()).toMatchObject({ status: 'complete', sent: 2, failed: 0, skipped: 0 });
+});
+
+test('a match guest with notifications on gets a promotion message', async () => {
+  const c = await seedCommunity();
+  const inviter = await seedUser('Тимур', { communityId: c.id, tgId: 501 });
+  const guest = await seedUser('Ержан', { tgId: 777 });
+  await setMemberProfile(guest.id, { notificationsEnabled: true, pmAvailable: true });
+  tg.members.add(501);
+  const d = { db: db(), now: Date.now(), sync: new FakeSync() };
+  const ev = await createEvent(d, { communityId: c.id, date: futureDate(), comment: null, createdBy: inviter.id });
+  const fillers = await Promise.all(Array.from({ length: 10 }, (_, i) => seedUser(`Игрок ${i}`, { communityId: c.id })));
+  for (const u of fillers) await joinEvent(d, ev, u.id);
+  const inv = await createInvite(d, ev, inviter.id, 'Ержан', { unlimited: false });
+  if (!('token' in inv)) throw new Error(inv.kind);
+  expect((await claimInvite(d, inv.token, guest.id)).kind).toBe('ok');
+  await leaveEvent(d, ev, fillers[0].id);
+  const stub = env.EVENT_SYNC.get(env.EVENT_SYNC.idFromName(`event:${ev}`));
+  await stub.request(ev, { parts: [], notices: [{ kind: 'promoted', signupIds: [inv.signupId] }] });
+  await runDurableObjectAlarm(stub);
+  expect(tg.sent.filter(m => m.chatId === 777).map(m => m.html)).toEqual([expect.stringContaining('Ты в основе')]);
 });
