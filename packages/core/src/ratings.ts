@@ -19,6 +19,18 @@ export type SkillAnswers = Record<SkillKey, number>;
 export const REVIEW_WINDOW_MS = 72 * 60 * 60 * 1000;
 export const MIN_REVIEW_VOTES = 3;
 export interface RatedMatch { eventId: number; completedAt: number; score: number; votes: number }
+/**
+ * Оценка игрока за матч: среднее оценок без одной самой низкой и одной самой высокой.
+ * Если одинаковых минимумов или максимумов несколько, отбрасывается только по одному.
+ * Пока оценок меньше трёх, отбрасывать нечего: тогда это обычное среднее (такая оценка
+ * всё равно не публикуется, но нужна тай-брейку наград).
+ */
+export function trimmedMatchScore(total: number, votes: number, min: number, max: number): number {
+  return votes >= 3 ? (total - min - max) / (votes - 2) : total / votes;
+}
+export function matchScoreOf(scores: readonly number[]): number {
+  return trimmedMatchScore(scores.reduce((sum, s) => sum + s, 0), scores.length, Math.min(...scores), Math.max(...scores));
+}
 
 export function selfAssessmentRating(answers: SkillAnswers): number {
   return SKILLS.reduce((sum, skill) => sum + answers[skill.key], 0) / SKILLS.length;

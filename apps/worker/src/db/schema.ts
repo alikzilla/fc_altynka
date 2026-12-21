@@ -232,12 +232,17 @@ export const playerVotes = sqliteTable('player_votes', {
   foreignKey({ columns: [t.eventId, t.recipientId], foreignColumns: [matchParticipants.eventId, matchParticipants.userId] }),
   check('player_vote_score', sql`typeof(${t.score}) = 'integer' and ${t.score} between 1 and 10`),
   check('player_vote_other', sql`${t.authorId} <> ${t.recipientId}`), index('player_votes_recipient').on(t.recipientId, t.eventId)]);
-/** Итоги оценок игрока в матче, которые ведёт триггер на player_votes: средняя = total / votes. */
+/**
+ * Итоги оценок игрока в матче, которые ведёт триггер на player_votes. Оценка за матч — среднее
+ * без одной самой низкой и одной самой высокой (`matchScoreSql` в domain/matchScore.ts).
+ */
 export const matchScores = sqliteTable('match_scores', {
   eventId: integer('event_id').notNull().references(() => matchReviews.eventId),
   userId: integer('user_id').notNull().references(() => users.id),
   total: integer('total').notNull(),
   votes: integer('votes').notNull(),
+  minScore: integer('min_score').notNull().default(0),
+  maxScore: integer('max_score').notNull().default(0),
 }, t => [primaryKey({ columns: [t.eventId, t.userId] }), index('match_scores_user').on(t.userId, t.eventId)]);
 export const awardVotes = sqliteTable('award_votes', {
   eventId: integer('event_id').notNull().references(() => matchReviews.eventId),

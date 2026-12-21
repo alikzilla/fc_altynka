@@ -7,6 +7,7 @@ import type { Db } from '../db/client';
 import { events, feedHidden, feedPosts, feedReactions, matchParticipants, signups, users, type EventRow } from '../db/schema';
 import type { Deps } from './events';
 import { awardsByEvent } from './awards';
+import { matchScoreSql } from './matchScore';
 
 const FEED_PAGE = 30;
 /** How long after voting closes the best-rated post may still appear. */
@@ -193,7 +194,7 @@ export async function publishClosedVotes(d: Deps, communityIds: number[]): Promi
   // On its own guard: a failure in the awards post must not cost the group its best-rated post.
   await feedSafely(() => publishAwards(d, communityIds));
   const rows = await d.db.all<{ eventId: number; closesAt: number; userId: number; name: string; score: number }>(sql`
-    SELECT e.id AS eventId, r.closes_at AS closesAt, s.user_id AS userId, p.name AS name, round(s.total * 1.0 / s.votes, 1) AS score
+    SELECT e.id AS eventId, r.closes_at AS closesAt, s.user_id AS userId, p.name AS name, round(${matchScoreSql('s')}, 1) AS score
     FROM match_reviews r JOIN events e ON e.id = r.event_id
     JOIN match_scores s ON s.event_id = r.event_id
     JOIN match_participants p ON p.event_id = s.event_id AND p.user_id = s.user_id

@@ -13,6 +13,7 @@ import { parseGameState } from './gameStore';
 import { usersById } from '../sync/parts';
 import { playerGameStatistics } from './playerStatistics';
 import { awardsByEvent, refreshCrowns } from './awards';
+import { matchScoreSql } from './matchScore';
 
 /** D1 allows 100 bound parameters per query; each query below binds one id list plus a few values. */
 const RATING_CHUNK = 30;
@@ -26,7 +27,7 @@ async function ratingInputs(db: Db, ids: number[], now: number, knownUsers?: Rea
     db.all<RatedMatch & { userId: number }>(sql`
       WITH scores AS (
         SELECT s.user_id AS userId, s.event_id AS eventId, r.completed_at AS completedAt,
-          s.total * 1.0 / s.votes AS score, s.votes AS votes
+          ${matchScoreSql('s')} AS score, s.votes AS votes
         FROM match_scores s JOIN match_reviews r ON r.event_id = s.event_id
         JOIN events e ON e.id = s.event_id
         WHERE s.user_id IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})
@@ -73,7 +74,7 @@ export async function playerProfile(db: Db, userId: number, viewerId: number, no
       AND theirs.user_id=${userId} AND theirs.active=1)`;
   const rows = await db.all<Omit<PlayerProfileDto['history'][number], 'community'> & { communityId: number; communityTitle: string }>(sql`
     SELECT e.id AS eventId, e.date, e.place, e.protocol_version AS protocolVersion, c.id AS communityId, c.title AS communityTitle,
-      CASE WHEN s.votes >= ${MIN_REVIEW_VOTES} THEN round(s.total * 1.0 / s.votes, 1) ELSE NULL END AS score
+      CASE WHEN s.votes >= ${MIN_REVIEW_VOTES} THEN round(${matchScoreSql('s')}, 1) ELSE NULL END AS score
     FROM match_participants p JOIN match_reviews r ON r.event_id = p.event_id
     JOIN events e ON e.id = p.event_id JOIN communities c ON c.id = e.community_id
     LEFT JOIN match_scores s ON s.event_id = p.event_id AND s.user_id = p.user_id
@@ -147,7 +148,7 @@ export async function matchReview(db: Db, ev: EventRow, userId: number, manage: 
     // Организатор видит только факт ответа (оценил или пропустил), но не сами оценки.
     manage && !closed ? db.select({ userId: reviewSubmissions.userId, skipped: reviewSubmissions.skipped, payloadJson: reviewSubmissions.payloadJson }).from(reviewSubmissions).where(eq(reviewSubmissions.eventId, ev.id)) : Promise.resolve([]),
     now >= review.closesAt ? db.all<{ userId: number; score: number | null }>(sql`
-      SELECT user_id AS userId, CASE WHEN votes >= ${MIN_REVIEW_VOTES} THEN round(total * 1.0 / votes, 1) ELSE NULL END AS score
+      SELECT user_id AS userId, CASE WHEN votes >= ${MIN_REVIEW_VOTES} THEN round(${matchScoreSql()}, 1) ELSE NULL END AS score
       FROM match_scores WHERE event_id = ${ev.id}`) : Promise.resolve([]),
     now >= review.closesAt ? db.all<{ score: number | null }>(sql`
       SELECT CASE WHEN count(game_score) >= ${MIN_REVIEW_VOTES} THEN round(avg(game_score), 1) ELSE NULL END AS score
