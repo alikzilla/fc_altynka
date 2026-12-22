@@ -650,6 +650,21 @@ Cloudflare требует OAuth (`codex mcp login cloudflare`); после до�
    открытые матчи и история сохраняются. Повторный `/bind` в том же чате не сбрасывает данные.
    Превращение группы в супергруппу меняет чат только её команды автоматически.
 
+### Workers Builds (сборка Cloudflare из Git)
+
+Воркер подключён к репозиторию через Workers Builds, но выкладывает его только `pnpm release`: он применяет
+миграции D1 до деплоя, а сборка из Git этого не умеет. Поэтому Workers Builds только проверяет, что воркер
+собирается, и ничего не загружает. Настройки в Cloudflare → Workers → fc-altynka → Settings → Build:
+
+- Root directory: `/`
+- Build command: пусто
+- Deploy command: `pnpm run cf:check`
+- Non-production branch deploy command: `pnpm run cf:check`
+
+`cf:check` собирает мини-апп и делает `wrangler deploy --dry-run`. Обычный `npx wrangler deploy` из корня здесь
+падает (конфиг лежит в `apps/worker`, а `assets` ждут собранный `apps/miniapp/dist`), а если его починить,
+он начнёт выкладывать каждый push в `main` без миграций.
+
 ## Политика конфиденциальности
 
 Статическая страница `apps/miniapp/public/privacy.html`, адрес `/privacy.html` у Worker. Открывается из профиля
