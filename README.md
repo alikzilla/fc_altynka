@@ -650,20 +650,30 @@ Cloudflare требует OAuth (`codex mcp login cloudflare`); после до�
    открытые матчи и история сохраняются. Повторный `/bind` в том же чате не сбрасывает данные.
    Превращение группы в супергруппу меняет чат только её команды автоматически.
 
-### Workers Builds (сборка Cloudflare из Git)
+### Workers Builds: автодеплой из `main`
 
-Воркер подключён к репозиторию через Workers Builds, но выкладывает его только `pnpm release`: он применяет
-миграции D1 до деплоя, а сборка из Git этого не умеет. Поэтому Workers Builds только проверяет, что воркер
-собирается, и ничего не загружает. Настройки в Cloudflare → Workers → fc-altynka → Settings → Build:
+Каждый push в `main` Cloudflare выкатывает сам: Workers Builds запускает `pnpm run cf:check` (`scripts/cf-build.mjs`),
+а тот на ветке `main` делает прод-релиз `scripts/release.mjs --ci`:
 
-- Root directory: `/`
-- Build command: пусто
-- Deploy command: `pnpm run cf:check`
-- Non-production branch deploy command: `pnpm run cf:check`
+1. `pnpm typecheck`, `pnpm test`, `pnpm test:migrations` прямо в сборке. Упал хоть один — ни миграций, ни деплоя.
+2. Если есть новые миграции: закладка D1 Time Travel (печатается в лог вместе с командой отката базы
+   `wrangler d1 time-travel restore fc-altynka --bookmark=…`), затем `wrangler d1 migrations apply --remote`.
+3. `pnpm run deploy`, health check, а если задан `BOT_TOKEN` в переменных сборки, ещё и состояние вебхука.
+   Провал проверки откатывает код на прежнюю версию.
+4. Отчёт релиза (коммит, версии до и после, миграции, закладка) печатается в конце лога сборки.
 
-`cf:check` собирает мини-апп и делает `wrangler deploy --dry-run`. Обычный `npx wrangler deploy` из корня здесь
-падает (конфиг лежит в `apps/worker`, а `assets` ждут собранный `apps/miniapp/dist`), а если его починить,
-он начнёт выкладывать каждый push в `main` без миграций.
+На любой другой ветке и локально `cf:check` только собирает мини-апп и делает `wrangler deploy --dry-run`.
+
+Настройки в Cloudflare → Workers → fc-altynka → Settings → Build:
+
+- Root directory: `/`, Build command: пусто, Deploy command: `pnpm run cf:check`.
+- Preview builds (сборки не-production веток) выключены. Если их включить, preview-командой тоже должна быть
+  `pnpm run cf:check`: стандартная `npx wrangler preview` загрузит версию, которая работает с боевой D1.
+- API-токен сборки (Settings → Build → API token; правится в My Profile → API Tokens) должен иметь, кроме прав
+  по умолчанию, **Account → D1 → Edit**. Без него сборка падает на списке миграций и ничего не выкладывает.
+
+`pnpm release` руками по-прежнему работает (с полноценным `pnpm backup`) и нужен для staging и для миграций,
+которые требуют особого порядка, как `0009_multiple_groups`: такие изменения не пушить в `main`, пока не готов план.
 
 ## Политика конфиденциальности
 
