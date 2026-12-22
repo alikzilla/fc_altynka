@@ -17,6 +17,7 @@ pnpm test:ui              # build + Playwright (Chromium + mobile WebKit project
 pnpm test:migrations      # node:test migration checks against in-memory node:sqlite
 pnpm test:connectors      # Telegram MCP connector + bot-profile script tests
 pnpm run deploy           # build mini app + wrangler deploy (use `run`: `pnpm deploy` is a pnpm builtin)
+pnpm run cf:check         # Workers Builds check: build mini app + wrangler deploy --dry-run (uploads nothing)
 pnpm backup               # export remote D1 + restorable copy + local restore drill (README «Бэкапы и восстановление»)
 pnpm release [--staging]  # checks → backup+migrations → deploy → health/webhook check → auto rollback (README «Staging»)
 pnpm brand:images         # README images in docs/assets: build + scripts/brand screenshots on synthetic data + device frames
