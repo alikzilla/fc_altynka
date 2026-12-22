@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculatePlayerRating, formatRating, selfAssessmentRating, SKILLS } from '../src/ratings';
+import { calculatePlayerRating, formatRating, matchScoreOf, selfAssessmentRating, SKILLS, trimmedMatchScore } from '../src/ratings';
 
 describe('player rating', () => {
   it('starts from the equally weighted eight skills without rounding the initial mean', () => {
@@ -20,5 +20,24 @@ describe('player rating', () => {
   it('bounds values and keeps extreme ratings', () => {
     expect(calculatePlayerRating(1, [])).toBe(1);
     expect(calculatePlayerRating(10, [])).toBe(10);
+  });
+});
+
+describe('match score', () => {
+  it('averages the ratings without the single lowest and the single highest', () => {
+    expect(matchScoreOf([2, 7, 8, 9, 10])).toBe(8);
+    expect(trimmedMatchScore(36, 5, 2, 10)).toBe(8);
+  });
+  it('with three ratings keeps the middle one', () => {
+    expect(matchScoreOf([1, 6, 10])).toBe(6);
+  });
+  it('drops only one of several equal extremes', () => {
+    expect(matchScoreOf([5, 5, 5, 9])).toBe(5);
+    expect(matchScoreOf([4, 8, 8, 8])).toBe(8);
+    expect(matchScoreOf([7, 7, 7])).toBe(7);
+  });
+  it('is the plain average while there is nothing to drop', () => {
+    expect(matchScoreOf([6, 9])).toBe(7.5);
+    expect(matchScoreOf([4])).toBe(4);
   });
 });

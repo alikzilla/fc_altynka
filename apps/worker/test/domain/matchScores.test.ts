@@ -1,9 +1,10 @@
+import { calculatePlayerRating } from '@altynka/core';
 import { env } from 'cloudflare:test';
 import { getDb } from '../../src/db/client';
 import { awardsByEvent } from '../../src/domain/awards';
-import { playerRatings } from '../../src/domain/ratings';
+import { matchReview, playerProfile, playerRatings } from '../../src/domain/ratings';
 import { recordingD1, touching } from '../fakes/recordingD1';
-import { seedCommunity, seedUser } from '../helpers';
+import { db as testDb, seedCommunity, seedUser } from '../helpers';
 import { HOUR, NOW, reviewedMatch, vote } from './awardsFixture';
 
 const totals = async (eventId: number) => (await env.DB.prepare(
@@ -48,5 +49,44 @@ describe('reads that must not walk every vote', () => {
     expect(touching(rec.statements, 'player_votes')).toEqual([]);
     expect(ratings.get(b)!.rating.matchesCount).toBe(1);
     expect(awards.get(ev.id)?.mvp?.winners).toEqual([b]);
+  });
+});
+
+describe('match score without the lowest and the highest rating', () => {
+  async function rated() {
+    const { c, ids } = await squad(7);
+    const [a, b, d, e, f, g] = ids;
+    const ev = await reviewedMatch(c.id, ids, { closesAt: NOW - HOUR });
+    // b: 2, 7, 8, 9, 10 -> 8 (plain mean 7.2); d: 1, 9, 9 -> 9 (plain mean 6.3).
+    await vote(ev.id, a, { [b]: 2, [d]: 1 }, { forward: b });
+    await vote(ev.id, d, { [b]: 7 });
+    await vote(ev.id, e, { [b]: 8, [d]: 9 }, { forward: d });
+    await vote(ev.id, f, { [b]: 9, [d]: 9 }, { forward: b });
+    await vote(ev.id, g, { [b]: 10 }, { forward: d });
+    return { ev, ids, b, d };
+  }
+
+  it('the trigger keeps the lowest and the highest rating next to the total', async () => {
+    const { ev, b, d } = await rated();
+    const rows = (await env.DB.prepare('SELECT user_id AS userId, total, votes, min_score AS min, max_score AS max FROM match_scores WHERE event_id = ? ORDER BY user_id')
+      .bind(ev.id).all()).results;
+    expect(rows).toEqual([{ userId: b, total: 36, votes: 5, min: 2, max: 10 }, { userId: d, total: 19, votes: 3, min: 1, max: 9 }]);
+  });
+
+  it('the review results, the profile history and the rating use the trimmed average', async () => {
+    const { ev, b, d } = await rated();
+    const review = await matchReview(testDb(), ev, b, false, NOW);
+    expect(Object.fromEntries(review.participants.filter(p => p.score !== null).map(p => [p.userId, p.score]))).toEqual({ [b]: 8, [d]: 9 });
+    const profile = await playerProfile(testDb(), b, b, NOW);
+    expect(profile!.history.map(h => h.score)).toEqual([8]);
+    const rating = (await playerRatings(testDb(), [b], NOW)).get(b)!.rating;
+    expect(rating.matchesCount).toBe(1);
+    expect(rating.value).toBe(calculatePlayerRating(rating.initial, [{ eventId: ev.id, completedAt: 1, score: 8, votes: 5 }]));
+  });
+
+  it('the award tie-break compares the trimmed averages', async () => {
+    const { ev, d } = await rated();
+    const awards = await awardsByEvent(testDb(), [ev.id]);
+    expect(awards.get(ev.id)?.forward?.winners).toEqual([d]);
   });
 });
