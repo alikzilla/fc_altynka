@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseArgs, parseDeploy, pendingMigrations, runRelease } from './release.mjs';
+import { CI_CHECKS, parseArgs, parseBookmark, parseDeploy, pendingMigrations, runRelease } from './release.mjs';
 
 const SHA = 'a'.repeat(40);
 const OLD = '11111111-1111-4111-8111-111111111111';
@@ -24,6 +24,8 @@ function world(o = {}) {
     if (cmd === 'gh') return { stdout: JSON.stringify(o.ci ?? [{ status: 'completed', conclusion: 'success', url: 'https://ci/1' }]) };
     if (line.includes('deployments status')) return { stdout: JSON.stringify({ versions: [{ version_id: OLD, percentage: 100 }] }) };
     if (line.includes('migrations list')) return { stdout: o.pending ? MIGRATIONS_TABLE : '✅ No migrations to apply!' };
+    if (line.includes('time-travel info')) return { stdout: '▲ [WARNING] proxy\n{\n  "bookmark": "00000001-bm"\n}\n' };
+    if (o.failCheck && line === `pnpm ${o.failCheck}`) throw Object.assign(new Error('fail'), { stdout: 'FAIL some.test\n' });
     if (line === 'pnpm backup') return { stdout: 'Восстановление проверено, все строки на месте. Для аварийного восстановления: /x/backup.restore.sql\n' };
     if (line.startsWith('pnpm run deploy')) return { stdout: DEPLOY_OUT };
     return { stdout: '' };
@@ -34,8 +36,8 @@ function world(o = {}) {
     throw new Error(`unexpected ${url}`);
   };
   const reports = [];
-  const run = (argv = []) => runRelease({
-    argv, exec, fetcher, log: () => {}, wait: async () => {}, healthAttempts: 2, now: () => 1_000_000,
+  const run = (argv = [], env = {}) => runRelease({
+    argv, env, exec, fetcher, log: () => {}, wait: async () => {}, healthAttempts: 2, now: () => 1_000_000,
     readText: async () => "BOT_TOKEN='123:abc'\n", writeReport: async r => { reports.push(r); return '/x/report.json'; },
   });
   return { calls, run, reports };
@@ -107,10 +109,39 @@ test('staging: any branch, no CI or backup, staging database and deploy script',
 });
 
 test('parsers', () => {
-  assert.deepEqual(parseArgs(['--staging', '--skip-ci']), { target: 'staging', skipCi: true });
+  assert.deepEqual(parseArgs(['--staging', '--skip-ci']), { target: 'staging', skipCi: true, ci: false });
   assert.throws(() => parseArgs(['--prod']), /Неизвестный аргумент/);
   assert.deepEqual(pendingMigrations('✅ No migrations to apply!'), []);
   assert.deepEqual(pendingMigrations('│ 0020_ops_incidents.sql │\n│ 0021_x.sql │'), ['0020_ops_incidents.sql', '0021_x.sql']);
   assert.deepEqual(parseDeploy(DEPLOY_OUT), { url: 'https://fc-altynka.example.workers.dev', version: NEW });
   assert.throws(() => parseDeploy('nothing'), /Не удалось прочитать/);
+});
+
+const CI_ENV = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: SHA };
+
+test('--ci: tests in the build, a Time Travel bookmark instead of a backup, migrations before the deploy', async () => {
+  const w = world({ pending: true });
+  const r = await w.run(['--ci'], CI_ENV);
+  const at = s => w.calls.findIndex(c => c.includes(s));
+  for (const s of CI_CHECKS) assert.ok(at(`pnpm ${s}`) >= 0 && at(`pnpm ${s}`) < at('migrations apply'));
+  assert.ok(!w.calls.some(c => c === 'pnpm backup' || c.startsWith('gh ') || c.includes('fetch') || c.includes('status --porcelain')));
+  assert.equal(r.bookmark, '00000001-bm');
+  assert.ok(at('time-travel info fc-altynka --json') < at('migrations apply fc-altynka --remote'));
+  assert.ok(at('migrations apply') < at('pnpm run deploy'));
+  assert.equal(r.commit, SHA);
+  assert.equal(r.version, NEW);
+});
+
+test('--ci refuses outside Workers Builds and off main, and a failed test stops before migrations', async () => {
+  await assert.rejects(world().run(['--ci'], {}), /Workers Builds/);
+  await assert.rejects(world().run(['--ci'], { ...CI_ENV, WORKERS_CI_BRANCH: 'feature' }), /только из main/);
+  const w = world({ pending: true, failCheck: 'test' });
+  await assert.rejects(w.run(['--ci'], CI_ENV), /pnpm test не прошёл/);
+  assert.ok(!w.calls.some(c => c.includes('migrations apply') || c.includes('pnpm run deploy')));
+  assert.throws(() => parseArgs(['--ci', '--staging']), /только прод/);
+});
+
+test('parseBookmark reads the bookmark past wrangler warnings', async () => {
+  assert.equal(parseBookmark('{"bookmark": "x-1"}'), 'x-1');
+  assert.throws(() => parseBookmark('Forbidden'), /закладку/);
 });
