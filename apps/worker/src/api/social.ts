@@ -1,10 +1,10 @@
-import { FOLLOW_KINDS, REPORT_COMMENT_MAX, REPORT_REASONS, REPORT_TARGETS, type BlocksDto, type DiscoverDto, type TeamPageDto } from '@altynka/core';
+import { FOLLOW_KINDS, REPORT_COMMENT_MAX, REPORT_REASONS, REPORT_TARGETS, type BlocksDto, type DiscoverDto, type FollowingDto, type SuggestionsDto, type TeamPageDto } from '@altynka/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/middleware';
 import { activeMemberships } from '../domain/members';
 import { block, listBlocks, submitReport, unblock } from '../domain/safety';
-import { discover, follow, setTeamPublic, teamPage, unfollow } from '../domain/social';
+import { discover, follow, followingList, setTeamPublic, suggestions, teamPage, unfollow } from '../domain/social';
 import { socialEnabled, teamAccess } from '../domain/visibility';
 import { makeTgClient } from '../telegram/client';
 import { body, idParam } from './validate';
@@ -14,7 +14,7 @@ import { body, idParam } from './validate';
  * Пока флаг `PUBLIC_PROFILES_ENABLED` выключен, всех этих маршрутов как будто нет.
  */
 export const socialApi = new Hono<AppEnv>();
-const SOCIAL_PATHS = ['/communities/:id/visibility', '/teams/*', '/discover', '/follows/*', '/blocks', '/blocks/*', '/reports'];
+const SOCIAL_PATHS = ['/communities/:id/visibility', '/teams/*', '/discover', '/discover/*', '/follows', '/follows/*', '/blocks', '/blocks/*', '/reports'];
 for (const path of SOCIAL_PATHS) {
   socialApi.use(path, async (c, next) => {
     if (!socialEnabled(c.env)) return c.json({ error: 'not_found' }, 404);
@@ -41,6 +41,8 @@ socialApi.get('/teams/:id', async c => {
   return page ? c.json<TeamPageDto>(page) : c.json({ error: 'not_found' }, 404);
 });
 
+socialApi.get('/discover/suggestions', async c => c.json<SuggestionsDto>(await suggestions(c.get('deps'), c.get('user').id)));
+socialApi.get('/follows', async c => c.json<FollowingDto>(await followingList(c.get('deps'), c.get('user').id)));
 socialApi.get('/discover', async c => c.json<DiscoverDto>(await discover(c.get('deps'), c.get('user').id, (c.req.query('q') ?? '').slice(0, 60))));
 
 const followTarget = (c: { req: { param: (k: string) => string } }) => {

@@ -3,6 +3,7 @@ import {
   type ReportReason, type ReportTarget,
 } from '@altynka/core';
 import { useId, useState } from 'react';
+import { Link } from 'wouter';
 import { api, ApiError } from '../lib/api';
 import { haptic } from '../lib/tg';
 import { useMe, useReloadMe, useUpdateMe } from '../state/me';
@@ -114,7 +115,7 @@ const VISIBILITY: { value: ProfileVisibility; title: string; text: string }[] = 
   { value: 'public', title: 'Все', text: 'Имя, фото, позиция, рейтинг, награды и статистика открытых команд видны всем. Тебя можно найти в поиске и подписаться.' },
 ];
 
-function VisibilitySheet({ onClose }: { onClose: () => void }) {
+export function VisibilitySheet({ onClose }: { onClose: () => void }) {
   const me = useMe();
   const updateMe = useUpdateMe();
   const reloadMe = useReloadMe();
@@ -198,6 +199,12 @@ export function SocialSettings() {
           <span className="system-switch-copy"><b>Кто видит мой профиль</b><small>{me.social.moderationHidden ? 'Скрыт модерацией' : visibility.title}</small></span>
           <Icon name="back" className="chevron-right" />
         </button>
+      </div>
+      <div className="system-setting-item">
+        <Link className="system-switch-row system-theme-row" href="/discover">
+          <span className="system-switch-copy"><b>Поиск и подписки</b><small>Другие команды и игроки, на кого ты подписан</small></span>
+          <Icon name="back" className="chevron-right" />
+        </Link>
       </div>
       {me.social.teams.map(team => <TeamSwitch key={team.id} team={team} />)}
       <div className="system-setting-item">

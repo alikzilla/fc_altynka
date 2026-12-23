@@ -41,7 +41,9 @@ export function Home() {
     const node = carousel.current?.children[next] as HTMLElement | undefined;
     if (node) carousel.current?.scrollTo({ left: node.offsetLeft, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
-  return <Screen title={recent && !upcoming.length ? 'Последний матч' : 'Ближайший матч'}>
+  // Соцсеть: поиск людей и команд — в шапке главной, как в привычных соцсетях.
+  const search = me.social ? <Link href="/discover" className="sheet-close screen-search" aria-label="Поиск игроков и команд"><Icon name="search" /></Link> : undefined;
+  return <Screen title={recent && !upcoming.length ? 'Последний матч' : 'Ближайший матч'} action={search}>
     {recent && !upcoming.length && <ResultCard event={recent} result={recent.myResult!} tasks={tasks} />}
     {loading && !data && <HomeMatchSkeleton />}
     {error && <ErrorNote text="Не получилось загрузить сборы" retry={reload} />}

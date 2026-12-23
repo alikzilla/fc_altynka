@@ -92,7 +92,7 @@ export function NewsFeed() {
         : loading && !data ? null
         : tab === 'following' ? <div className="card material-graphite feed-empty"><b>Пока ни на кого не подписан</b>
           <p className="muted">Подпишись на игроков и открытые команды: их новости появятся здесь.</p>
-          <Link className="btn primary" href="/players">Найти команды и игроков</Link></div>
+          <Link className="btn primary" href="/discover">Найти команды и игроков</Link></div>
         : <p className="muted feed-empty-text">Пока новостей нет.</p>}
     </div>
   </section>;

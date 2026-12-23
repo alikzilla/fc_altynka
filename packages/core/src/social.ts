@@ -24,6 +24,8 @@ export const REPORT_COMMENT_MAX = 500;
 /** Поиск: от двух символов, не больше стольких результатов на тип. */
 export const DISCOVER_MIN_QUERY = 2;
 export const DISCOVER_LIMIT = 20;
+/** Подсказки на экране «Поиск» до ввода: столько команд и столько игроков. */
+export const SUGGEST_LIMIT = 10;
 
 /** Настройки соцсети в `/api/me`; нет поля — соцсеть выключена флагом. */
 export interface MySocialDto {
@@ -65,6 +67,10 @@ export interface DiscoverDto {
   players: (TeamPlayerDto & { following: boolean })[];
   teams: (CommunityDto & { players: number; following: boolean })[];
 }
+
+/** Подсказки до ввода и список «Мои подписки» — в той же форме, что и результаты поиска. */
+export type SuggestionsDto = DiscoverDto;
+export type FollowingDto = DiscoverDto;
 
 export interface BlockedUserDto { userId: number; name: string; photoUrl: string | null }
 export interface BlocksDto { blocked: BlockedUserDto[] }

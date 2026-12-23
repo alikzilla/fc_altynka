@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type SVGProps } from 'react';
 
 const paths = {
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.2a4 4 0 0 0 7 0M9 9.6h.01M15 9.6h.01" /></>,
   star: <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8L12 3.5Z" />,
   flame: <path d="M13 3c1 5-4 5-2 9-2-1-3-3-3-5-3 3-5 7-3 11a8 8 0 0 0 14-1c2-5-2-10-6-14Z" />,

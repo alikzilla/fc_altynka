@@ -20,7 +20,7 @@ export function Team({ id }: { id: number }) {
   const action = data && !data.member
     ? <button type="button" className="player-menu-button" aria-label="Действия с командой" onClick={() => setMenu(true)}><Icon name="more" /></button>
     : undefined;
-  return <Screen title={title} back="/players" action={action} className="team-page">
+  return <Screen title={title} back="/discover" action={action} className="team-page">
     {loading && !data && <PlayersSkeleton />}
     {error && (error.status === 404
       ? <EmptyState title="Команда закрыта или не найдена" text="Посмотреть можно только открытые команды." />

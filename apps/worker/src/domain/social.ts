@@ -1,5 +1,5 @@
 import {
-  DISCOVER_LIMIT, DISCOVER_MIN_QUERY, type DiscoverDto, type FollowKind, type MySocialDto, type PlayerSocialDto,
+  DISCOVER_LIMIT, DISCOVER_MIN_QUERY, SUGGEST_LIMIT, type DiscoverDto, type FollowingDto, type SuggestionsDto, type FollowKind, type MySocialDto, type PlayerSocialDto,
   type TeamPageDto, type TeamPlayerDto,
 } from '@altynka/core';
 import { and, eq, sql } from 'drizzle-orm';
@@ -110,24 +110,66 @@ function spellings(q: string): string[] {
 const likeAny = (column: string, q: string) =>
   sql.join(spellings(q).map(v => sql`${sql.raw(column)} LIKE ${`%${v.replace(/[%_\\]/g, ch => `\\${ch}`)}%`} ESCAPE '\\'`), sql` OR `);
 
-/** Поиск открытых профилей и открытых команд по имени. */
-export async function discover(d: Deps, viewerId: number, query: string): Promise<DiscoverDto> {
-  const q = query.trim();
-  if ([...q].length < DISCOVER_MIN_QUERY) return { players: [], teams: [] };
-  const found = await d.db.all<{ id: number; following: number }>(sql`SELECT u.id,
-      EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${viewerId} AND f.target_kind = 'user' AND f.target_id = u.id) AS following
-    FROM users u WHERE u.id <> ${viewerId} AND ${openProfileSql('u')} AND ${notBlockedSql(viewerId, sql`u.id`)} AND (${likeAny('u.display_name', q)})
-    ORDER BY u.display_name LIMIT ${DISCOVER_LIMIT}`);
-  const ratings = await playerRatings(d.db, found.map(f => f.id), d.now);
-  const teams = await d.db.all<{ id: number; title: string; players: number; following: number }>(sql`SELECT c.id, c.title,
-      (SELECT count(*) FROM memberships m WHERE m.community_id = c.id AND m.active = 1) AS players,
-      EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${viewerId} AND f.target_kind = 'community' AND f.target_id = c.id) AS following
-    FROM communities c WHERE ${openTeamSql('c')} AND (${likeAny('c.title', q)}) ORDER BY c.title LIMIT ${DISCOVER_LIMIT}`);
+type FoundUser = { id: number; following: number };
+type FoundTeam = { id: number; title: string; players: number; following: number };
+const followingSql = (viewerId: number, kind: FollowKind, idExpr: string) =>
+  sql`EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${viewerId} AND f.target_kind = ${kind} AND f.target_id = ${sql.raw(idExpr)})`;
+const teamColumns = (viewerId: number) => sql`c.id, c.title,
+  (SELECT count(*) FROM memberships m WHERE m.community_id = c.id AND m.active = 1) AS players,
+  ${followingSql(viewerId, 'community', 'c.id')} AS following`;
+
+/** Строки поиска в DTO: рейтинг и позиция — из общего расчёта рейтингов, порядок — как в выборке. */
+async function toDiscover(d: Deps, users: FoundUser[], teams: FoundTeam[]): Promise<DiscoverDto> {
+  const ratings = await playerRatings(d.db, users.map(f => f.id), d.now);
   return {
-    players: found.flatMap(f => {
+    players: users.flatMap(f => {
       const p = ratings.get(f.id);
       return p ? [{ userId: p.userId, name: p.displayName, photoUrl: p.photoUrl ?? null, playingPosition: p.playingPosition, dominantFoot: p.dominantFoot, rating: p.rating, following: !!f.following }] : [];
     }),
     teams: teams.map(t => ({ id: t.id, title: t.title, players: Number(t.players), following: !!t.following })),
   };
+}
+
+/** Поиск открытых профилей и открытых команд по имени. */
+export async function discover(d: Deps, viewerId: number, query: string): Promise<DiscoverDto> {
+  const q = query.trim();
+  if ([...q].length < DISCOVER_MIN_QUERY) return { players: [], teams: [] };
+  const users = await d.db.all<FoundUser>(sql`SELECT u.id, ${followingSql(viewerId, 'user', 'u.id')} AS following
+    FROM users u WHERE u.id <> ${viewerId} AND ${openProfileSql('u')} AND ${notBlockedSql(viewerId, sql`u.id`)} AND (${likeAny('u.display_name', q)})
+    ORDER BY u.display_name LIMIT ${DISCOVER_LIMIT}`);
+  const teams = await d.db.all<FoundTeam>(sql`SELECT ${teamColumns(viewerId)}
+    FROM communities c WHERE ${openTeamSql('c')} AND (${likeAny('c.title', q)}) ORDER BY c.title LIMIT ${DISCOVER_LIMIT}`);
+  return toDiscover(d, users, teams);
+}
+
+/**
+ * Подсказки на экране «Поиск» до ввода: открытые команды, где человека нет, и открытые профили игроков открытых
+ * команд вне его групп. Уже подписанное не повторяется (оно в «Мои подписки»). Сначала самые популярные.
+ */
+export async function suggestions(d: Deps, viewerId: number): Promise<SuggestionsDto> {
+  const teams = await d.db.all<FoundTeam>(sql`SELECT ${teamColumns(viewerId)} FROM communities c
+    WHERE ${openTeamSql('c')} AND NOT ${followingSql(viewerId, 'community', 'c.id')}
+      AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.community_id = c.id AND m.user_id = ${viewerId} AND m.active = 1)
+    ORDER BY (SELECT count(*) FROM follows f WHERE f.target_kind = 'community' AND f.target_id = c.id) DESC,
+      (SELECT max(e.date) FROM events e WHERE e.community_id = c.id) DESC, c.title
+    LIMIT ${SUGGEST_LIMIT}`);
+  const users = await d.db.all<FoundUser>(sql`SELECT u.id, 0 AS following FROM users u
+    WHERE u.id <> ${viewerId} AND ${openProfileSql('u')} AND ${notBlockedSql(viewerId, sql`u.id`)} AND NOT ${followingSql(viewerId, 'user', 'u.id')}
+      AND EXISTS (SELECT 1 FROM memberships m JOIN communities c ON c.id = m.community_id WHERE m.user_id = u.id AND m.active = 1 AND ${openTeamSql('c')})
+      AND NOT EXISTS (SELECT 1 FROM memberships mine JOIN memberships theirs ON theirs.community_id = mine.community_id AND theirs.user_id = u.id AND theirs.active = 1
+        WHERE mine.user_id = ${viewerId} AND mine.active = 1)
+    ORDER BY (SELECT count(*) FROM follows f WHERE f.target_kind = 'user' AND f.target_id = u.id) DESC, u.display_name
+    LIMIT ${SUGGEST_LIMIT}`);
+  return toDiscover(d, users, teams);
+}
+
+/** «Мои подписки»: только то, что сейчас открыто и не в блокировке; закрытые цели ждут повторного открытия. */
+export async function followingList(d: Deps, viewerId: number): Promise<FollowingDto> {
+  const users = await d.db.all<FoundUser>(sql`SELECT u.id, 1 AS following FROM follows f JOIN users u ON u.id = f.target_id
+    WHERE f.follower_id = ${viewerId} AND f.target_kind = 'user' AND ${openProfileSql('u')} AND ${notBlockedSql(viewerId, sql`u.id`)}
+    ORDER BY f.created_at DESC`);
+  const teams = await d.db.all<FoundTeam>(sql`SELECT ${teamColumns(viewerId)} FROM follows f JOIN communities c ON c.id = f.target_id
+    WHERE f.follower_id = ${viewerId} AND f.target_kind = 'community' AND ${openTeamSql('c')}
+    ORDER BY f.created_at DESC`);
+  return toDiscover(d, users, teams);
 }

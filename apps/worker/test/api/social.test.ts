@@ -177,3 +177,26 @@ test('hiding a reported team or post', async () => {
   expect((await get(`/api/teams/${w.communityId}`, stranger)).status).toBe(404);
   expect((await openTeam()).status).toBe(409);
 });
+
+test('suggestions before typing: open teams and players outside my groups, minus what I already follow', async () => {
+  expect((await get<DiscoverDto>('/api/discover/suggestions', stranger)).body).toEqual({ players: [], teams: [] });
+  await openTeam();
+  await openProfile(w.player);
+  const fresh = (await get<DiscoverDto>('/api/discover/suggestions', stranger)).body;
+  expect(fresh.teams.map(t => t.title)).toEqual(['Футбол']);
+  expect(fresh.players.map(p => p.name)).toEqual(['Игрок']);
+  // A member is not offered their own team or teammates: those are already in «Игроки».
+  expect((await get<DiscoverDto>('/api/discover/suggestions', w.org)).body).toEqual({ players: [], teams: [] });
+
+  await send('PUT', `/api/follows/community/${w.communityId}`, stranger);
+  await send('PUT', `/api/follows/user/${w.playerUserId}`, stranger);
+  expect((await get<DiscoverDto>('/api/discover/suggestions', stranger)).body).toEqual({ players: [], teams: [] });
+  const mine = (await get<DiscoverDto>('/api/follows', stranger)).body;
+  expect(mine.teams).toEqual([{ id: w.communityId, title: 'Футбол', players: 3, following: true }]);
+  expect(mine.players.map(p => [p.name, p.following])).toEqual([['Игрок', true]]);
+
+  // A profile closed again drops out of the list but the follow is kept.
+  await send('PATCH', '/api/me', w.player, { profileVisibility: 'groups' });
+  expect((await get<DiscoverDto>('/api/follows', stranger)).body.players).toEqual([]);
+  expect(await db().select().from(follows).where(eq(follows.targetKind, 'user'))).toHaveLength(1);
+});

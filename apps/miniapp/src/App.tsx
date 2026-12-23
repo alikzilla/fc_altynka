@@ -17,6 +17,7 @@ const NewEvent = lazy(() => import('./screens/NewEvent').then(m => ({ default: m
 const Players = lazy(() => import('./screens/Players').then(m => ({ default: m.Players })));
 const Statistics = lazy(() => import('./screens/Statistics').then(m => ({ default: m.Statistics })));
 const Team = lazy(() => import('./screens/Team').then(m => ({ default: m.Team })));
+const Discover = lazy(() => import('./screens/Discover').then(m => ({ default: m.Discover })));
 const Venues = lazy(() => import('./screens/Venues').then(m => ({ default: m.Venues })));
 const InviteAccept = lazy(() => import('./screens/InviteAccept').then(m => ({ default: m.InviteAccept })));
 const SkillAssessment = lazy(() => import('./screens/SkillAssessment').then(m => ({ default: m.SkillAssessment })));
@@ -103,6 +104,7 @@ function TeamApp() {
                   <Route path="/invite/:token">{params => <InviteAccept token={params.token} />}</Route>
                   <Route path="/players/:userId">{params => <Players selectedUserId={Number(params.userId)} />}</Route>
                   <Route path="/players"><Players /></Route>
+                  <Route path="/discover"><Discover /></Route>
                   <Route path="/team/:id">{params => <Team key={params.id} id={Number(params.id)} />}</Route>
                   <Route path="/stats"><Statistics /></Route>
                   <Route path="/venues"><Venues /></Route>

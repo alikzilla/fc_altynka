@@ -5,6 +5,7 @@ import { fetchResource } from './resource';
 // Screens that load their code on demand (see App.tsx): the chunk is requested as the finger lands.
 const SCREENS: [RegExp, () => Promise<unknown>][] = [
   [/^\/stats$/, () => import('../screens/Statistics')],
+  [/^\/discover$/, () => import('../screens/Discover')],
   [/^\/team\/\d+$/, () => import('../screens/Team')],
   [/^\/venues$/, () => import('../screens/Venues')],
   [/^\/players(\/\d+)?$/, () => import('../screens/Players')],

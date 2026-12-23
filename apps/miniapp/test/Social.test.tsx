@@ -72,7 +72,7 @@ test('with the social network on, the feed has a following tab with a way to fin
   expect(await screen.findByText('Синие выиграли')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Подписки' }));
   expect(await screen.findByText('Пока ни на кого не подписан')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Найти команды и игроков' })).toHaveAttribute('href', '/players');
+  expect(screen.getByRole('link', { name: 'Найти команды и игроков' })).toHaveAttribute('href', '/discover');
   expect(api.get).toHaveBeenCalledWith('/api/feed?tab=following', expect.anything());
 });
 
@@ -120,4 +120,30 @@ test('the profile visibility setting saves and a team admin gets the open-team s
 test('the social section is absent while the feature is off', () => {
   renderWithApp(<SocialSettings />, { me: player });
   expect(screen.queryByText('Соцсеть')).toBeNull();
+});
+
+test('the search screen shows my follows and suggestions before typing, then all results by kind', async () => {
+  const { Discover } = await import('../src/screens/Discover');
+  const arman = { userId: 77, name: 'Арман', photoUrl: null, playingPosition: null, dominantFoot: null, rating: null };
+  (api.get as Mock).mockImplementation((path: string) => Promise.resolve(
+    path === '/api/follows' ? { players: [{ ...arman, following: true }], teams: [] }
+      : path === '/api/discover/suggestions' ? { players: [], teams: [{ id: 8, title: 'Чужая команда', players: 12, following: false }] }
+      : path === '/api/players' ? { groups: [{ community: { id: 1, title: 'FC Altynka' }, role: 'player', players: [{ userId: 5, displayName: 'Арсен', photoUrl: null, playingPosition: null, dominantFoot: null, rating: { value: 5, initial: 5, selfAssessment: null, matchesCount: 0 } }] }] }
+      : { players: [{ ...arman, userId: 78, name: 'Арлан', following: false }], teams: [] }));
+  (api.send as Mock).mockResolvedValue(undefined);
+  renderWithApp(<Discover />, { me: social, path: '/discover' });
+  expect(await screen.findByRole('heading', { name: 'Мои подписки' })).toBeInTheDocument();
+  expect(screen.getByText('Арман')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Открытые команды' })).toBeInTheDocument();
+  // The closed own profile is pointed out with a way to open it.
+  expect(screen.getByText('Тебя пока не найдут')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Подписаться' }));
+  await waitFor(() => expect(api.send).toHaveBeenCalledWith('PUT', '/api/follows/community/8'));
+
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Ар' } });
+  expect(await screen.findByRole('heading', { name: 'Из моих групп' })).toBeInTheDocument();
+  expect(screen.getByText('Арсен')).toBeInTheDocument();
+  expect(await screen.findByText('Арлан')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Команды' }));
+  expect(await screen.findByText('Никого не нашли')).toBeInTheDocument();
 });

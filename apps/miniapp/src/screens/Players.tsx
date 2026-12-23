@@ -1,4 +1,4 @@
-import { DISCOVER_MIN_QUERY, formatRating, playingPositionLabel, type DiscoverDto, type MemberDto, type PlayersDto, type PlayerSummaryDto } from '@altynka/core';
+import { formatRating, playingPositionLabel, type MemberDto, type PlayersDto, type PlayerSummaryDto } from '@altynka/core';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../lib/api';
@@ -66,40 +66,6 @@ function GroupSection({ group, titled, search, onChanged, className }: { group: 
   </section>;
 }
 
-/** Одна строка поиска за раз: запрос уходит, когда человек перестал печатать. */
-function useSettled(value: string, delay = 300): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => { const timer = setTimeout(() => setSettled(value), delay); return () => clearTimeout(timer); }, [value, delay]);
-  return settled;
-}
-
-/** Соцсеть: открытые профили и команды вне своих групп, по тому же полю поиска. */
-function Discover({ query, localEmpty }: { query: string; localEmpty: boolean }) {
-  const settled = useSettled(query.trim());
-  const active = settled.length >= DISCOVER_MIN_QUERY;
-  const { data, error, loading, reload } = useResource<DiscoverDto>(active ? `/api/discover?q=${encodeURIComponent(settled)}` : null);
-  const [, navigate] = useLocation();
-  if (!active) return null;
-  const nothing = data && !data.players.length && !data.teams.length;
-  if (nothing && !localEmpty) return null;
-  return <section className="players-group discover" aria-labelledby="discover-title">
-    <header className="players-group-header"><h2 id="discover-title">Другие игроки и команды</h2></header>
-    {loading && !data && <p className="muted" role="status">Ищем…</p>}
-    {error && <ErrorNote text="Не получилось найти" retry={reload} />}
-    {nothing && <EmptyState title="Никого не нашли" text="Попробуй другое имя. Ищутся только открытые профили и команды." />}
-    {data && (data.players.length > 0 || data.teams.length > 0) && <ul className="card list player-directory">
-      {data.teams.map(team => <li key={`t${team.id}`}><Link className="btn-plain player-directory-row" href={`/team/${team.id}`}>
-        <span className="discover-team-mark" aria-hidden="true"><Icon name="shield" /></span>
-        <span className="player-directory-name"><b>{team.title}</b><small className="muted">Команда · {team.players} игр.</small></span><Icon name="back" className="chevron-right" />
-      </Link></li>)}
-      {data.players.map(person => <li key={`p${person.userId}`}><button type="button" className="btn-plain player-directory-row" onClick={() => navigate(`/players/${person.userId}`)}>
-        <Avatar name={person.name} photoUrl={person.photoUrl} /><span className="player-directory-name"><b>{person.name}</b><small className="muted">{person.playingPosition ? playingPositionLabel[person.playingPosition] : 'Позиция не указана'}</small></span>
-        {person.rating && <span className="rating-small">{formatRating(person.rating.value)}</span>}<Icon name="back" className="chevron-right" />
-      </button></li>)}
-    </ul>}
-  </section>;
-}
-
 export function Players({ selectedUserId }: { selectedUserId?: number } = {}) {
   const me = useMe();
   const [, navigate] = useLocation();
@@ -109,11 +75,16 @@ export function Players({ selectedUserId }: { selectedUserId?: number } = {}) {
   const needle = search.trim().toLocaleLowerCase('ru');
   const empty = data && !data.groups.some(g => g.players.some(p => p.displayName.toLocaleLowerCase('ru').includes(needle)));
   return <Screen title="Игроки" back="/profile">
-    <label className="form player-search"><span className="sr-only">Поиск игрока</span><input type="search" placeholder={me.social ? 'Игрок или команда' : 'Найти по имени'} value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <label className="form player-search"><span className="sr-only">Поиск игрока</span><input type="search" placeholder="Найти по имени" value={search} onChange={e => setSearch(e.target.value)} /></label>
+    {/* Соцсеть: поиск за пределами своих групп живёт на отдельном экране, сюда — короткий вход с тем же запросом. */}
+    {me.social && <Link className="card material-graphite task-preview discover-entry" href={`/discover${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`}>
+      <span className="task-icon"><Icon name="search" /></span>
+      <span className="task-copy"><b>{search.trim() ? `Искать «${search.trim()}» везде` : 'Найти другие команды и игроков'}</b><small>Открытые профили и команды вне твоих групп</small></span>
+      <Icon name="back" className="chevron-right" />
+    </Link>}
     {loading && !data && <PlayersSkeleton />}{error && <ErrorNote text="Не получилось загрузить игроков" retry={reload} />}
-    {empty && !(me.social && needle.length >= DISCOVER_MIN_QUERY) && <EmptyState title={search ? 'Игрок не найден' : 'В команде пока никого'} text={search ? 'Попробуй другое имя.' : 'Игроки появятся после открытия приложения из группы.'} />}
+    {empty && <EmptyState title={search ? 'Игрок не найден' : 'В команде пока никого'} text={search ? 'Попробуй другое имя.' : 'Игроки появятся после открытия приложения из группы.'} />}
     {data?.groups.map(group => <GroupSection key={group.community.id} group={group} titled={showGroups(me)} search={search} onChanged={reload} className={reveal} />)}
-    {me.social && <Discover query={search} localEmpty={!!empty} />}
     <p className="muted">Рейтинг помогает собирать равные команды. Сначала он основан на анкете навыков, которая весит как три матча. Дальше учитываются оценки за последние 10 матчей, где набралось минимум три голоса.</p>
     {selectedUserId !== undefined && <PlayerProfileSheet key={selectedUserId} userId={selectedUserId} onClose={() => navigate('/players', { replace: true })} />}
   </Screen>;

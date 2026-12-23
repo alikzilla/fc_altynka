@@ -70,6 +70,8 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
     if (method !== 'GET') return json({ kind: 'ok' });
     if (path === '/api/me') return json(me(role, theme, social));
     if (social && path === '/api/feed' && url.searchParams.get('tab') === 'following') return json({ posts: teamPage.posts });
+    if (social && path === '/api/discover/suggestions') return json({ teams: [{ ...stranger, id: 51, players: 999, following: false }], players: teamPage.players.slice(1).map(p => ({ ...p, following: false })) });
+    if (social && path === '/api/follows') return json({ teams: [{ ...stranger, players: 999, following: true }], players: teamPage.players.slice(0, 1).map(p => ({ ...p, following: true })) });
     if (social && path === '/api/discover') return json({ teams: [{ ...stranger, players: 999, following: false }], players: teamPage.players.map(p => ({ ...p, following: false })) });
     if (social && path === '/api/teams/50') return json(teamPage);
     if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });

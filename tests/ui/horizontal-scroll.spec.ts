@@ -48,9 +48,15 @@ test('social screens and sheets never scroll sideways with long names at 320px',
   await visit(page, '/');
   await page.getByRole('tab', { name: 'Подписки' }).click();
   await expect(page.getByText(/забрали вечер/)).toBeVisible();
-  await visit(page, '/players');
+  await visit(page, '/discover');
+  await expect(page.getByRole('heading', { name: 'Мои подписки' })).toBeVisible();
   await page.getByRole('searchbox').fill('Алекс');
-  await expect(page.getByRole('heading', { name: 'Другие игроки и команды' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Открытые профили' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Из моих групп' })).toBeVisible();
+  await page.getByRole('button', { name: 'Команды' }).click();
+  await expect(page.getByRole('heading', { name: 'Открытые команды' })).toBeVisible();
+  await visit(page, '/players');
+  await expect(page.getByRole('link', { name: /Найти другие команды и игроков/ })).toBeVisible();
   await visit(page, '/team/50');
   await expect(page.getByText('Открытая команда')).toBeVisible();
   const menu = await sheet(page, page.getByRole('button', { name: 'Действия с командой' }), `${LONG}Открытая`);
