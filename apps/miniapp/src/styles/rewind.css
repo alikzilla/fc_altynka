@@ -30,17 +30,45 @@
 .rewind-cream { --bg: #fff1d6; --ink: #0b0b0f; --pop: #ff7a1a; --pop2: #2de2a6; }
 .rewind-black { --bg: #0b0b0f; --ink: #fff; --pop: #c6f432; --pop2: #ff4fa3; }
 
-/* Фигуры фона: круги и кольцо, четыре расстановки по очереди. Под текстом; снизу их приглушает вуаль цвета фона. */
-.rewind-deco { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.rewind-deco i { position: absolute; display: block; border-radius: 50%; animation: rewind-shape 900ms var(--spring) both; }
-.rewind-deco i:nth-child(1) { width: 78vmin; max-width: 360px; aspect-ratio: 1; background: var(--pop); }
-.rewind-deco i:nth-child(2) { width: 34vmin; max-width: 160px; aspect-ratio: 1; background: var(--pop2); animation-delay: 120ms; }
-.rewind-deco i:nth-child(3) { width: 46vmin; max-width: 210px; aspect-ratio: 1; background: none; border: 14px solid var(--pop2); animation-delay: 200ms; }
-.deco-0 i:nth-child(1) { right: -30%; top: -14%; } .deco-0 i:nth-child(2) { left: -12%; top: 30%; } .deco-0 i:nth-child(3) { right: -16%; bottom: -10%; }
-.deco-1 i:nth-child(1) { left: -36%; top: 14%; } .deco-1 i:nth-child(2) { right: 6%; top: 12%; } .deco-1 i:nth-child(3) { left: 30%; bottom: -18%; }
-.deco-2 i:nth-child(1) { right: -40%; top: 0; border-radius: 40% 60% 55% 45%; } .deco-2 i:nth-child(2) { left: 8%; top: 10%; } .deco-2 i:nth-child(3) { left: -22%; bottom: -14%; }
-.deco-3 i:nth-child(1) { left: -20%; top: -18%; } .deco-3 i:nth-child(2) { right: -8%; top: 26%; } .deco-3 i:nth-child(3) { right: -20%; bottom: -8%; }
-.rewind-stage::after { content: ''; position: absolute; inset: 38% 0 0; z-index: 0; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 92%, transparent) 28%); }
+/* Фон: формы из повторов одного контура (RewindShapes) заходят с краёв, центр чистый. Каждая копия появляется
+   с поворотом от своего угла, потом вся форма медленно дышит. */
+.rewind-shapes { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.rewind-shapes .shape-group { animation: rewind-shape 1100ms var(--spring) both, rewind-drift 7s ease-in-out 1200ms infinite alternate; }
+.rewind-shapes .shape-group > * { animation: rewind-copy 700ms var(--ease-out) both; }
+.rewind-shapes .shape-group > :nth-child(1) { animation-delay: 35ms; }
+.rewind-shapes .shape-group > :nth-child(2) { animation-delay: 70ms; }
+.rewind-shapes .shape-group > :nth-child(3) { animation-delay: 105ms; }
+.rewind-shapes .shape-group > :nth-child(4) { animation-delay: 140ms; }
+.rewind-shapes .shape-group > :nth-child(5) { animation-delay: 175ms; }
+.rewind-shapes .shape-group > :nth-child(6) { animation-delay: 210ms; }
+.rewind-shapes .shape-group > :nth-child(7) { animation-delay: 245ms; }
+.rewind-shapes .shape-group > :nth-child(8) { animation-delay: 280ms; }
+.rewind-shapes .shape-group > :nth-child(9) { animation-delay: 315ms; }
+.rewind-shapes .shape-group > :nth-child(10) { animation-delay: 350ms; }
+.rewind-shapes .shape-group > :nth-child(11) { animation-delay: 385ms; }
+.rewind-shapes .shape-group > :nth-child(12) { animation-delay: 420ms; }
+.rewind-shapes .shape-group > :nth-child(13) { animation-delay: 455ms; }
+.rewind-shapes .shape-group > :nth-child(14) { animation-delay: 490ms; }
+.rewind-shapes .shape-group > :nth-child(15) { animation-delay: 525ms; }
+.rewind-shapes .shape-group > :nth-child(16) { animation-delay: 560ms; }
+.rewind-shapes .shape-group > :nth-child(17) { animation-delay: 595ms; }
+.rewind-shapes .shape-group > :nth-child(18) { animation-delay: 630ms; }
+.rewind-shapes .shape-group > :nth-child(19) { animation-delay: 665ms; }
+.rewind-shapes .shape-group > :nth-child(20) { animation-delay: 700ms; }
+.rewind-shapes .shape-group > :nth-child(21) { animation-delay: 735ms; }
+.rewind-shapes .shape-group > :nth-child(22) { animation-delay: 770ms; }
+.rewind-shapes .shape-group > :nth-child(23) { animation-delay: 805ms; }
+.rewind-shapes .shape-group > :nth-child(24) { animation-delay: 840ms; }
+.rewind-shapes .shape-group > :nth-child(25) { animation-delay: 875ms; }
+.rewind-shapes .shape-group > :nth-child(26) { animation-delay: 910ms; }
+.rewind-shapes .shape-group > :nth-child(27) { animation-delay: 945ms; }
+.rewind-shapes .shape-group > :nth-child(28) { animation-delay: 980ms; }
+.rewind-shapes .shape-group > :nth-child(29) { animation-delay: 1015ms; }
+.rewind-shapes .shape-group > :nth-child(30) { animation-delay: 1050ms; }
+.rewind-shapes .shape-group > :nth-child(31) { animation-delay: 1085ms; }
+.rewind-shapes .shape-group > :nth-child(32) { animation-delay: 1120ms; }
+.rewind-shapes .shape-group > :nth-child(33) { animation-delay: 1155ms; }
+.rewind-shapes .shape-group > :nth-child(34) { animation-delay: 1190ms; }
 
 .rewind-top { position: relative; display: flex; flex-direction: column; gap: 10px; z-index: 2; }
 .rewind-progress { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -60,6 +88,7 @@
 /* Картинка въезжает сбоку с поворотом и потом слегка парит; сторона чередуется от карточки к карточке. */
 .rewind-art { align-self: flex-end; width: min(46vw, 184px, 24vh); height: auto; aspect-ratio: 1; margin: 0 4px -18px 0; pointer-events: none; filter: drop-shadow(0 16px 18px #0004);
   animation: rewind-art-in 820ms var(--spring) both, rewind-float 4.2s ease-in-out 900ms infinite alternate; --dx: 110px; --rz: 18deg; }
+.rewind-art-fade { -webkit-mask-image: linear-gradient(#000 62%, transparent 94%); mask-image: linear-gradient(#000 62%, transparent 94%); }
 .from-right > .rewind-art { align-self: flex-start; margin: 0 0 -18px 4px; --dx: -110px; --rz: -18deg; }
 /* Заголовки въезжают со стороны, противоположной картинке, плашки — со стороны картинки, крупные числа — снизу. */
 .rewind-body > .rewind-title, .rewind-body > .rewind-kicker-small { animation-name: rewind-side; --sx: -40px; }
@@ -115,7 +144,7 @@
 .rewind-achievements .tier-gold { --tier: #ffd23f; } .rewind-achievements .tier-platinum { --tier: #7fe0d6; } .rewind-achievements .tier-diamond { --tier: #8fb8ff; } .rewind-achievements .tier-legend { --tier: #e08cff; }
 
 .rewind-nav { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; z-index: 2; }
-.rewind-count { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rewind-count { padding: 7px 12px; border-radius: 99px; background: var(--bg); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rewind-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; min-width: 0; }
 .rewind-actions .btn { min-width: 0; gap: 8px; padding-inline: 10px; font-size: 15px; font-weight: 750; white-space: nowrap; border: 0; }
 .rewind-actions .btn.primary { background: var(--ink); color: var(--bg); }
@@ -129,7 +158,9 @@
 @keyframes rewind-float { from { transform: translateY(0) rotate(0); } to { transform: translateY(-10px) rotate(-3deg); } }
 @keyframes rewind-pop { 0% { opacity: 0; transform: translateY(60px) scale(.8); } 65% { opacity: 1; transform: translateY(-5px) scale(1.04); } 100% { opacity: 1; transform: none; } }
 @keyframes rewind-grow { from { transform: scaleY(0); } 70% { transform: scaleY(1.08); } to { transform: none; } }
-@keyframes rewind-shape { from { transform: scale(0) rotate(-40deg); } to { transform: none; } }
+@keyframes rewind-shape { from { transform: scale(.55) rotate(-24deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rewind-copy { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rewind-drift { from { transform: none; } to { transform: rotate(3deg) scale(1.04); } }
 @keyframes rewind-breathe { from { opacity: .55; } to { opacity: 1; } }
 
 /* Без движения карточки не листаются сами: полоска текущей карточки сразу полная, листает человек. */

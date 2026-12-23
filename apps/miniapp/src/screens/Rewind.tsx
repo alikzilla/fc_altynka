@@ -2,6 +2,7 @@ import { ACHIEVEMENT_TIER_LABEL, AWARD_SHORT_LABEL, formatDateRu, plural, REWIND
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { Avatar, Icon } from '../components/Icon';
+import { REWIND_SHAPES, RewindShapes } from '../components/RewindShapes';
 import { ErrorNote } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { appLink } from '../lib/bot';
@@ -19,6 +20,14 @@ export const REWIND_ART = ['party-popper', 'running-shoe', 'stadium', 'spiral-ca
   'handshake', 'crossed-swords', 'sports-medal', 'gem-stone', 'shield', 'crown', 'bullseye', 'sparkles', '1st-place-medal', 'flexed-biceps', 'fire'] as const;
 type Art = typeof REWIND_ART[number];
 const artUrl = (art: Art) => `/art/rewind/${art}.webp`;
+/** У этих картинок низ срезан ровно: он плавно растворяется, а не обрывается. */
+const FLAT_BOTTOM: ReadonlySet<Art> = new Set(['stadium', 'people-hugging', 'flexed-biceps']);
+/** Переливы форм фона: по очереди от карточки к карточке. */
+const SHAPE_COLORS: readonly (readonly string[])[] = [
+  ['#ff2d87', '#ff6a3d', '#ffd23f'], ['#3d5afe', '#22d3ee', '#c6f432'], ['#6c2bd9', '#ff4fa3', '#ffc2e0'],
+  ['#c6f432', '#2de2a6', '#3d5afe'], ['#ff3b30', '#ff7a1a', '#ffd23f'],
+];
+const TONE_BG: Record<Tone, string> = { lime: '#c6f432', pink: '#ff4fa3', blue: '#3d5afe', orange: '#ff7a1a', violet: '#6c2bd9', mint: '#2de2a6', cream: '#fff1d6', black: '#0b0b0f' };
 interface Slide { key: string; tone: Tone; kicker: string; art: Art; body: ReactNode }
 
 const NBSP = '\u00a0';
@@ -28,7 +37,7 @@ const dayMonth = (date: string) => formatDateRu(date).split(', ')[1] ?? date;
 
 /** Карточки года: пустые пропускаются, поэтому у новичка история короче, но не пустая. */
 export function rewindSlides(r: RewindDto, name: string): Slide[] {
-  const slides: Slide[] = [{ key: 'intro', tone: 'lime', kicker: 'ФК Алтынка', art: 'party-popper', body: <>
+  const slides: Slide[] = [{ key: 'intro', tone: 'black', kicker: 'ФК Алтынка', art: 'party-popper', body: <>
     <p className="rewind-year">{r.year}</p>
     <h2 className="rewind-title">{name}, это твой футбольный год</h2>
     <p className="rewind-line">Матчи, голы, партнёры и награды. Касайся экрана, чтобы листать.</p>
@@ -39,19 +48,19 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       <p className="rewind-line">Итоги собираются из протоколов: когда организатор начинает встречу в мини-аппе и записывает игры.</p>
     </> });
   } else {
-    slides.push({ key: 'meetings', tone: 'blue', kicker: 'На поле', art: 'stadium', body: <>
+    slides.push({ key: 'meetings', tone: 'black', kicker: 'На поле', art: 'stadium', body: <>
       <p className="rewind-big"><CountUp value={r.meetings} /></p>
       <h2 className="rewind-title">{plural(r.meetings, 'встреча', 'встречи', 'встреч')} за год</h2>
       <p className="rewind-line">А в них {n(r.games, 'короткая игра', 'короткие игры', 'коротких игр')}.</p>
       {r.aheadOfPercent !== null && <p className="rewind-pill">Больше, чем у {r.aheadOfPercent}% игроков твоих групп</p>}
     </> });
-    if (r.busiestMonth !== null) slides.push({ key: 'calendar', tone: 'pink', kicker: 'Календарь', art: 'spiral-calendar', body: <>
+    if (r.busiestMonth !== null) slides.push({ key: 'calendar', tone: 'lime', kicker: 'Календарь', art: 'spiral-calendar', body: <>
       <h2 className="rewind-title">Самый футбольный месяц — {REWIND_MONTHS[r.busiestMonth]}</h2>
       <MonthBars months={r.months} busiest={r.busiestMonth} />
       <p className="rewind-line">{[r.favoriteWeekday !== null && `Чаще всего — ${REWIND_WEEKDAYS_ON[r.favoriteWeekday]}`,
         r.favoriteVenue && `любимое поле — ${r.favoriteVenue.name}`].filter(Boolean).join(', ')}{r.favoriteWeekday !== null || r.favoriteVenue ? '.' : ''}</p>
     </> });
-    slides.push({ key: 'goals', tone: 'orange', kicker: 'Голы', art: 'soccer-ball', body: <>
+    slides.push({ key: 'goals', tone: 'black', kicker: 'Голы', art: 'soccer-ball', body: <>
       <p className="rewind-big"><CountUp value={r.goals} /></p>
       <h2 className="rewind-title">{plural(r.goals, 'гол', 'гола', 'голов')}{r.assistsTracked ? ` и ${n(r.assists, 'голевой пас', 'голевых паса', 'голевых пасов')}` : ''}</h2>
       {r.goalsPlace !== null && r.peers > 1 && <p className="rewind-pill">{r.goalsPlace}-е место по голам среди {r.peers} игроков</p>}
@@ -69,21 +78,21 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
         </div>
       </> });
     }
-    slides.push({ key: 'wins', tone: 'lime', kicker: 'Результаты', art: 'trophy', body: <>
+    slides.push({ key: 'wins', tone: 'blue', kicker: 'Результаты', art: 'trophy', body: <>
       <div className="rewind-record" aria-label={`${n(r.wins, 'победа', 'победы', 'побед')}, ${n(r.draws, 'ничья', 'ничьи', 'ничьих')}, ${n(r.losses, 'поражение', 'поражения', 'поражений')}`}>
         <span><b><CountUp value={r.wins} /></b>В</span><span><b><CountUp value={r.draws} /></b>Н</span><span><b><CountUp value={r.losses} /></b>П</span>
       </div>
       {r.winPercentage !== null && <h2 className="rewind-title">{r.winPercentage}% коротких игр — победы</h2>}
       {r.unbeatenRun > 1 && <p className="rewind-pill">Лучшая серия без поражений — {n(r.unbeatenRun, 'игра', 'игры', 'игр')} подряд</p>}
     </> });
-    if (r.teammates.length) slides.push({ key: 'teammates', tone: 'violet', kicker: 'Твои люди', art: 'people-hugging', body: <>
+    if (r.teammates.length) slides.push({ key: 'teammates', tone: 'black', kicker: 'Твои люди', art: 'people-hugging', body: <>
       <h2 className="rewind-title">Чаще всего в одной команде</h2>
       <ol className="rewind-people">{r.teammates.map((t, i) => <li key={t.person.userId}>
         <span className="rewind-place">{i + 1}</span><Avatar name={t.person.displayName} photoUrl={t.person.photoUrl} />
         <span className="rewind-person"><b>{t.person.displayName}</b><small>{n(t.games, 'игра', 'игры', 'игр')} вместе · {n(t.wins, 'победа', 'победы', 'побед')}</small></span>
       </li>)}</ol>
     </> });
-    if (r.assistedBy || r.assistedTo) slides.push({ key: 'passes', tone: 'mint', kicker: 'Связки', art: 'handshake', body: <>
+    if (r.assistedBy || r.assistedTo) slides.push({ key: 'passes', tone: 'pink', kicker: 'Связки', art: 'handshake', body: <>
       <h2 className="rewind-title">Голы на двоих</h2>
       {r.assistedBy && <Duo label="Пасы тебе" name={r.assistedBy.person.displayName} photoUrl={r.assistedBy.person.photoUrl}
         text={n(r.assistedBy.goals, 'голевой пас', 'голевых паса', 'голевых пасов')} />}
@@ -97,18 +106,18 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       <p className="rewind-pill">В новом сезоне — реванш</p>
     </> });
     const awards = (Object.entries(r.awards) as [AwardKey, number][]).filter(([, count]) => count > 0);
-    if (awards.length || r.bestScore) slides.push({ key: 'awards', tone: 'orange', kicker: 'Признание', art: 'sports-medal', body: <>
+    if (awards.length || r.bestScore) slides.push({ key: 'awards', tone: 'black', kicker: 'Признание', art: 'sports-medal', body: <>
       {awards.length > 0 && <><h2 className="rewind-title">{n(awards.reduce((s, [, c]) => s + c, 0), 'награда', 'награды', 'наград')} от партнёров</h2>
         <ul className="rewind-chips">{awards.map(([key, count]) => <li key={key}>{key === 'mvp' && <Icon name="crown" />}{AWARD_SHORT_LABEL[key]}{count > 1 ? ` ×${count}` : ''}</li>)}</ul></>}
       {r.bestScore && <p className="rewind-line">Лучшая оценка за матч — <b>{score(r.bestScore.score)}</b> ({dayMonth(r.bestScore.date)}){r.averageScore !== null ? `, в среднем ${score(r.averageScore)}` : ''}.</p>}
     </> });
-    if (r.achievements.length) slides.push({ key: 'achievements', tone: 'blue', kicker: 'Достижения', art: 'gem-stone', body: <>
+    if (r.achievements.length) slides.push({ key: 'achievements', tone: 'black', kicker: 'Достижения', art: 'gem-stone', body: <>
       <h2 className="rewind-title">Открыто за год</h2>
       <ul className="rewind-achievements">{r.achievements.map(a => <li key={a.id} className={`tier-${a.tier}`}><b>{a.title}</b><span>{ACHIEVEMENT_TIER_LABEL[a.tier]}{a.levels > 1 ? ` · +${a.levels} ${plural(a.levels, 'уровень', 'уровня', 'уровней')}` : ''}</span></li>)}</ul>
     </> });
   }
   const groups = r.groups.filter(g => g.meetings > 0);
-  if (groups.length) slides.push({ key: 'groups', tone: 'cream', kicker: groups.length > 1 ? 'Твои группы' : 'Твоя группа', art: 'shield', body: <>
+  if (groups.length) slides.push({ key: 'groups', tone: 'lime', kicker: groups.length > 1 ? 'Твои группы' : 'Твоя группа', art: 'shield', body: <>
     <h2 className="rewind-title">Год вместе</h2>
     <ul className="rewind-groups">{groups.map(g => <li key={g.community.id}>
       <b>{g.community.title}</b>
@@ -118,13 +127,13 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
   </> });
   if (r.meetings) {
     const archetype = REWIND_ARCHETYPE[r.archetype];
-    slides.push({ key: 'archetype', tone: 'pink', kicker: 'Твой стиль', art: ARCHETYPE_ART[r.archetype], body: <>
+    slides.push({ key: 'archetype', tone: 'black', kicker: 'Твой стиль', art: ARCHETYPE_ART[r.archetype], body: <>
       <p className="rewind-kicker-small">Твой тип игрока</p>
       <h2 className="rewind-archetype">{archetype.title}</h2>
       <p className="rewind-line">{archetype.text}</p>
     </> });
   }
-  slides.push({ key: 'summary', tone: 'violet', kicker: `Итоги ${r.year}`, art: 'sparkles', body: <>
+  slides.push({ key: 'summary', tone: 'black', kicker: `Итоги ${r.year}`, art: 'sparkles', body: <>
     <h2 className="rewind-title">{name}</h2>
     <div className="rewind-summary">
       <span><b>{r.meetings}</b>{plural(r.meetings, 'встреча', 'встречи', 'встреч')}</span>
@@ -211,7 +220,8 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
   const slide = slides[index];
   const running = !still && !paused && !held && index < last;
   return <div className={`rewind-stage rewind-${slide.tone}`}>
-    <div key={`deco-${index}`} className={`rewind-deco deco-${index % 4}`} aria-hidden="true"><i /><i /><i /></div>
+    <RewindShapes key={`shapes-${index}`} kind={REWIND_SHAPES[index % REWIND_SHAPES.length]} edge={TONE_BG[slide.tone]}
+      colors={slide.tone === 'black' ? SHAPE_COLORS[index % SHAPE_COLORS.length] : SHAPE_COLORS[(index + 2) % SHAPE_COLORS.length].filter(c => c !== TONE_BG[slide.tone])} />
     <div className="rewind-top">
       <ol className="rewind-progress" aria-hidden="true">{slides.map((s, i) =>
         <li key={s.key} className={i < index ? 'done' : i === index ? 'on' : ''}>
@@ -235,7 +245,7 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         go(start.x - box.left < box.width / 3 ? -1 : 1);
       }}>
       <div className={`rewind-body from-${index % 2 ? 'right' : 'left'}`}>
-        <img className="rewind-art" src={artUrl(slide.art)} alt="" width={256} height={256} draggable={false} />
+        <img className={`rewind-art${FLAT_BOTTOM.has(slide.art) ? ' rewind-art-fade' : ''}`} src={artUrl(slide.art)} alt="" width={256} height={256} draggable={false} />
         {slide.body}
       </div>
     </section>
