@@ -23,6 +23,7 @@ export default defineConfig(async () => {
             BOT_USERNAME: 'fc_altynka_bot',
             MINIAPP_SHORT_NAME: 'app',
             PUBLIC_PROFILES_ENABLED: '1',
+            USER_POSTS_ENABLED: '1',
           },
           // Suites send many requests as one person; the 429 path is tested with a stub limiter (test/api/limits.test.ts).
           ratelimits: {

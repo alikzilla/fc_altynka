@@ -7,6 +7,7 @@ import { block, listBlocks, submitReport, unblock } from '../domain/safety';
 import { discover, follow, followingList, setTeamPublic, suggestions, teamPage, unfollow } from '../domain/social';
 import { socialEnabled, teamAccess } from '../domain/visibility';
 import { makeTgClient } from '../telegram/client';
+import { postsEnabled, renderUserPosts, teamPostRows, viewerOf } from '../domain/posts';
 import { body, idParam } from './validate';
 
 /**
@@ -38,7 +39,12 @@ socialApi.get('/teams/:id', async c => {
   const d = c.get('deps');
   const access = id === null ? null : await teamAccess(d.db, c.get('user').id, id, true);
   const page = access && id !== null ? await teamPage(d, c.get('user').id, id, access) : null;
-  return page ? c.json<TeamPageDto>(page) : c.json({ error: 'not_found' }, 404);
+  if (!page) return c.json({ error: 'not_found' }, 404);
+  if (postsEnabled(c.env)) {
+    const v = viewerOf(c.get('user').id, await activeMemberships(d.db, c.env, c.get('user')), true);
+    page.userPosts = await renderUserPosts(d, c.env, await teamPostRows(d.db, v, id!), v);
+  }
+  return c.json<TeamPageDto>(page);
 });
 
 socialApi.get('/discover/suggestions', async c => c.json<SuggestionsDto>(await suggestions(c.get('deps'), c.get('user').id)));

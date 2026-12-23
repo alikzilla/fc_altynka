@@ -5,6 +5,7 @@ import {
 } from '../db/schema';
 import { leaveEvent, type Deps } from './events';
 import { withdrawInvites } from './invites';
+import { forgetAuthor } from './posts';
 
 /** Имя вместо удалённого человека везде, где он остаётся в истории. */
 export const DELETED_NAME = 'Удалённый игрок';
@@ -103,6 +104,13 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     }),
   ];
   await d.db.batch(writes as [typeof writes[number], ...typeof writes]);
+
+  // Свой контент: посты от себя и их фото пропадают, посты от команды остаются у команды без автора; комментарии
+  // становятся «Комментарий удалён» без автора; реакции, «Активность» о человеке и его действиях стираются.
+  await forgetAuthor(d.db, userId, d.now);
+  await d.db.run(sql`UPDATE comments SET text = '', deleted_at = coalesce(deleted_at, ${d.now}), author_user_id = NULL WHERE author_user_id = ${userId}`);
+  await d.db.run(sql`DELETE FROM activity WHERE user_id = ${userId} OR actor_user_id = ${userId}`);
+  await d.db.run(sql`DELETE FROM comment_notices WHERE user_id = ${userId}`);
 
   // Самообновляющиеся сообщения групп: пересобрать незакрытые матчи, где человек был.
   const touched = await d.db.selectDistinct({ id: events.id }).from(events).innerJoin(signups, eq(signups.eventId, events.id))

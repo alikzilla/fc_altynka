@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, APP_THEMES, FOLLOW_KINDS, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
+import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -376,3 +376,73 @@ export const reports = sqliteTable('reports', {
   index('reports_target').on(t.targetKind, t.targetId, t.targetSlot),
 ]);
 export type ReportRow = typeof reports.$inferSelect;
+
+/** Свой пост игрока или команды (`community_id`). Автор пуст, если он удалил свои данные, а пост команды остался. */
+export const userPosts = sqliteTable('user_posts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  communityId: integer('community_id').references(() => communities.id),
+  audience: text('audience', { enum: POST_AUDIENCES }).notNull().default('groups'),
+  text: text('text').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  editedAt: integer('edited_at'),
+  deletedAt: integer('deleted_at'),
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+}, t => [index('user_posts_author_time').on(t.authorUserId, t.createdAt), index('user_posts_community_time').on(t.communityId, t.createdAt)]);
+export type UserPostRow = typeof userPosts.$inferSelect;
+
+/** Фото: JPEG в base64 (пока в D1, см. design.md «Фото»); `post_id` пуст, пока фото не прикреплено к посту. */
+export const media = sqliteTable('media', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  ownerUserId: integer('owner_user_id').notNull().references(() => users.id),
+  key: text('key').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  size: integer('size').notNull(),
+  data: text('data').notNull(),
+  postId: integer('post_id').references(() => userPosts.id),
+  position: integer('position').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+}, t => [uniqueIndex('media_key').on(t.key), index('media_post').on(t.postId, t.position), index('media_owner_time').on(t.ownerUserId, t.createdAt)]);
+
+/** Комментарий к своему посту (`user_post`, id поста) или к посту о матче (`feed`, матч и слот). */
+export const comments = sqliteTable('comments', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  targetSlot: text('target_slot').notNull().default(''),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  text: text('text').notNull(),
+  createdAt: integer('created_at').notNull(),
+  deletedAt: integer('deleted_at'),
+}, t => [index('comments_target').on(t.targetKind, t.targetId, t.targetSlot, t.id), index('comments_author_time').on(t.authorUserId, t.createdAt)]);
+export type CommentRow = typeof comments.$inferSelect;
+
+export const userPostReactions = sqliteTable('user_post_reactions', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  reaction: text('reaction', { enum: FEED_REACTIONS }).notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+
+/** «Активность»: что случилось с постами и профилем человека. Цель — пост (`user_post` или `feed` по id строки ленты) или профиль. */
+export const activity = sqliteTable('activity', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id),
+  kind: text('kind', { enum: ACTIVITY_KINDS }).notNull(),
+  actorUserId: integer('actor_user_id').references(() => users.id),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  preview: text('preview').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  readAt: integer('read_at'),
+}, t => [index('activity_user_time').on(t.userId, t.createdAt), index('activity_target').on(t.targetKind, t.targetId)]);
+
+/** Окно личных сообщений о комментариях: одно сообщение на пост за 30 минут, остальные копятся в `pending`. */
+export const commentNotices = sqliteTable('comment_notices', {
+  userId: integer('user_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  lastSentAt: integer('last_sent_at').notNull().default(0),
+  pending: integer('pending').notNull().default(0),
+}, t => [primaryKey({ columns: [t.userId, t.targetKind, t.targetId] })]);

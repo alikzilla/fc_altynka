@@ -14,6 +14,8 @@ import { mySocial } from '../domain/social';
 import { socialEnabled } from '../domain/visibility';
 import type { Env } from '../env';
 import { makeTgClient } from '../telegram/client';
+import { postsEnabled } from '../domain/posts';
+import { unreadActivity } from '../domain/activity';
 import { body, idParam } from './validate';
 
 const name = z.string().trim().min(1).max(24);
@@ -34,6 +36,7 @@ async function meDto(c: Context<AppEnv>, u: UserRow, groups: MyMembership[]): Pr
     communities: groups.map(g => ({ id: g.community.id, title: g.community.title, role: g.role })),
     guestMatches: await guestMatches(db, u.id, groups.map(g => g.community.id), now),
     ...(socialEnabled(c.env) ? { social: mySocial(u, groups) } : {}),
+    ...(postsEnabled(c.env) ? { posts: { unreadActivity: await unreadActivity(db, u.id) } } : {}),
   };
 }
 

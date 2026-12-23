@@ -5,6 +5,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, follows, type UserRow } from '../db/schema';
+import { forgetFollowActivity, recordActivity } from './activity';
 import type { Deps } from './events';
 import { teamPosts } from './feed';
 import type { MyMembership } from './members';
@@ -64,12 +65,15 @@ export async function follow(d: Deps, viewerId: number, kind: FollowKind, id: nu
     const [c] = await d.db.all<{ x: number }>(sql`SELECT 1 AS x FROM communities c WHERE c.id = ${id} AND ${openTeamSql('c')}`);
     if (!c) return 'not_found';
   }
-  await d.db.insert(follows).values({ followerId: viewerId, targetKind: kind, targetId: id, createdAt: d.now }).onConflictDoNothing();
+  const added = await d.db.insert(follows).values({ followerId: viewerId, targetKind: kind, targetId: id, createdAt: d.now }).onConflictDoNothing().returning();
+  // Игроку — строка «подписался на тебя» в «Активности»; на команду подписываются молча.
+  if (added.length && kind === 'user') await recordActivity(d, { userId: id, kind: 'follow', actorUserId: viewerId, targetKind: 'user', targetId: viewerId });
   return 'ok';
 }
 
 export async function unfollow(db: Db, viewerId: number, kind: FollowKind, id: number): Promise<void> {
   await db.delete(follows).where(and(eq(follows.followerId, viewerId), eq(follows.targetKind, kind), eq(follows.targetId, id)));
+  if (kind === 'user') await forgetFollowActivity(db, id, viewerId);
 }
 
 const RESULTS = 5;

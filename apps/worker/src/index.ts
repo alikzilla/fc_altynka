@@ -1,4 +1,7 @@
 import { expireDueInvites } from './domain/invites';
+import { cleanupActivity } from './domain/activity';
+import { flushCommentNotices } from './domain/comments';
+import { cleanupOrphanMedia, loadMedia, verifySignature } from './domain/media';
 import { webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { Hono } from 'hono';
@@ -41,6 +44,19 @@ app.get('/api/health', async c => {
 });
 app.route('/api', api);
 
+/**
+ * Фото постов по подписанной ссылке без initData: так их может показать `<img>`. Подпись живёт час-два, и пока флаг
+ * постов выключен, фото нет вовсе.
+ */
+app.get('/media/:key', async c => {
+  const key = c.req.param('key');
+  const now = Date.now();
+  if (c.env.USER_POSTS_ENABLED !== '1' || !(await verifySignature(c.env, key, c.req.query('e'), c.req.query('s'), now))) return c.text('not found', 404);
+  const bytes = await loadMedia(getDb(c.env.DB), key);
+  if (!bytes) return c.text('not found', 404);
+  return c.body(bytes, 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600, immutable', 'X-Content-Type-Options': 'nosniff' });
+});
+
 let cachedBotInfo: UserFromGetMe | undefined;
 
 app.post('/tg/webhook', async c => {
@@ -78,6 +94,9 @@ export default {
     // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.
     await task('community_titles', async () => { await refreshCommunityTitles(db, makeTgClient(env), now); });
     await task('crown_refresh', () => refreshCrowns(db, now));
+    await task('media_cleanup', () => cleanupOrphanMedia(db, now));
+    await task('activity_cleanup', () => cleanupActivity(db, now));
+    await task('comment_notices', async () => { await flushCommentNotices({ db, now, sync: doSyncPort(env) }, makeTgClient(env), env); });
     await task('cron_heartbeat', () => markCronRan(db, now));
     // Последней: сбои задач выше попадают в эту же сводку.
     try { await checkAlerts({ db, now, tg: makeOpsTelegram(env), chatId: Number(env.ALERT_CHAT_ID) || null }); }

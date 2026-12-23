@@ -17,3 +17,4 @@ export * from './gameTimer';
 export * from './goalRuns';
 export * from './chemistry';
 export * from './social';
+export * from './posts';

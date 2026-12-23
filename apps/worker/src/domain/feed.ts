@@ -1,6 +1,6 @@
 import {
   AWARDS, composeCeremonyPost, composeMatchFeed, summarizePlayerProtocol, composeTopRatedPost, composeUpcomingPost, FEED_MATCH_KINDS, FEED_REACTIONS, FEED_UPCOMING_KINDS, MIN_AWARD_VOTES, MIN_REVIEW_VOTES, registrationOpen,
-  splitQueue, type CeremonyCard, type CeremonyCardDto, type CeremonyStats, type CeremonyWinner, type CommunityDto, type FeedDraft, type FeedDto, type FeedKind, type FeedReaction, type FeedReactionsDto, type FeedUpcomingKind, type GameState, type MatchAwardResults, type RecentVariants,
+  splitQueue, type CeremonyCard, type CeremonyCardDto, type CeremonyStats, type CeremonyWinner, type CommunityDto, type FeedDraft, type FeedDto, type FeedKind, type FeedPostDto, type FeedReaction, type FeedReactionsDto, type FeedUpcomingKind, type GameState, type MatchAwardResults, type RecentVariants,
 } from '@altynka/core';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
@@ -324,9 +324,11 @@ async function renderPosts(d: Deps, rows: readonly PostRow[], viewerId: number):
   // Ceremonies written before 2026-11-24 stored their MVP as the author; every ceremony is the match's post.
   const authorOf = (post: typeof feedPosts.$inferSelect) => post.kind === 'ceremony' ? null : post.userId;
   const playerIds = [...new Set([...rows.flatMap(r => { const id = authorOf(r.post); return id === null ? [] : [id]; }), ...[...cards.values()].flat().map(c => c.userId)])];
-  const [reactions, people] = await Promise.all([
-    reactionsOf(d.db, [...new Set(rows.map(r => r.post.eventId))], viewerId),
+  const eventIds = [...new Set(rows.map(r => r.post.eventId))];
+  const [reactions, people, commentCounts] = await Promise.all([
+    reactionsOf(d.db, eventIds, viewerId),
     peopleByIds(d.db, playerIds),
+    matchCommentCounts(d.db, eventIds),
   ]);
   const players = new Map(people.map(p => [p.id, p]));
   return { posts: rows.map(({ post, date, title }) => {
@@ -343,8 +345,45 @@ async function renderPosts(d: Deps, rows: readonly PostRow[], viewerId: number):
         return { ...card, name: person?.name ?? 'Игрок', photoUrl: person?.photoUrl ?? null };
       }) } : {}),
       ...(reactions.get(`${post.eventId}:${post.slot}`) ?? noReactions()),
+      ...(commentCounts.has(`${post.eventId}:${post.slot}`) ? { comments: commentCounts.get(`${post.eventId}:${post.slot}`) } : {}),
     };
   }) };
+}
+
+/** Число комментариев к постам о матчах; ключ — матч и слот, как у реакций. */
+async function matchCommentCounts(db: Db, eventIds: number[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!eventIds.length) return out;
+  const rows = await db.all<{ eventId: number; slot: string; n: number }>(sql`SELECT target_id AS eventId, target_slot AS slot, count(*) AS n
+    FROM comments WHERE target_kind = 'feed' AND deleted_at IS NULL AND target_id IN (${sql.join(eventIds.map(id => sql`${id}`), sql`, `)})
+    GROUP BY target_id, target_slot`);
+  for (const r of rows) out.set(`${r.eventId}:${r.slot}`, Number(r.n));
+  return out;
+}
+
+export interface MatchPostRef { eventId: number; slot: string; communityId: number; authorUserId: number | null; member: boolean }
+
+/**
+ * Пост о матче, если смотрящий его видит: участнику группы — всегда, постороннему — по правилу `strangerPostSql`
+ * при включённой соцсети. Возвращает и сам пост, и его ключ (матч и слот) для комментариев.
+ */
+export async function matchPost(d: Deps, postId: number, viewerId: number, communityIds: number[], social: boolean): Promise<{ dto: FeedPostDto; ref: MatchPostRef } | null> {
+  const [row] = await d.db.select({ post: feedPosts, date: events.date, title: communities.title }).from(feedPosts)
+    .innerJoin(events, eq(events.id, feedPosts.eventId))
+    .innerJoin(communities, eq(communities.id, feedPosts.communityId))
+    .where(and(eq(feedPosts.id, postId), visiblePostSql));
+  if (!row) return null;
+  const member = communityIds.includes(row.post.communityId);
+  if (!member && !(social && await strangerCanSee(d, postId, viewerId))) return null;
+  const [dto] = (await renderPosts(d, [row], viewerId)).posts;
+  return { dto, ref: { eventId: row.post.eventId, slot: row.post.slot, communityId: row.post.communityId,
+    authorUserId: row.post.kind === 'ceremony' ? null : row.post.userId, member } };
+}
+
+/** Текущий id поста о матче по матчу и слоту: строки ленты переписываются при исправлении результата. */
+export async function matchPostId(db: Db, eventId: number, slot: string): Promise<number | null> {
+  const [row] = await db.select({ id: feedPosts.id }).from(feedPosts).where(and(eq(feedPosts.eventId, eventId), eq(feedPosts.slot, slot)));
+  return row?.id ?? null;
 }
 
 const visiblePostSql = sql`${events.status} <> 'cancelled'

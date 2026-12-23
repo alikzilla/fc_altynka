@@ -40,6 +40,8 @@ export interface MeDto {
   guestMatches?: GuestMatchDto[];
   /** Настройки соцсети; нет поля — соцсеть выключена (`PUBLIC_PROFILES_ENABLED`). */
   social?: MySocialDto;
+  /** Свои посты включены (`USER_POSTS_ENABLED`): непрочитанное в «Активности»; нет поля — постов нет. */
+  posts?: { unreadActivity: number };
   telegram?: {
     firstName: string;
     lastName: string | null;

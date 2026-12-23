@@ -10,7 +10,7 @@ export type ProfileVisibility = typeof PROFILE_VISIBILITIES[number];
 export const FOLLOW_KINDS = ['user', 'community'] as const;
 export type FollowKind = typeof FOLLOW_KINDS[number];
 
-export const REPORT_TARGETS = ['user', 'community', 'post'] as const;
+export const REPORT_TARGETS = ['user', 'community', 'post', 'user_post', 'comment'] as const;
 export type ReportTarget = typeof REPORT_TARGETS[number];
 
 export const REPORT_REASONS = ['abuse', 'spam', 'impersonation', 'other'] as const;
@@ -61,6 +61,8 @@ export interface TeamPageDto {
   following: boolean;
   results: { eventId: number; date: string; teamCount: number; games: number }[];
   posts: FeedPostDto[];
+  /** Посты команды от организаторов (`USER_POSTS_ENABLED`). */
+  userPosts?: import('./posts').UserPostDto[];
 }
 
 export interface DiscoverDto {

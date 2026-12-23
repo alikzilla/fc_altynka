@@ -73,7 +73,9 @@ export function SocialMenu({ target, id, name, onClose, onBlocked, reportOnly = 
   </ActionSheet>;
 }
 
-const REPORT_TITLE: Record<ReportTarget, string> = { user: 'Пожаловаться на игрока', community: 'Пожаловаться на команду', post: 'Пожаловаться на пост' };
+const REPORT_TITLE: Record<ReportTarget, string> = {
+  user: 'Пожаловаться на игрока', community: 'Пожаловаться на команду', post: 'Пожаловаться на пост', user_post: 'Пожаловаться на пост', comment: 'Пожаловаться на комментарий',
+};
 
 export function ReportSheet({ target, id, onClose, onBlocked }: { target: ReportTarget; id: number; onClose: () => void; onBlocked?: () => void }) {
   const formId = useId();

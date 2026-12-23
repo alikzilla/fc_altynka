@@ -23,10 +23,12 @@ import { feedbackApi } from './feedback';
 import { invitesApi } from './invites';
 import { joinRequestsApi } from './joinRequests';
 import { socialApi } from './social';
+import { postsApi } from './posts';
 import { joinRequestCommunity } from '../domain/joinRequests';
 import { venueCommunity } from '../domain/venues';
 import { isMatchGuest } from '../domain/guests';
 import { idParam } from './validate';
+import { MEDIA_MAX_BYTES } from '@altynka/core';
 
 const defaultDeps = (env: Env): Deps => ({ db: getDb(env.DB), now: Date.now(), sync: doSyncPort(env) });
 let depsFactory: (env: Env) => Deps = defaultDeps;
@@ -102,7 +104,10 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const api = new Hono<AppEnv>();
 // Refused by Content-Length when it is sent, otherwise as soon as more than the limit is read. Cloudflare may deliver
 // a body without Content-Length; then an unsigned request gets 401 before its body is read at all.
-api.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: c => c.json({ error: 'too_large' }, 413) }));
+const jsonLimit = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: c => c.json({ error: 'too_large' }, 413) });
+// Фото поста приходит сырым JPEG, уже уменьшенным в мини-аппе.
+const mediaLimit = bodyLimit({ maxSize: MEDIA_MAX_BYTES, onError: c => c.json({ error: 'too_large' }, 413) });
+api.use('*', (c, next) => (c.req.method === 'POST' && c.req.path === '/api/media' ? mediaLimit : jsonLimit)(c, next));
 api.use('*', identityMiddleware(env => depsFactory(env)));
 // Person-scoped routes (/me, /events list, /matches, /feed, /notifications, /players, /statistics) need no group.
 // Object-scoped routes resolve the group from the object; a foreign object looks like a missing one.
@@ -135,3 +140,4 @@ api.route('/', feedbackApi);
 api.route('/', invitesApi);
 api.route('/', joinRequestsApi);
 api.route('/', socialApi);
+api.route('/', postsApi);

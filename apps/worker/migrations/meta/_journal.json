@@ -211,6 +211,13 @@
       "when": 1796070000000,
       "tag": "0031_public_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796080000000,
+      "tag": "0032_user_posts",
+      "breakpoints": true
     }
   ]
 }
