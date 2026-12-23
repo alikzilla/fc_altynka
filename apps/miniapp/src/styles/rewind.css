@@ -34,7 +34,49 @@
 .rewind-icon:disabled { opacity: .35; cursor: default; }
 .rewind-icon:focus-visible, .rewind .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-.rewind-slide { flex: 1; min-height: 0; display: flex; align-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; overflow-y: auto; }
+.rewind-slide { flex: 1; min-height: 0; display: flex; align-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; overflow-x: hidden; overflow-y: auto; }
+.rewind-stage { --spring: cubic-bezier(.22, 1.28, .36, 1); }
+.rewind-body { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 8px 4px; }
+.rewind-body > * { margin: 0; animation: rewind-rise 620ms var(--spring) both; animation-delay: calc(var(--d, 0) * 1ms + 120ms); }
+.rewind-body > :nth-child(3) { --d: 90; } .rewind-body > :nth-child(4) { --d: 180; } .rewind-body > :nth-child(5) { --d: 270; } .rewind-body > :nth-child(n+6) { --d: 340; }
+/* Картинка въезжает сбоку с поворотом и потом слегка парит; сторона чередуется от карточки к карточке. */
+.rewind-art { align-self: center; width: min(52vw, 210px, 26vh); height: auto; aspect-ratio: 1; margin-bottom: -6px; pointer-events: none; filter: drop-shadow(0 18px 24px #0007);
+  animation: rewind-art-in 820ms var(--spring) both, rewind-float 4.2s ease-in-out 900ms infinite alternate; --dx: -90px; --rz: -14deg; }
+.from-right > .rewind-art { --dx: 90px; --rz: 14deg; }
+/* Заголовки въезжают с той же стороны, что картинка, плашки — с противоположной, крупные числа — снизу. */
+.rewind-body > .rewind-title, .rewind-body > .rewind-kicker-small { animation-name: rewind-side; --sx: -36px; }
+.from-right > .rewind-title, .from-right > .rewind-kicker-small { --sx: 36px; }
+.rewind-body > .rewind-pill, .rewind-body > .rewind-chips, .rewind-body > .rewind-duo { animation-name: rewind-side; --sx: 44px; }
+.from-right > .rewind-pill, .from-right > .rewind-chips, .from-right > .rewind-duo { --sx: -44px; }
+.rewind-body > .rewind-big, .rewind-body > .rewind-archetype, .rewind-body > .rewind-year { animation-name: rewind-pop; animation-duration: 760ms; }
+/* Строки списков и плитки цифр поднимаются снизу по одной. */
+.rewind-people li, .rewind-groups li, .rewind-achievements li, .rewind-stats > span, .rewind-record > span, .rewind-summary > span, .rewind-chips li {
+  animation: rewind-rise 600ms var(--spring) both; animation-delay: calc(var(--d, 0) * 1ms + 260ms + var(--k, 0) * 90ms); }
+:is(.rewind-people, .rewind-groups, .rewind-achievements, .rewind-chips) li:nth-child(2), :is(.rewind-stats, .rewind-record, .rewind-summary) > span:nth-child(2) { --k: 1; }
+:is(.rewind-people, .rewind-groups, .rewind-achievements, .rewind-chips) li:nth-child(3), :is(.rewind-stats, .rewind-record, .rewind-summary) > span:nth-child(3) { --k: 2; }
+:is(.rewind-people, .rewind-groups, .rewind-achievements, .rewind-chips) li:nth-child(n+4), :is(.rewind-stats, .rewind-record, .rewind-summary) > span:nth-child(n+4) { --k: 3; }
+
+.rewind-year { animation: rewind-breathe 1.6s ease-in-out infinite alternate; }
+
+.rewind-plum { background: radial-gradient(ellipse 120% 45% at 40% -5%, #cf65aa 0%, #803766 50%, transparent 100%), radial-gradient(ellipse 70% 50% at 100% 105%, #993b91 0%, transparent 100%), #240b24; } /* taste-skill-ignore */
+.rewind-blue { background: radial-gradient(ellipse 120% 55% at 15% -10%, #8d83d5 0%, #333e88 47%, transparent 100%), radial-gradient(ellipse 70% 55% at 100% 110%, #344cac 0%, transparent 100%), #0a1230; } /* taste-skill-ignore */
+.rewind-coral { background: radial-gradient(ellipse 110% 60% at 25% 110%, #e87048 0%, #973d2a 45%, transparent 100%), radial-gradient(ellipse 85% 50% at 110% -10%, #a34d39 0%, transparent 100%), #2d1111; } /* taste-skill-ignore */
+.rewind-graphite { background: radial-gradient(ellipse 110% 45% at 20% -12%, #505057 0%, transparent 100%), #131317; } /* taste-skill-ignore */
+.rewind-gold { background: radial-gradient(ellipse 110% 50% at 30% -8%, #f6dc8a 0%, #a97a1d 48%, transparent 100%), radial-gradient(ellipse 70% 50% at 100% 110%, #8a5a12 0%, transparent 100%), #2a1d06; } /* taste-skill-ignore */
+
+.rewind-top { display: flex; flex-direction: column; gap: 10px; z-index: 1; }
+.rewind-progress { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rewind-progress li { flex: 1; height: 3px; border-radius: 3px; background: #ffffff40; overflow: hidden; }
+.rewind-progress li.done { background: #fffffff0; }
+.rewind-progress li i { display: block; height: 100%; width: 0; background: #fffffff0; border-radius: inherit; animation: rewind-fill linear forwards; }
+.rewind-controls { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.rewind-kicker { flex: 1; min-width: 0; font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: #ffffffd0; overflow-wrap: anywhere; }
+.rewind-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: #00000033; color: inherit; cursor: pointer; }
+.rewind-icon:disabled { opacity: .35; cursor: default; }
+.rewind-icon:focus-visible, .rewind .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.rewind-slide { flex: 1; min-height: 0; display: flex; align-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; overflow-x: hidden; overflow-y: auto; }
+.rewind-stage { --spring: cubic-bezier(.22, 1.28, .36, 1); }
 .rewind-body { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 8px 4px; }
 .rewind-body > * { margin: 0; animation: rewind-rise 520ms var(--ease-out) both; }
 .rewind-body > :nth-child(2) { animation-delay: 90ms; }
@@ -48,19 +90,18 @@
 .rewind-line { font-size: 17px; line-height: 1.4; color: #fbeefbe0; overflow-wrap: anywhere; }
 .rewind-line svg { width: 17px; height: 17px; vertical-align: -3px; }
 .rewind-pill { display: inline-flex; padding: 9px 14px; border-radius: 99px; background: #ffffff26; box-shadow: inset 0 1px 0 #ffffff2e; font-size: 15px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
-.rewind-body > .rewind-big, .rewind-body > .rewind-archetype { animation-name: rewind-pop; }
 .rewind-kicker-small { font-size: 15px; color: #ffffffc0; }
 .rewind-archetype { font-size: clamp(44px, 15vw, 64px); line-height: .98; font-weight: 700; letter-spacing: -.045em; overflow-wrap: anywhere; }
 
 .rewind-stats, .rewind-record, .rewind-summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
-.rewind-stats span, .rewind-record span, .rewind-summary span { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; border-radius: 22px; background: #00000030; box-shadow: inset 0 1px 0 #ffffff1f; font-size: 13px; color: #ffffffcc; min-width: 0; }
+.rewind-stats > span, .rewind-record > span, .rewind-summary > span { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; border-radius: 22px; background: #00000030; box-shadow: inset 0 1px 0 #ffffff1f; font-size: 13px; color: #ffffffcc; min-width: 0; }
 .rewind-stats b, .rewind-record b, .rewind-summary b { font-size: 32px; line-height: 1.05; font-weight: 650; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rewind-record b { font-size: clamp(30px, 11vw, 48px); white-space: nowrap; overflow-wrap: normal; }
 .rewind-summary { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 
 .rewind-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; width: 100%; height: 150px; margin: 4px 0 0; padding: 0; list-style: none; }
 .rewind-months li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
-.rewind-months i { display: block; width: 100%; border-radius: 6px; background: #ffffff38; transform-origin: bottom; animation: rewind-grow 640ms var(--ease-out) both; }
+.rewind-months i { display: block; width: 100%; border-radius: 6px; background: #ffffff38; transform-origin: bottom; animation: rewind-grow 700ms var(--spring) both; }
 .rewind-months li.on i { background: #f6dc8a; }
 .rewind-months span { font-size: 12px; color: #ffffffb0; text-transform: uppercase; }
 
@@ -93,9 +134,12 @@
 .rewind-actions .btn svg { width: 18px; height: 18px; flex: none; }
 
 @keyframes rewind-fill { from { width: 0; } to { width: 100%; } }
-@keyframes rewind-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes rewind-pop { 0% { opacity: 0; transform: scale(.82); } 70% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
-@keyframes rewind-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes rewind-rise { from { opacity: 0; transform: translateY(34px); } to { opacity: 1; transform: none; } }
+@keyframes rewind-side { from { opacity: 0; transform: translateX(var(--sx)); } to { opacity: 1; transform: none; } }
+@keyframes rewind-art-in { from { opacity: 0; transform: translateX(var(--dx)) translateY(24px) rotate(var(--rz)) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes rewind-float { from { transform: translateY(0) rotate(0); } to { transform: translateY(-10px) rotate(-2deg); } }
+@keyframes rewind-pop { 0% { opacity: 0; transform: translateY(48px) scale(.8); } 65% { opacity: 1; transform: translateY(-4px) scale(1.04); } 100% { opacity: 1; transform: none; } }
+@keyframes rewind-grow { from { transform: scaleY(0); } 70% { transform: scaleY(1.08); } to { transform: none; } }
 @keyframes rewind-breathe { from { opacity: .55; } to { opacity: 1; } }
 
 /* Без движения карточки не листаются сами: полоска текущей карточки сразу полная, листает человек. */

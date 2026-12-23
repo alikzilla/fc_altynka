@@ -14,7 +14,11 @@ export const REWIND_SLIDE_MS = 6500;
 const HOLD_MS = 280;
 
 type Tone = 'plum' | 'blue' | 'coral' | 'graphite' | 'gold';
-interface Slide { key: string; tone: Tone; kicker: string; body: ReactNode }
+/** Объёмные картинки карточек: `public/art/rewind/<имя>.webp`, отрисованы из примитивов three.js (`scripts/rewind-art`). */
+export const REWIND_ART = ['ball', 'shirt', 'calendar', 'goal', 'star', 'trophy', 'people', 'duo', 'bolt', 'medal', 'gem', 'shield', 'crown'] as const;
+type Art = typeof REWIND_ART[number];
+const artUrl = (art: Art) => `/art/rewind/${art}.webp`;
+interface Slide { key: string; tone: Tone; kicker: string; art: Art; body: ReactNode }
 
 const NBSP = '\u00a0';
 const n = (value: number, one: string, few: string, many: string) => `${value}${NBSP}${plural(value, one, few, many)}`;
@@ -23,38 +27,38 @@ const dayMonth = (date: string) => formatDateRu(date).split(', ')[1] ?? date;
 
 /** Карточки года: пустые пропускаются, поэтому у новичка история короче, но не пустая. */
 export function rewindSlides(r: RewindDto, name: string): Slide[] {
-  const slides: Slide[] = [{ key: 'intro', tone: 'plum', kicker: 'ФК Алтынка', body: <>
+  const slides: Slide[] = [{ key: 'intro', tone: 'plum', kicker: 'ФК Алтынка', art: 'ball', body: <>
     <p className="rewind-year">{r.year}</p>
     <h2 className="rewind-title">{name}, это твой футбольный год</h2>
     <p className="rewind-line">Матчи, голы, партнёры и награды. Касайся экрана, чтобы листать.</p>
   </> }];
   if (!r.meetings) {
-    slides.push({ key: 'empty', tone: 'graphite', kicker: 'Пока пусто', body: <>
+    slides.push({ key: 'empty', tone: 'graphite', kicker: 'Пока пусто', art: 'ball', body: <>
       <h2 className="rewind-title">В {r.year} году нет ни одной встречи с записанными играми</h2>
       <p className="rewind-line">Итоги собираются из протоколов: когда организатор начинает встречу в мини-аппе и записывает игры.</p>
     </> });
   } else {
-    slides.push({ key: 'meetings', tone: 'blue', kicker: 'На поле', body: <>
-      <p className="rewind-big">{r.meetings}</p>
+    slides.push({ key: 'meetings', tone: 'blue', kicker: 'На поле', art: 'shirt', body: <>
+      <p className="rewind-big"><CountUp value={r.meetings} /></p>
       <h2 className="rewind-title">{plural(r.meetings, 'встреча', 'встречи', 'встреч')} за год</h2>
       <p className="rewind-line">А в них {n(r.games, 'короткая игра', 'короткие игры', 'коротких игр')}.</p>
       {r.aheadOfPercent !== null && <p className="rewind-pill">Больше, чем у {r.aheadOfPercent}% игроков твоих групп</p>}
     </> });
-    if (r.busiestMonth !== null) slides.push({ key: 'calendar', tone: 'graphite', kicker: 'Календарь', body: <>
+    if (r.busiestMonth !== null) slides.push({ key: 'calendar', tone: 'graphite', kicker: 'Календарь', art: 'calendar', body: <>
       <h2 className="rewind-title">Самый футбольный месяц — {REWIND_MONTHS[r.busiestMonth]}</h2>
       <MonthBars months={r.months} busiest={r.busiestMonth} />
       <p className="rewind-line">{[r.favoriteWeekday !== null && `Чаще всего — ${REWIND_WEEKDAYS_ON[r.favoriteWeekday]}`,
         r.favoriteVenue && `любимое поле — ${r.favoriteVenue.name}`].filter(Boolean).join(', ')}{r.favoriteWeekday !== null || r.favoriteVenue ? '.' : ''}</p>
     </> });
-    slides.push({ key: 'goals', tone: 'coral', kicker: 'Голы', body: <>
-      <p className="rewind-big">{r.goals}</p>
+    slides.push({ key: 'goals', tone: 'coral', kicker: 'Голы', art: 'goal', body: <>
+      <p className="rewind-big"><CountUp value={r.goals} /></p>
       <h2 className="rewind-title">{plural(r.goals, 'гол', 'гола', 'голов')}{r.assistsTracked ? ` и ${n(r.assists, 'голевой пас', 'голевых паса', 'голевых пасов')}` : ''}</h2>
       {r.goalsPlace !== null && r.peers > 1 && <p className="rewind-pill">{r.goalsPlace}-е место по голам среди {r.peers} игроков</p>}
       {r.hatTricks > 0 && <p className="rewind-line">{n(r.hatTricks, 'встреча', 'встречи', 'встреч')} с хет-триком.</p>}
     </> });
     if (r.bestMeeting && r.bestMeeting.goals + r.bestMeeting.assists > 0) {
       const b = r.bestMeeting;
-      slides.push({ key: 'best', tone: 'plum', kicker: 'Лучший вечер', body: <>
+      slides.push({ key: 'best', tone: 'plum', kicker: 'Лучший вечер', art: 'star', body: <>
         <h2 className="rewind-title">{formatDateRu(b.date)}</h2>
         {b.place && <p className="rewind-line"><Icon name="pin" /> {b.place}</p>}
         <div className="rewind-stats">
@@ -64,46 +68,46 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
         </div>
       </> });
     }
-    slides.push({ key: 'wins', tone: 'blue', kicker: 'Результаты', body: <>
+    slides.push({ key: 'wins', tone: 'blue', kicker: 'Результаты', art: 'trophy', body: <>
       <div className="rewind-record" aria-label={`${n(r.wins, 'победа', 'победы', 'побед')}, ${n(r.draws, 'ничья', 'ничьи', 'ничьих')}, ${n(r.losses, 'поражение', 'поражения', 'поражений')}`}>
-        <span><b>{r.wins}</b>В</span><span><b>{r.draws}</b>Н</span><span><b>{r.losses}</b>П</span>
+        <span><b><CountUp value={r.wins} /></b>В</span><span><b><CountUp value={r.draws} /></b>Н</span><span><b><CountUp value={r.losses} /></b>П</span>
       </div>
       {r.winPercentage !== null && <h2 className="rewind-title">{r.winPercentage}% коротких игр — победы</h2>}
       {r.unbeatenRun > 1 && <p className="rewind-pill">Лучшая серия без поражений — {n(r.unbeatenRun, 'игра', 'игры', 'игр')} подряд</p>}
     </> });
-    if (r.teammates.length) slides.push({ key: 'teammates', tone: 'graphite', kicker: 'Твои люди', body: <>
+    if (r.teammates.length) slides.push({ key: 'teammates', tone: 'graphite', kicker: 'Твои люди', art: 'people', body: <>
       <h2 className="rewind-title">Чаще всего в одной команде</h2>
       <ol className="rewind-people">{r.teammates.map((t, i) => <li key={t.person.userId}>
         <span className="rewind-place">{i + 1}</span><Avatar name={t.person.displayName} photoUrl={t.person.photoUrl} />
         <span className="rewind-person"><b>{t.person.displayName}</b><small>{n(t.games, 'игра', 'игры', 'игр')} вместе · {n(t.wins, 'победа', 'победы', 'побед')}</small></span>
       </li>)}</ol>
     </> });
-    if (r.assistedBy || r.assistedTo) slides.push({ key: 'passes', tone: 'coral', kicker: 'Связки', body: <>
+    if (r.assistedBy || r.assistedTo) slides.push({ key: 'passes', tone: 'coral', kicker: 'Связки', art: 'duo', body: <>
       <h2 className="rewind-title">Голы на двоих</h2>
       {r.assistedBy && <Duo label="Пасы тебе" name={r.assistedBy.person.displayName} photoUrl={r.assistedBy.person.photoUrl}
         text={n(r.assistedBy.goals, 'голевой пас', 'голевых паса', 'голевых пасов')} />}
       {r.assistedTo && <Duo label="Твои пасы" name={r.assistedTo.person.displayName} photoUrl={r.assistedTo.person.photoUrl}
         text={`${n(r.assistedTo.goals, 'гол', 'гола', 'голов')} с твоей передачи`} />}
     </> });
-    if (r.rival) slides.push({ key: 'rival', tone: 'plum', kicker: 'Соперник года', body: <>
+    if (r.rival) slides.push({ key: 'rival', tone: 'plum', kicker: 'Соперник года', art: 'bolt', body: <>
       <Avatar name={r.rival.person.displayName} photoUrl={r.rival.person.photoUrl} large />
       <h2 className="rewind-title">{r.rival.person.displayName}</h2>
       <p className="rewind-line">{n(r.rival.games, 'очная игра', 'очные игры', 'очных игр')}: {n(r.rival.wins, 'победа', 'победы', 'побед')}, {n(r.rival.losses, 'поражение', 'поражения', 'поражений')}{r.rival.draws ? `, ${n(r.rival.draws, 'ничья', 'ничьи', 'ничьих')}` : ''}.</p>
       <p className="rewind-pill">В новом сезоне — реванш</p>
     </> });
     const awards = (Object.entries(r.awards) as [AwardKey, number][]).filter(([, count]) => count > 0);
-    if (awards.length || r.bestScore) slides.push({ key: 'awards', tone: 'gold', kicker: 'Признание', body: <>
+    if (awards.length || r.bestScore) slides.push({ key: 'awards', tone: 'gold', kicker: 'Признание', art: 'medal', body: <>
       {awards.length > 0 && <><h2 className="rewind-title">{n(awards.reduce((s, [, c]) => s + c, 0), 'награда', 'награды', 'наград')} от партнёров</h2>
         <ul className="rewind-chips">{awards.map(([key, count]) => <li key={key}>{key === 'mvp' && <Icon name="crown" />}{AWARD_SHORT_LABEL[key]}{count > 1 ? ` ×${count}` : ''}</li>)}</ul></>}
       {r.bestScore && <p className="rewind-line">Лучшая оценка за матч — <b>{score(r.bestScore.score)}</b> ({dayMonth(r.bestScore.date)}){r.averageScore !== null ? `, в среднем ${score(r.averageScore)}` : ''}.</p>}
     </> });
-    if (r.achievements.length) slides.push({ key: 'achievements', tone: 'graphite', kicker: 'Достижения', body: <>
+    if (r.achievements.length) slides.push({ key: 'achievements', tone: 'graphite', kicker: 'Достижения', art: 'gem', body: <>
       <h2 className="rewind-title">Открыто за год</h2>
       <ul className="rewind-achievements">{r.achievements.map(a => <li key={a.id} className={`tier-${a.tier}`}><b>{a.title}</b><span>{ACHIEVEMENT_TIER_LABEL[a.tier]}{a.levels > 1 ? ` · +${a.levels} ${plural(a.levels, 'уровень', 'уровня', 'уровней')}` : ''}</span></li>)}</ul>
     </> });
   }
   const groups = r.groups.filter(g => g.meetings > 0);
-  if (groups.length) slides.push({ key: 'groups', tone: 'blue', kicker: groups.length > 1 ? 'Твои группы' : 'Твоя группа', body: <>
+  if (groups.length) slides.push({ key: 'groups', tone: 'blue', kicker: groups.length > 1 ? 'Твои группы' : 'Твоя группа', art: 'shield', body: <>
     <h2 className="rewind-title">Год вместе</h2>
     <ul className="rewind-groups">{groups.map(g => <li key={g.community.id}>
       <b>{g.community.title}</b>
@@ -113,13 +117,13 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
   </> });
   if (r.meetings) {
     const archetype = REWIND_ARCHETYPE[r.archetype];
-    slides.push({ key: 'archetype', tone: 'coral', kicker: 'Твой стиль', body: <>
+    slides.push({ key: 'archetype', tone: 'coral', kicker: 'Твой стиль', art: 'crown', body: <>
       <p className="rewind-kicker-small">Твой тип игрока</p>
       <h2 className="rewind-archetype">{archetype.title}</h2>
       <p className="rewind-line">{archetype.text}</p>
     </> });
   }
-  slides.push({ key: 'summary', tone: 'plum', kicker: `Итоги ${r.year}`, body: <>
+  slides.push({ key: 'summary', tone: 'plum', kicker: `Итоги ${r.year}`, art: 'trophy', body: <>
     <h2 className="rewind-title">{name}</h2>
     <div className="rewind-summary">
       <span><b>{r.meetings}</b>{plural(r.meetings, 'встреча', 'встречи', 'встреч')}</span>
@@ -132,11 +136,29 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
   return slides;
 }
 
+/** Число «набегает» от нуля, как в Wrapped; без движения сразу итог. Читалке экрана — только итог. */
+function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
+  const [shown, setShown] = useState(() => reducedMotion() ? value : 0);
+  useEffect(() => {
+    if (reducedMotion() || value <= 0) { setShown(value); return; }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms]);
+  return <><span aria-hidden="true">{shown}</span><span className="sr-only">{value}</span></>;
+}
+
 function MonthBars({ months, busiest }: { months: number[]; busiest: number }) {
   const max = Math.max(...months, 1);
   return <ol className="rewind-months" aria-label="Встречи по месяцам">{months.map((count, i) =>
     <li key={i} className={i === busiest ? 'on' : ''} aria-label={`${REWIND_MONTHS[i]}: ${count}`}>
-      <i style={{ height: `${Math.max(4, count / max * 100)}%` }} /><span>{REWIND_MONTHS_SHORT[i][0]}</span>
+      <i style={{ height: `${Math.max(4, count / max * 100)}%`, animationDelay: `${200 + i * 45}ms` }} /><span>{REWIND_MONTHS_SHORT[i][0]}</span>
     </li>)}</ol>;
 }
 
@@ -180,6 +202,8 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [go, onClose]);
+  // Картинки всех карточек грузятся заранее, чтобы следующая въезжала уже готовой.
+  useEffect(() => { for (const s of slides) new Image().src = artUrl(s.art); }, [slides]);
   const slide = slides[index];
   const running = !still && !paused && !held && index < last;
   return <div className={`rewind-stage rewind-${slide.tone}`}>
@@ -205,7 +229,10 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         const box = e.currentTarget.getBoundingClientRect();
         go(start.x - box.left < box.width / 3 ? -1 : 1);
       }}>
-      <div className="rewind-body">{slide.body}</div>
+      <div className={`rewind-body from-${index % 2 ? 'right' : 'left'}`}>
+        <img className="rewind-art" src={artUrl(slide.art)} alt="" width={400} height={400} draggable={false} />
+        {slide.body}
+      </div>
     </section>
     <div className="rewind-nav">
       {index < last && <button type="button" className="rewind-icon" aria-label="Предыдущая карточка" disabled={index === 0} onClick={() => go(-1)}><Icon name="back" /></button>}
