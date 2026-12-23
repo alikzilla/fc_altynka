@@ -82,6 +82,10 @@ test('finishing replaces pre-match news with the stories of the match, winner fi
   expect(posts.find(p => p.kind === 'hat_trick')).toMatchObject({ userId: w.people[0].id, highlights: ['Игрок 0'] });
   expect(posts.map(p => p.kind)).not.toEqual(expect.arrayContaining(['signup_open']));
   expect(posts.every(p => p.createdAt === (posts[0].createdAt))).toBe(true);
+  // Every story remembers whom it names, for the following tab (domain/visibility.ts).
+  const people = new Map((await w.d.db.select().from(feedPosts)).map(p => [p.kind, JSON.parse(p.peopleJson ?? 'null') as number[] | null]));
+  expect(people.get('hat_trick')).toEqual([w.people[0].id]);
+  expect(people.get('winner')).toEqual([]);
   // Finishing again with the same request changes nothing.
   await finishGameSession(w.d, w.eventId, w.actorId, { requestId: 'finish', expectedRevision: 3 }, w.ids);
   const text = (rows: typeof posts) => rows.map(p => `${p.kind}:${p.text}`);

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { availabilityDays, billLines, bills, events, feedPosts, feedReactions, joinRequests, matchParticipants, memberships, playerVotes, signups, skillAssessments, users } from '../../src/db/schema';
+import { availabilityDays, billLines, bills, blocks, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { claimInvite, createInvite } from '../../src/domain/invites';
@@ -177,4 +177,27 @@ test('deleting a guest removes their join requests and the decider mark of other
   await deleteMyData(deps(), guest.id);
   await deleteMyData(deps(), org.id);
   expect(await db().select({ userId: joinRequests.userId, decidedBy: joinRequests.decidedBy }).from(joinRequests)).toEqual([{ userId: other.id, decidedBy: null }]);
+});
+
+test('social: follows, blocks and reports of the person go, both ways; the profile is closed again', async () => {
+  const u = await player('Тимур', 501);
+  const other = await seedUser('Дамир', { communityId, tgId: 502 });
+  const third = await seedUser('Бекзат', { tgId: 503 });
+  await db().update(users).set({ profileVisibility: 'public' }).where(eq(users.id, u.id));
+  await db().insert(follows).values([
+    { followerId: u.id, targetKind: 'community', targetId: communityId, createdAt: 0 },
+    { followerId: other.id, targetKind: 'user', targetId: u.id, createdAt: 0 },
+    { followerId: other.id, targetKind: 'user', targetId: third.id, createdAt: 0 },
+  ]);
+  await db().insert(blocks).values([{ blockerId: u.id, blockedId: third.id, createdAt: 0 }, { blockerId: third.id, blockedId: u.id, createdAt: 0 }]);
+  await db().insert(reports).values([
+    { reporterId: u.id, targetKind: 'user', targetId: third.id, reason: 'spam', createdAt: 0 },
+    { reporterId: third.id, targetKind: 'user', targetId: u.id, reason: 'abuse', createdAt: 0 },
+    { reporterId: third.id, targetKind: 'user', targetId: other.id, reason: 'abuse', createdAt: 0 },
+  ]);
+  expect(await deleteMyData(deps(), u.id)).toEqual({ kind: 'deleted' });
+  expect((await userRow(u.id)).profileVisibility).toBe('groups');
+  expect(await db().select().from(follows)).toEqual([{ followerId: other.id, targetKind: 'user', targetId: third.id, createdAt: 0 }]);
+  expect(await db().select().from(blocks)).toEqual([]);
+  expect((await db().select().from(reports)).map(r => r.targetId)).toEqual([other.id]);
 });
