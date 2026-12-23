@@ -28,3 +28,19 @@ export function MyPosts() {
     {writing && <Composer onClose={() => setWriting(false)} onPosted={post => { if (!post.team) replace(d => ({ posts: [post, ...d.posts] })); }} />}
   </section>;
 }
+
+/** Посты игрока в его профиле: то, что смотрящему разрешено видеть. Пусто — раздела нет. */
+export function PlayerPosts({ userId }: { userId: number }) {
+  const me = useMe();
+  const { data, replace } = useResource<{ posts: UserPostDto[] }>(me.posts && userId !== me.userId ? `/api/users/${userId}/posts` : null);
+  const [all, setAll] = useState(false);
+  const posts = data?.posts ?? [];
+  if (!posts.length) return null;
+  return <section aria-labelledby={`player-posts-${userId}`}>
+    <h2 className="section" id={`player-posts-${userId}`}>Посты</h2>
+    <ul className="feed">{(all ? posts : posts.slice(0, 3)).map(post => <UserPostCard key={post.id} post={post}
+      onChange={next => replace(d => ({ posts: d.posts.map(p => p.id === next.id ? next : p) }))}
+      onRemove={id => replace(d => ({ posts: d.posts.filter(p => p.id !== id) }))} />)}</ul>
+    {!all && posts.length > 3 && <button type="button" className="btn-text feed-more" onClick={() => setAll(true)}>Показать все {posts.length}</button>}
+  </section>;
+}

@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { PlayerSportsCard } from '../components/PlayerSports';
 import { PlayerAchievements } from '../components/PlayerAchievements';
 import { PlayerGameHistory } from '../components/PlayerGameHistory';
+import { PlayerPosts } from '../components/MyPosts';
 import { PlayerFollowRow, SocialMenu } from '../components/Social';
 import { ErrorNote, useReveal } from '../components/ui';
 import { PlayerProfileSkeleton } from '../components/skeletons';
@@ -24,6 +25,7 @@ export function PlayerProfileSheet({ userId, onClose }: { userId: number; onClos
       <PlayerSportsCard name={data.displayName} username={data.telegramUsername} photoUrl={data.photoUrl} role={data.role??'player'} playingPosition={data.playingPosition} dominantFoot={data.dominantFoot} rating={data.rating} statistics={data.statistics} injured={data.injured} reigningMvp={data.reigningMvp}/>
       {social && <PlayerFollowRow userId={userId} social={social} onChanged={reload} />}
       {data.statistics && <PlayerAchievements statistics={data.statistics} pinned={data.pinnedAchievement ?? null}/>}
+      <PlayerPosts userId={userId} />
       <PlayerGameHistory profile={data}/>
     </div>}
     {menu && data && <SocialMenu target="user" id={userId} name={data.displayName} onClose={() => setMenu(false)} onBlocked={onClose} />}
