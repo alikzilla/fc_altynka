@@ -10,6 +10,7 @@ import { ActionSheet } from './ActionSheet';
 import { CeremonyCards } from './CeremonyPost';
 import { Avatar, Icon } from './Icon';
 import { HomeFeedSkeleton } from './skeletons';
+import { SocialMenu } from './Social';
 import { ConfirmButton, useReveal, useToast } from './ui';
 
 const PREVIEW = 5;
@@ -63,22 +64,52 @@ function toggled(post: FeedReactionsDto, reaction: FeedReaction): FeedReactionsD
   return { reactions, myReaction: reaction };
 }
 
-/** Short stories about played and upcoming matches of the person's groups. Silent when there is nothing to tell. */
+type FeedTab = 'groups' | 'following';
+
+/**
+ * Short stories about played and upcoming matches of the person's groups. Silent when there is nothing to tell.
+ * With the social network on, a second tab shows posts of followed players and open teams.
+ */
 export function NewsFeed() {
-  const { data, loading, replace, reload } = useResource<FeedDto>('/api/feed');
+  const me = useMe();
+  const social = !!me.social;
+  const [tab, setTab] = useState<FeedTab>('groups');
+  const { data, loading, replace, reload } = useResource<FeedDto>(social && tab === 'following' ? '/api/feed?tab=following' : '/api/feed');
+  const reveal = useReveal(loading && !data);
+  const posts = Array.isArray(data?.posts) ? data.posts : [];
+  // The first load holds the place of the cards; a group with nothing to tell shows no section at all.
+  if (!social && !posts.length) return loading && !data ? <HomeFeedSkeleton /> : null;
+  if (social && tab === 'groups' && !posts.length && loading && !data) return <HomeFeedSkeleton />;
+  return <section className={`home-section ${reveal}`} aria-labelledby="home-feed">
+    <div className="section-heading"><h2 id="home-feed">Лента</h2></div>
+    {social && <div className="tabs feed-tabs" role="tablist" aria-label="Лента">
+      {([['groups', 'Мои группы'], ['following', 'Подписки']] as const).map(([value, label]) => <button key={value} type="button" role="tab" id={`feed-${value}`}
+        aria-selected={tab === value} aria-controls="feed-panel" tabIndex={tab === value ? 0 : -1} className={tab === value ? 'on' : ''} onClick={() => setTab(value)}
+        onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const next = tab === 'groups' ? 'following' : 'groups'; setTab(next); document.getElementById(`feed-${next}`)?.focus(); } }}>{label}</button>)}
+    </div>}
+    <div id="feed-panel" role={social ? 'tabpanel' : undefined} aria-labelledby={social ? `feed-${tab}` : undefined}>
+      {posts.length ? <FeedPosts posts={posts} replace={replace} reload={reload} />
+        : loading && !data ? null
+        : tab === 'following' ? <div className="card material-graphite feed-empty"><b>Пока ни на кого не подписан</b>
+          <p className="muted">Подпишись на игроков и открытые команды: их новости появятся здесь.</p>
+          <Link className="btn primary" href="/players">Найти команды и игроков</Link></div>
+        : <p className="muted feed-empty-text">Пока новостей нет.</p>}
+    </div>
+  </section>;
+}
+
+/** A list of feed posts with reactions, the player sheet, the admin's delete and, with the social network on, a report. */
+export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts: FeedPostDto[]; replace: (update: (feed: FeedDto) => FeedDto) => void; reload: () => void; preview?: number }) {
   const me = useMe();
   const [all, setAll] = useState(false);
   // Posts whose reaction row the person unfolded themselves; those animate, loaded rows do not.
   const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(new Set());
   const [menu, setMenu] = useState<FeedPostDto | null>(null);
+  const [reporting, setReporting] = useState<FeedPostDto | null>(null);
   const [profileId, setProfileId] = useState<number | null>(null);
   const toast = useToast();
-  const reveal = useReveal(loading && !data);
-  const posts = Array.isArray(data?.posts) ? data.posts : [];
-  // The first load holds the place of the cards; a group with nothing to tell shows no section at all.
-  if (!posts.length) return loading && !data ? <HomeFeedSkeleton /> : null;
   const now = Date.now();
-  const shown = all ? posts : posts.slice(0, PREVIEW);
+  const shown = all ? posts : posts.slice(0, preview);
   const patch = (id: number, next: FeedReactionsDto) => replace(feed => ({ ...feed, posts: feed.posts.map(p => p.id === id ? { ...p, ...next } : p) }));
   // The tap shows at once; the server's counts settle it, and a failure puts the true state back.
   function react(post: FeedPostDto, reaction: FeedReaction) {
@@ -89,6 +120,7 @@ export function NewsFeed() {
       .catch(() => { reload(); toast('Не получилось сохранить реакцию'); });
   }
   const isAdmin = (post: FeedPostDto) => me.communities.some(c => c.id === post.community.id && c.role === 'admin');
+  const canReport = !!me.social;
   // The post leaves at once; a refused removal puts it back where it stood.
   function remove(post: FeedPostDto) {
     const index = posts.findIndex(p => p.id === post.id);
@@ -101,8 +133,7 @@ export function NewsFeed() {
         toast('Не получилось удалить пост. Попробуй ещё раз.', { tone: 'error' });
       });
   }
-  return <section className={`home-section ${reveal}`} aria-labelledby="home-feed">
-    <div className="section-heading"><h2 id="home-feed">Лента</h2></div>
+  return <>
     <ul className="feed">
       {shown.map(post => {
         const day = dayLabel(post.createdAt, now), label = LABEL[post.kind] ?? 'Новость';
@@ -115,17 +146,20 @@ export function NewsFeed() {
             <span className="feed-text">{emphasise(post.text, post.highlights ?? [])}</span>
         </>;
         const admin = isAdmin(post);
+        const member = me.communities.some(c => c.id === post.community.id);
+        const hasMenu = admin || canReport;
         // A ceremony is about several people: its line leads to the match, each card to its winner.
         const cards = post.kind === 'ceremony' && Array.isArray(post.ceremony) && post.ceremony.length ? post.ceremony : null;
         const empty = FEED_REACTIONS.every(r => !(post.reactions?.[r] > 0)) && !post.myReaction;
         const open = !empty || unfolded.has(post.id);
-        return <li key={post.id} className={`card material-graphite feed-post${admin ? ' has-menu' : ''}`}>
-          {/* The profile opens as a sheet over Home: the player directory page is not everybody's to visit. */}
+        return <li key={post.id} className={`card material-graphite feed-post${hasMenu ? ' has-menu' : ''}`}>
+          {/* The profile opens as a sheet over Home: the player directory page is not everybody's to visit. A stranger's post has no match page to open. */}
           {post.userId !== null && !cards
             ? <button type="button" className="feed-open" onClick={() => setProfileId(post.userId)}>{content}</button>
-            : <Link className="feed-open" href={target(post)}>{content}</Link>}
+            : member ? <Link className="feed-open" href={target(post)}>{content}</Link>
+            : <div className="feed-open">{content}</div>}
           {cards && <CeremonyCards cards={cards} onOpen={setProfileId} />}
-          {admin && <button type="button" className="player-menu-button feed-menu" aria-label="Действия с постом" onClick={() => setMenu(post)}><Icon name="more" /></button>}
+          {hasMenu && <button type="button" className="player-menu-button feed-menu" aria-label="Действия с постом" onClick={() => setMenu(post)}><Icon name="more" /></button>}
           <div className={`feed-reactions${unfolded.has(post.id) ? ' unfolding' : ''}`} role="group" aria-label="Реакции">
             {open ? FEED_REACTIONS.map(reaction => {
               const count = post.reactions?.[reaction] ?? 0;
@@ -144,10 +178,12 @@ export function NewsFeed() {
         </li>;
       })}
     </ul>
-    {!all && posts.length > PREVIEW && <button type="button" className="btn-text feed-more" onClick={() => setAll(true)}>Показать ещё</button>}
+    {!all && posts.length > preview && <button type="button" className="btn-text feed-more" onClick={() => setAll(true)}>Показать ещё</button>}
     {profileId !== null && <PlayerProfileSheet key={profileId} userId={profileId} onClose={() => setProfileId(null)} />}
     {menu && <ActionSheet title="Пост в ленте" description={menu.text} onClose={() => setMenu(null)}>
-      <ConfirmButton className="sheet-action danger-text feed-delete" label="Удалить пост" confirmLabel="Точно удалить? Пост исчезнет у всех" onConfirm={() => remove(menu)} />
+      {canReport && <button type="button" className="sheet-action" onClick={() => { setReporting(menu); setMenu(null); }}>Пожаловаться<Icon name="alert" /></button>}
+      {isAdmin(menu) && <ConfirmButton className="sheet-action danger-text feed-delete" label="Удалить пост" confirmLabel="Точно удалить? Пост исчезнет у всех" onConfirm={() => remove(menu)} />}
     </ActionSheet>}
-  </section>;
+    {reporting && <SocialMenu key={reporting.id} target="post" id={reporting.id} name="Пост в ленте" reportOnly onClose={() => setReporting(null)} />}
+  </>;
 }

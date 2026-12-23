@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { gameStatisticsWorld } from './game-statistics-fixture';
-import { close, longWorld, name, place, sheet, visit } from './long-world';
+import { close, LONG, longWorld, name, place, sheet, visit } from './long-world';
 
 /**
  * Worst case for width: a 320px phone, names and titles without a single space, the largest amounts.
@@ -40,6 +40,30 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await expect(picker.locator('.pick-row').first()).toBeVisible();
   for (const row of await picker.locator('.pick-row').all()) await row.click();
   await expect(picker.getByRole('button', { name: /^Добавить \d+ участник/ })).toBeVisible();
+  await close(page);
+});
+
+test('social screens and sheets never scroll sideways with long names at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await visit(page, '/');
+  await page.getByRole('tab', { name: 'Подписки' }).click();
+  await expect(page.getByText(/забрали вечер/)).toBeVisible();
+  await visit(page, '/players');
+  await page.getByRole('searchbox').fill('Алекс');
+  await expect(page.getByRole('heading', { name: 'Другие игроки и команды' })).toBeVisible();
+  await visit(page, '/team/50');
+  await expect(page.getByText('Открытая команда')).toBeVisible();
+  const menu = await sheet(page, page.getByRole('button', { name: 'Действия с командой' }), `${LONG}Открытая`);
+  await sheet(page, menu.getByRole('button', { name: /Пожаловаться/ }), 'Пожаловаться на команду');
+  await close(page);
+  await visit(page, '/players/6');
+  await expect(page.getByRole('button', { name: 'Подписаться' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Пожаловаться или заблокировать' }), name(6));
+  await close(page);
+  await visit(page, '/profile');
+  await sheet(page, page.getByRole('button', { name: /Кто видит мой профиль/ }), 'Кто видит мой профиль');
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: /Заблокированные/ }), 'Заблокированные');
   await close(page);
 });
 

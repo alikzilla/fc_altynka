@@ -48,20 +48,31 @@ const closedReview = { ...review, state: 'closed', closesAt: now - 3600000, canC
   awards: { mvp: { winners: [person(2)], votes: 999, points: 9999, contenders: [{ ...person(3), points: 9990, place: 2 }, { ...person(4), points: 9980, place: 3 }] },
     forward: { winners: [person(2), person(3)], votes: 999 }, midfielder: null, defender: { winners: [person(4)], votes: 999 }, goalkeeper: null } };
 
-function me(role: 'admin' | 'player', theme: string) {
-  return { userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
+function me(role: 'admin' | 'player', theme: string, social: boolean) {
+  return { ...(social ? { social: { profileVisibility: 'public', moderationHidden: false, teams: role === 'admin' ? [{ ...group, public: true, moderationHidden: false }, { id: 99, title: `${LONG}Команда`, public: false, moderationHidden: false }] : [] } } : {}), userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
     notifications: { enabled: true, available: false }, rating: { value: 9.9, initial: 5, matchesCount: 99, selfAssessment: { teamwork: 7, dribbling: 6, technique: 7, shooting: 5, stamina: 7, physical: 6, passing: 8, defending: 6 } },
     communities: [{ ...group, role }, { ...other, role: 'player' }], telegram: { firstName: LONG, lastName: LONG, username: `user${'_long'.repeat(8)}`, photoUrl: null } };
 }
 
-export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 'dark' }: { theme?: 'dark' | 'light' | 'black' | 'white' } = {}) {
+const stranger = { id: 50, title: `${LONG}Открытая` };
+const socialProfile = { followers: 99_999, following: false, canFollow: true, stranger: true, openTeams: [stranger] };
+const teamPage = { community: stranger, member: false, matches: 9999, followers: 99_999, following: false, hiddenPlayers: 999,
+  players: [6, 7, 8].map(i => ({ userId: i, name: name(i), photoUrl: null, playingPosition: 'goalkeeper', dominantFoot: 'left', rating: { value: 9.9, initial: 5, selfAssessment: null, matchesCount: 99 } })),
+  results: [{ eventId: 70, date: '2026-11-01', teamCount: 3, games: 99 }, { eventId: 71, date: '2026-10-25', teamCount: 2, games: 9 }],
+  posts: [post(70, 'winner', `${LONG} забрали вечер.`, { community: stranger, eventId: 70 })] };
+
+export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 'dark', social = false }: { theme?: 'dark' | 'light' | 'black' | 'white'; social?: boolean } = {}) {
   await page.clock.setFixedTime(new Date(now));
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '' }));
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
     const json = (body: unknown) => route.fulfill({ json: body });
     if (method !== 'GET') return json({ kind: 'ok' });
-    if (path === '/api/me') return json(me(role, theme));
+    if (path === '/api/me') return json(me(role, theme, social));
+    if (social && path === '/api/feed' && url.searchParams.get('tab') === 'following') return json({ posts: teamPage.posts });
+    if (social && path === '/api/discover') return json({ teams: [{ ...stranger, players: 999, following: false }], players: teamPage.players.map(p => ({ ...p, following: false })) });
+    if (social && path === '/api/teams/50') return json(teamPage);
+    if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });
     if (path === '/api/events') return json({ active: [summary(1), summary(2), summary(3)], past: [summary(4)] });
     if (path === '/api/matches') return json({ events: [summary(4), { ...summary(4), id: 5, community: other }], nextCursor: null });
     if (path === '/api/notifications') return json({ tasks: [
@@ -81,7 +92,7 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
       ] }),
     ] });
     if (path === '/api/players') return json({ groups: [{ community: group, role, players: [1, 2, 3, 4].map(player) }, { community: other, role: 'player', players: [1, 5].map(player) }] });
-    if (/^\/api\/players\/\d+$/.test(path)) return json(profile(Number(path.split('/').at(-1))));
+    if (/^\/api\/players\/\d+$/.test(path)) return json({ ...profile(Number(path.split('/').at(-1))), ...(social ? { social: socialProfile } : {}) });
     if (/^\/api\/events\/\d+\/members$/.test(path)) return json([1, 2, 3, 4].map(i => ({ userId: i + 10, displayName: name(i), photoUrl: null })));
     if (path === '/api/members') return json([1, 2, 3, 4].map(i => ({ userId: i, displayName: name(i), role: i === 1 ? 'admin' : 'player', level: 5, injured: i === 3 })));
     if (path === '/api/venues') return json({ venues: [{ id: 1, name: place, address: 'УлицаДлиннаяулицаБезПробелов150КорпусДлинный', mapUrl: 'https://go.2gis.com/abc', hourlyRate: 10_000_000 }, { id: 2, name: `${LONG}Арена`, address: null, mapUrl: null, hourlyRate: null }] });

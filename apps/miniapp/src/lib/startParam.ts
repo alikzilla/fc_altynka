@@ -14,6 +14,9 @@ export function routeForStartParam(p: string | undefined): string {
   }
   const invite = /^i([A-Za-z0-9_-]{22})$/.exec(p ?? '');
   if (invite) return `/invite/${invite[1]}`;
+  // Соцсеть: p<id> — профиль игрока (лист поверх «Игроков»), k<id> — страница команды.
+  const social = /^([pk])([1-9]\d*)$/.exec(p ?? '');
+  if (social && Number.isSafeInteger(Number(social[2]))) return social[1] === 'p' ? `/players/${social[2]}` : `/team/${social[2]}`;
   const m = p?.match(/^([egbtr])(\d+)$/);
   if (!m) return '/';
   const id = Number(m[2]);

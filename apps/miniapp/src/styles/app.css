@@ -6,6 +6,7 @@
 @import './achievements.css';
 @import './skeletons.css';
 @import './availability.css';
+@import './social.css';
 
 :root {
   color-scheme: dark;

@@ -70,9 +70,3 @@ export interface BlockedUserDto { userId: number; name: string; photoUrl: string
 export interface BlocksDto { blocked: BlockedUserDto[] }
 
 export interface ReportInput { target: ReportTarget; id: number; reason: ReportReason; comment?: string; block?: boolean }
-
-/** Ссылки мини-аппа на профиль и команду: `startapp=p<id>` и `startapp=t<id>`. */
-export function socialStartParam(param: string | undefined): { kind: 'player' | 'team'; id: number } | null {
-  const m = /^([pt])([1-9]\d{0,9})$/.exec(param ?? '');
-  return m ? { kind: m[1] === 'p' ? 'player' : 'team', id: Number(m[2]) } : null;
-}
