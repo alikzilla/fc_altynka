@@ -14,6 +14,8 @@ const SHEET_SUFFIX = /\/(?:schedule|settings\/[^/]+|availability|club)$/;
  */
 function screenLevel(path: string): number {
   if (ROOT_TABS.has(path)) return 0;
+  // Обсуждение — одна задача с полем ввода внизу: док уходит, как в игре.
+  if (/^\/post\/m?\d+$/.test(path)) return 2;
   const base = path.replace(SHEET_SUFFIX, '') || '/';
   return ROOT_TABS.has(base) ? 0 : base.split('/').filter(part => part && !/^\d+$/.test(part)).length;
 }

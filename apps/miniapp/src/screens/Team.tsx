@@ -1,4 +1,4 @@
-import { formatDayMonthRu, formatRating, plural, playingPositionLabel, type FeedDto, type TeamPageDto } from '@altynka/core';
+import { formatDayMonthRu, formatRating, plural, playingPositionLabel, type TeamPageDto } from '@altynka/core';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { PlayerProfileSheet } from './PlayerProfile';
@@ -8,6 +8,8 @@ import { Avatar, Icon } from '../components/Icon';
 import { FollowButton, SocialMenu } from '../components/Social';
 import { EmptyState, ErrorNote, Screen, useReveal } from '../components/ui';
 import { PlayersSkeleton } from '../components/skeletons';
+import { Composer } from '../components/Composer';
+import { useMe } from '../state/me';
 
 /** Страница открытой команды: игроки с открытым профилем, результаты и посты. Участник группы видит её всегда. */
 export function Team({ id }: { id: number }) {
@@ -16,6 +18,9 @@ export function Team({ id }: { id: number }) {
   const [menu, setMenu] = useState(false);
   const [followers, setFollowers] = useState<number | null>(null);
   const reveal = useReveal(loading && !data);
+  const me = useMe();
+  const [writing, setWriting] = useState(false);
+  const canPost = !!me.posts && me.communities.some(c => c.id === id && c.role !== 'player');
   const title = data?.community.title ?? 'Команда';
   const action = data && !data.member
     ? <button type="button" className="player-menu-button" aria-label="Действия с командой" onClick={() => setMenu(true)}><Icon name="more" /></button>
@@ -57,13 +62,18 @@ export function Team({ id }: { id: number }) {
         })}</ul>
       </>}
 
-      {data.posts.length > 0 && <>
-        <h2 className="section">Новости команды</h2>
-        <FeedPosts posts={data.posts} preview={10} reload={reload}
-          replace={update => replace(page => ({ ...page, posts: update({ posts: page.posts } as FeedDto).posts }))} />
+      {(data.posts.length > 0 || (data.userPosts?.length ?? 0) > 0 || canPost) && <>
+        <div className="section-heading"><h2 className="section">Новости команды</h2>
+          {canPost && <button type="button" className="btn-text feed-write" onClick={() => setWriting(true)}><Icon name="plus" />Пост от команды</button>}</div>
+        {data.posts.length + (data.userPosts?.length ?? 0) > 0
+          ? <FeedPosts posts={data.posts} userPosts={data.userPosts} preview={10} reload={reload}
+            replace={update => replace(page => { const next = update({ posts: page.posts, userPosts: page.userPosts }); return { ...page, posts: next.posts, userPosts: next.userPosts }; })} />
+          : <p className="muted">Расскажи о сборе, поле или результате: пост увидят участники{data.community && me.social?.teams.find(t => t.id === id)?.public ? ' и, если выберешь «Все», подписчики команды' : ''}.</p>}
       </>}
     </>}
     {profileId !== null && <PlayerProfileSheet key={profileId} userId={profileId} onClose={() => setProfileId(null)} />}
+    {writing && <Composer communityId={id} onClose={() => setWriting(false)}
+      onPosted={post => replace(page => ({ ...page, userPosts: [post, ...(page.userPosts ?? []).filter(p => p.id !== post.id)] }))} />}
     {menu && data && <SocialMenu target="community" id={data.community.id} name={data.community.title} onClose={() => setMenu(false)} />}
   </Screen>;
 }

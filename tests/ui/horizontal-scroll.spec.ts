@@ -73,6 +73,27 @@ test('social screens and sheets never scroll sideways with long names at 320px',
   await close(page);
 });
 
+test('own posts, the composer, the discussion and activity never scroll sideways at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await page.route('**/media/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#365"/></svg>' }));
+  await visit(page, '/');
+  await expect(page.locator('.post-photos.n4').first()).toBeVisible();
+  const composer = await sheet(page, page.getByRole('button', { name: 'Написать' }), 'Новый пост');
+  await composer.getByRole('radio').nth(1).click();
+  await close(page);
+  await sheet(page, page.locator('.user-post').first().getByRole('button', { name: 'Действия с постом' }), 'Пост');
+  await close(page);
+  await visit(page, '/post/77');
+  await expect(page.getByRole('button', { name: 'Показать предыдущие' })).toBeVisible();
+  await page.getByRole('list', { name: 'Комментарии' }).getByRole('button', { name: 'Ответить' }).first().click();
+  await sheet(page, page.getByRole('button', { name: 'Действия с комментарием' }).first(), 'Комментарий');
+  await close(page);
+  await visit(page, '/notifications?tab=activity');
+  await expect(page.getByText(/ещё 999 человек/)).toBeVisible();
+  await visit(page, '/profile');
+  await expect(page.getByRole('heading', { name: 'Мои посты' })).toBeVisible();
+});
+
 test('organizer screens and their sheets never scroll sideways with long names at 320px', async ({ page }) => {
   await longWorld(page, 'admin');
   for (const path of ['/', '/new', '/event/1', '/event/1/schedule', '/event/2?tab=teams', '/event/3?tab=bill', '/players', '/venues'])

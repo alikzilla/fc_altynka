@@ -1,7 +1,8 @@
-import { FEED_REACTIONS, FEED_REACTION_EMOJI, FEED_REACTION_LABEL, formatDayMonthRu, todayAlmaty, type FeedDto, type FeedKind, type FeedPostDto, type FeedReaction, type FeedReactionsDto } from '@altynka/core';
+import { FEED_REACTIONS, FEED_REACTION_EMOJI, FEED_REACTION_LABEL, postPath, type FeedDto, type FeedKind, type FeedPostDto, type FeedReaction, type FeedReactionsDto, type UserPostDto } from '@altynka/core';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useResource } from '../hooks/useResource';
+import { dayLabel, toggled } from '../lib/feedPosts';
 import { api } from '../lib/api';
 import { GroupTag } from './GroupTag';
 import { PlayerProfileSheet } from '../screens/PlayerProfile';
@@ -11,6 +12,8 @@ import { CeremonyCards } from './CeremonyPost';
 import { Avatar, Icon } from './Icon';
 import { HomeFeedSkeleton } from './skeletons';
 import { SocialMenu } from './Social';
+import { Composer } from './Composer';
+import { CommentsLink, UserPostCard } from './UserPost';
 import { ConfirmButton, useReveal, useToast } from './ui';
 
 const PREVIEW = 5;
@@ -36,13 +39,6 @@ function target(post: FeedPostDto): string {
   return `/event/${post.eventId}?tab=games`;
 }
 
-function dayLabel(createdAt: number, now: number): string {
-  const day = todayAlmaty(new Date(createdAt));
-  if (day === todayAlmaty(new Date(now))) return 'Сегодня';
-  if (day === todayAlmaty(new Date(now - 86_400_000))) return 'Вчера';
-  return formatDayMonthRu(day);
-}
-
 /** Names of players and teams stand out, so the feed can be scanned for «who». */
 function emphasise(text: string, names: readonly string[]): ReactNode {
   const found = [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length);
@@ -50,18 +46,6 @@ function emphasise(text: string, names: readonly string[]): ReactNode {
   for (const name of found) parts = parts.flatMap(part => typeof part !== 'string' ? [part]
     : part.split(name).flatMap((piece, i) => i ? [{ name }, piece] : [piece]));
   return parts.map((part, i) => typeof part === 'string' ? <Fragment key={i}>{part}</Fragment> : <b key={i}>{part.name}</b>);
-}
-
-const NONE: Record<FeedReaction, number> = { fire: 0, good: 0, bad: 0 };
-
-/** The same reaction again takes it back; another one replaces it. Counts never go below zero. */
-function toggled(post: FeedReactionsDto, reaction: FeedReaction): FeedReactionsDto {
-  const reactions = { ...NONE, ...post.reactions };
-  const mine = post.myReaction ?? null;
-  if (mine) reactions[mine] = Math.max(0, reactions[mine] - 1);
-  if (mine === reaction) return { reactions, myReaction: null };
-  reactions[reaction]++;
-  return { reactions, myReaction: reaction };
 }
 
 type FeedTab = 'groups' | 'following';
@@ -77,29 +61,41 @@ export function NewsFeed() {
   const { data, loading, replace, reload } = useResource<FeedDto>(social && tab === 'following' ? '/api/feed?tab=following' : '/api/feed');
   const reveal = useReveal(loading && !data);
   const posts = Array.isArray(data?.posts) ? data.posts : [];
+  const userPosts = Array.isArray(data?.userPosts) ? data.userPosts : [];
+  const canWrite = !!me.posts;
+  const [writing, setWriting] = useState(false);
+  const any = posts.length + userPosts.length > 0;
   // The first load holds the place of the cards; a group with nothing to tell shows no section at all.
-  if (!social && !posts.length) return loading && !data ? <HomeFeedSkeleton /> : null;
-  if (social && tab === 'groups' && !posts.length && loading && !data) return <HomeFeedSkeleton />;
+  if (!social && !canWrite && !any) return loading && !data ? <HomeFeedSkeleton /> : null;
+  if ((social || canWrite) && tab === 'groups' && !any && loading && !data) return <HomeFeedSkeleton />;
   return <section className={`home-section ${reveal}`} aria-labelledby="home-feed">
-    <div className="section-heading"><h2 id="home-feed">Лента</h2></div>
+    <div className="section-heading"><h2 id="home-feed">Лента</h2>
+      {canWrite && <button type="button" className="btn-text feed-write" onClick={() => setWriting(true)}><Icon name="plus" />Написать</button>}</div>
+    {writing && <Composer onClose={() => setWriting(false)} onPosted={post => {
+      if (tab !== 'groups') setTab('groups');
+      replace(feed => ({ ...feed, userPosts: [post, ...(feed.userPosts ?? []).filter(p => p.id !== post.id)] }));
+    }} />}
     {social && <div className="tabs feed-tabs" role="tablist" aria-label="Лента">
       {([['groups', 'Мои группы'], ['following', 'Подписки']] as const).map(([value, label]) => <button key={value} type="button" role="tab" id={`feed-${value}`}
         aria-selected={tab === value} aria-controls="feed-panel" tabIndex={tab === value ? 0 : -1} className={tab === value ? 'on' : ''} onClick={() => setTab(value)}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const next = tab === 'groups' ? 'following' : 'groups'; setTab(next); document.getElementById(`feed-${next}`)?.focus(); } }}>{label}</button>)}
     </div>}
     <div id="feed-panel" role={social ? 'tabpanel' : undefined} aria-labelledby={social ? `feed-${tab}` : undefined}>
-      {posts.length ? <FeedPosts posts={posts} replace={replace} reload={reload} />
+      {any ? <FeedPosts posts={posts} userPosts={userPosts} replace={replace} reload={reload} />
         : loading && !data ? null
         : tab === 'following' ? <div className="card material-graphite feed-empty"><b>Пока ни на кого не подписан</b>
           <p className="muted">Подпишись на игроков и открытые команды: их новости появятся здесь.</p>
           <Link className="btn primary" href="/discover">Найти команды и игроков</Link></div>
+        : canWrite ? <div className="card material-graphite feed-empty"><b>Пока тихо</b>
+          <p className="muted">Расскажи, как прошла игра, или позови на следующую: пост увидят соигроки по группам.</p>
+          <button type="button" className="btn primary" onClick={() => setWriting(true)}>Написать пост</button></div>
         : <p className="muted feed-empty-text">Пока новостей нет.</p>}
     </div>
   </section>;
 }
 
 /** A list of feed posts with reactions, the player sheet, the admin's delete and, with the social network on, a report. */
-export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts: FeedPostDto[]; replace: (update: (feed: FeedDto) => FeedDto) => void; reload: () => void; preview?: number }) {
+export function FeedPosts({ posts, userPosts = [], replace, reload, preview = PREVIEW }: { posts: FeedPostDto[]; userPosts?: UserPostDto[]; replace: (update: (feed: FeedDto) => FeedDto) => void; reload: () => void; preview?: number }) {
   const me = useMe();
   const [all, setAll] = useState(false);
   // Posts whose reaction row the person unfolded themselves; those animate, loaded rows do not.
@@ -109,7 +105,12 @@ export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts
   const [profileId, setProfileId] = useState<number | null>(null);
   const toast = useToast();
   const now = Date.now();
-  const shown = all ? posts : posts.slice(0, preview);
+  // Свои посты и посты о матчах — одна лента по времени.
+  const items: ({ user: UserPostDto } | { match: FeedPostDto })[] = [...userPosts.map(user => ({ user })), ...posts.map(match => ({ match }))]
+    .sort((a, b) => ('user' in b ? b.user.createdAt : b.match.createdAt) - ('user' in a ? a.user.createdAt : a.match.createdAt));
+  const shown = all ? items : items.slice(0, preview);
+  const changeUser = (next: UserPostDto) => replace(feed => ({ ...feed, userPosts: (feed.userPosts ?? []).map(p => p.id === next.id ? next : p) }));
+  const removeUser = (id: number) => replace(feed => ({ ...feed, userPosts: (feed.userPosts ?? []).filter(p => p.id !== id) }));
   const patch = (id: number, next: FeedReactionsDto) => replace(feed => ({ ...feed, posts: feed.posts.map(p => p.id === id ? { ...p, ...next } : p) }));
   // The tap shows at once; the server's counts settle it, and a failure puts the true state back.
   function react(post: FeedPostDto, reaction: FeedReaction) {
@@ -135,7 +136,9 @@ export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts
   }
   return <>
     <ul className="feed">
-      {shown.map(post => {
+      {shown.map(item => {
+        if ('user' in item) return <UserPostCard key={`u${item.user.id}`} post={item.user} now={now} onChange={changeUser} onRemove={removeUser} />;
+        const post = item.match;
         const day = dayLabel(post.createdAt, now), label = LABEL[post.kind] ?? 'Новость';
         const content = <>
             <span className="feed-head">
@@ -152,7 +155,7 @@ export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts
         const cards = post.kind === 'ceremony' && Array.isArray(post.ceremony) && post.ceremony.length ? post.ceremony : null;
         const empty = FEED_REACTIONS.every(r => !(post.reactions?.[r] > 0)) && !post.myReaction;
         const open = !empty || unfolded.has(post.id);
-        return <li key={post.id} className={`card material-graphite feed-post${hasMenu ? ' has-menu' : ''}`}>
+        return <li key={`m${post.id}`} className={`card material-graphite feed-post${hasMenu ? ' has-menu' : ''}`}>
           {/* The profile opens as a sheet over Home: the player directory page is not everybody's to visit. A stranger's post has no match page to open. */}
           {post.userId !== null && !cards
             ? <button type="button" className="feed-open" onClick={() => setProfileId(post.userId)}>{content}</button>
@@ -173,12 +176,13 @@ export function FeedPosts({ posts, replace, reload, preview = PREVIEW }: { posts
               // The three choices take the place of this button, so the keyboard moves onto the first of them.
               requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>('.feed-reaction')?.focus({ preventScroll: true }));
             }}><Icon name="smile" />Реакция</button>}
+            {!!me.posts && <CommentsLink href={postPath('match', post.id)} count={post.comments ?? 0} />}
             <GroupTag community={post.community} />
           </div>
         </li>;
       })}
     </ul>
-    {!all && posts.length > preview && <button type="button" className="btn-text feed-more" onClick={() => setAll(true)}>Показать ещё</button>}
+    {!all && items.length > preview && <button type="button" className="btn-text feed-more" onClick={() => setAll(true)}>Показать ещё</button>}
     {profileId !== null && <PlayerProfileSheet key={profileId} userId={profileId} onClose={() => setProfileId(null)} />}
     {menu && <ActionSheet title="Пост в ленте" description={menu.text} onClose={() => setMenu(null)}>
       {canReport && <button type="button" className="sheet-action" onClick={() => { setReporting(menu); setMenu(null); }}>Пожаловаться<Icon name="alert" /></button>}

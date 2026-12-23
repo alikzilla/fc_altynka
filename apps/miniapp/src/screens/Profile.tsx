@@ -14,6 +14,7 @@ import { useResource } from '../hooks/useResource';
 import { SystemSettings } from './SystemSettings';
 import { SocialSettings } from '../components/Social';
 import { ProfileHelp } from '../components/ProfileHelp';
+import { MyPosts } from '../components/MyPosts';
 import { isSettingsSection, ProfileSettingsSheet } from './ProfileSettings';
 
 const AvailabilitySheet = lazy(() => import('./Availability').then(m => ({ default: m.AvailabilitySheet })));
@@ -77,6 +78,7 @@ export function Profile({ settings, availability }: { settings?: string; availab
       {statisticsPending && <ProfileStatisticsSkeleton />}
       {sportingProfile.data?.statistics && <PlayerAchievements className={reveal} statistics={sportingProfile.data.statistics} pinned={sportingProfile.data.pinnedAchievement ?? null} onPin={async id => { await api.send('PATCH', '/api/me', { pinnedAchievement: id }); }}/>}
       {sportingProfile.data && <PlayerGameHistory profile={sportingProfile.data} className={reveal}/>}
+      <MyPosts />
       {!completed && <><h2 className="section">В команде</h2>
       <form className="card material-blue form profile-form" onSubmit={save} aria-busy={busy}>
         <fieldset className="form-fields" disabled={busy}>

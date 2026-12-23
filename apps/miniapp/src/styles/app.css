@@ -7,6 +7,7 @@
 @import './skeletons.css';
 @import './availability.css';
 @import './social.css';
+@import './posts.css';
 
 :root {
   color-scheme: dark;

@@ -49,7 +49,7 @@ const closedReview = { ...review, state: 'closed', closesAt: now - 3600000, canC
     forward: { winners: [person(2), person(3)], votes: 999 }, midfielder: null, defender: { winners: [person(4)], votes: 999 }, goalkeeper: null } };
 
 function me(role: 'admin' | 'player', theme: string, social: boolean) {
-  return { ...(social ? { social: { profileVisibility: 'public', moderationHidden: false, teams: role === 'admin' ? [{ ...group, public: true, moderationHidden: false }, { id: 99, title: `${LONG}Команда`, public: false, moderationHidden: false }] : [] } } : {}), userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
+  return { ...(social ? { posts: { unreadActivity: 99 } } : {}), ...(social ? { social: { profileVisibility: 'public', moderationHidden: false, teams: role === 'admin' ? [{ ...group, public: true, moderationHidden: false }, { id: 99, title: `${LONG}Команда`, public: false, moderationHidden: false }] : [] } } : {}), userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
     notifications: { enabled: true, available: false }, rating: { value: 9.9, initial: 5, matchesCount: 99, selfAssessment: { teamwork: 7, dribbling: 6, technique: 7, shooting: 5, stamina: 7, physical: 6, passing: 8, defending: 6 } },
     communities: [{ ...group, role }, { ...other, role: 'player' }], telegram: { firstName: LONG, lastName: LONG, username: `user${'_long'.repeat(8)}`, photoUrl: null } };
 }
@@ -60,6 +60,16 @@ const teamPage = { community: stranger, member: false, matches: 9999, followers:
   players: [6, 7, 8].map(i => ({ userId: i, name: name(i), photoUrl: null, playingPosition: 'goalkeeper', dominantFoot: 'left', rating: { value: 9.9, initial: 5, selfAssessment: null, matchesCount: 99 } })),
   results: [{ eventId: 70, date: '2026-11-01', teamCount: 3, games: 99 }, { eventId: 71, date: '2026-10-25', teamCount: 2, games: 9 }],
   posts: [post(70, 'winner', `${LONG} забрали вечер.`, { community: stranger, eventId: 70 })] };
+
+/** Свои посты: длинные имена, длинные слова без пробелов, четыре фото, комментарии. */
+const userPost = (id: number, patch: object = {}) => ({ id, author: person(2), team: null, audience: 'public', text: `${LONG} ${LONG}\n${LONG}`.repeat(3),
+  media: [1, 2, 3, 4].map(m => ({ id: m, url: `/media/k${m}?e=1&s=x`, width: 1600, height: 900 })), createdAt: now - 3600000, editedAt: now, comments: 999,
+  canEdit: true, canDelete: true, hidden: false, reactions: { fire: 999, good: 999, bad: 999 }, myReaction: 'fire', ...patch });
+const userPosts = [userPost(77), userPost(78, { team: { id: group.id, title: group.title }, author: person(3), media: [], hidden: true })];
+const comments = { more: true, comments: [2, 3, 4].map(i => ({ id: i, author: person(i), text: `${name(i === 2 ? 3 : 2)}, ${LONG}${LONG}`, createdAt: now - i * 60000, deleted: false, canDelete: true }))
+  .concat([{ id: 9, author: null as never, text: '', createdAt: now, deleted: true, canDelete: false }]) };
+const activity = { unread: 99, items: (['comment', 'reply', 'reaction', 'follow'] as const).map((kind, i) => ({ id: i + 1, kind, actor: person(i + 2), others: kind === 'reaction' ? 999 : 0,
+  target: kind === 'follow' ? { kind: 'user', id: i + 2 } : { kind: 'user_post', id: 77 }, preview: kind === 'follow' ? '' : `${LONG}${LONG}`, createdAt: now - i * 3600000, unread: i < 2 })) };
 
 export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 'dark', social = false }: { theme?: 'dark' | 'light' | 'black' | 'white'; social?: boolean } = {}) {
   await page.clock.setFixedTime(new Date(now));
@@ -74,6 +84,9 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
     if (social && path === '/api/follows') return json({ teams: [{ ...stranger, players: 999, following: true }], players: teamPage.players.slice(0, 1).map(p => ({ ...p, following: true })) });
     if (social && path === '/api/discover') return json({ teams: [{ ...stranger, players: 999, following: false }], players: teamPage.players.map(p => ({ ...p, following: false })) });
     if (social && path === '/api/teams/50') return json(teamPage);
+    if (social && path === '/api/posts/77') return json({ post: { source: 'user', item: userPosts[0] }, comments, canComment: true });
+    if (social && path === '/api/activity') return json(activity);
+    if (social && /^\/api\/users\/\d+\/posts$/.test(path)) return json({ posts: userPosts });
     if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });
     if (path === '/api/events') return json({ active: [summary(1), summary(2), summary(3)], past: [summary(4)] });
     if (path === '/api/matches') return json({ events: [summary(4), { ...summary(4), id: 5, community: other }], nextCursor: null });
@@ -84,7 +97,7 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
       { kind: 'schedule', id: 'schedule:1', community: group, eventId: 1, date: '2026-11-08', place },
       { kind: 'skills', id: 'skills' },
     ] });
-    if (path === '/api/feed') return json({ posts: [
+    if (path === '/api/feed') return json({ ...(social ? { userPosts } : {}), posts: [
       post(1, 'winner', `${LONG} не оставили шансов: 99 побед из 99.`, { teamColor: 'red' }),
       post(2, 'hero', `${LONG} — герой матча: 99 голов и 99 передач.`, { userId: 2, player: { userId: 2, name: name(2), photoUrl: null } }),
       post(3, 'summary', `Матч в цифрах: 999 игр, 9999 голов, ${LONG}.`),
