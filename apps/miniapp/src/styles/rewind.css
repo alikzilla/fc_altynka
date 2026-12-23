@@ -117,11 +117,6 @@
 .rewind-record b { font-size: clamp(30px, 11vw, 52px); }
 .rewind-summary { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 
-.rewind-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; width: 100%; height: 150px; margin: 4px 0 0; padding: 0; list-style: none; }
-.rewind-months li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
-.rewind-months i { display: block; width: 100%; border-radius: 99px; background: color-mix(in srgb, var(--ink) 30%, transparent); transform-origin: bottom; animation: rewind-grow 700ms var(--spring) both; }
-.rewind-months li.on i { background: var(--ink); }
-.rewind-months span { font-size: 12px; font-weight: 700; text-transform: uppercase; }
 
 .rewind-people, .rewind-groups, .rewind-achievements { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .rewind-people li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px 10px 10px; border-radius: 24px; background: var(--ink); color: var(--bg); }
@@ -151,16 +146,62 @@
 .rewind-actions .btn:not(.primary) { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 .rewind-actions .btn svg { width: 18px; height: 18px; flex: none; }
 
+/* Футболист-силуэт (RewindPlayer): шипастая вспышка выкручивается из центра, цветное эхо контура догоняет
+   силуэт по диагонали, как повторы профиля в годовых итогах, потом вспышка медленно вращается. */
+.rewind-player.rewind-art { width: min(64vw, 250px, 31vh); margin: 0 -8px -10px 0; filter: none; --dx: 90px; }
+.from-right > .rewind-player.rewind-art { margin: 0 0 -10px -8px; --dx: -90px; }
+.rewind-player { display: block; overflow: visible; }
+.rewind-player .player-burst { transform-origin: 150px 150px; animation: rewind-burst 900ms var(--spring) 120ms both, rewind-spin 40s linear 1s infinite; }
+.rewind-player .player-echo { animation: rewind-echo 640ms var(--spring) both; animation-delay: calc(260ms + var(--k) * 90ms); }
+.rewind-player .player-main { animation: rewind-copy 400ms var(--ease-out) 520ms both; }
+
+/* Календарь: волнистый круг с месяцами по краю (MonthWheel). */
+.rewind-wheel { align-self: center; width: min(80vw, 300px, 38vh); height: auto; overflow: visible; }
+.rewind-body > .rewind-wheel { animation-name: rewind-pop; animation-duration: 900ms; }
+.rewind-wheel .wheel-wave { transform-origin: 150px 150px; animation: rewind-spin 30s linear infinite; }
+.rewind-wheel text { fill: var(--ink); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.rewind-wheel .wheel-month line { transform-box: fill-box; transform-origin: center; animation: rewind-grow-in 600ms var(--spring) both; animation-delay: calc(300ms + var(--k) * 45ms); }
+.rewind-wheel .wheel-month.on text { font-size: 15px; font-weight: 900; }
+.rewind-wheel .wheel-center { fill: var(--bg); font-size: 26px; font-weight: 900; }
+
+/* Голы: число, повторённое полосами во весь экран (NumberStripes); текст карточки ниже полос. */
+.rewind-stripes { position: absolute; inset: 0 0 30% 0; z-index: 0; display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); overflow: hidden; container-type: size; pointer-events: none; }
+.rewind-stripes > div { display: flex; align-items: center; overflow: hidden; animation: rewind-band 700ms var(--spring) both; animation-delay: calc(var(--k) * 55ms); }
+.rewind-stripes span { display: block; white-space: nowrap; font-size: 12.5cqh; line-height: 1; font-weight: 900; letter-spacing: -.05em; font-variant-numeric: tabular-nums;
+  animation: rewind-marquee 14s linear infinite; }
+.rewind-stripes .to-left span { animation-direction: reverse; }
+.rewind-stripes .to-left { --bx: 100%; } .rewind-stripes .to-right { --bx: -100%; }
+.rewind-slide.scene-stripes { align-items: flex-end; }
+/* Текст под полосами лежит на плашке цвета карточки: полосы уходят под неё, а не под буквы. */
+.scene-stripes .rewind-body { padding: 18px 16px 10px; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 6px var(--bg); }
+.rewind-title.rewind-title-big { font-size: clamp(40px, 13vw, 56px); line-height: .95; font-weight: 900; letter-spacing: -.05em; }
+
+/* Тип игрока: карточка на стопке цветных карт, как карта персонажа. */
+.rewind-deck { position: relative; width: 100%; margin: 10px 0 6px; }
+.rewind-deck > i { position: absolute; inset: 0; border-radius: 28px; background: var(--c1); transform: rotate(-6deg) translate(-6px, 8px); animation: rewind-card-in 700ms var(--spring) 80ms both; --rot: -6deg; }
+.rewind-deck > i + i { background: var(--c2); transform: rotate(5deg) translate(8px, 4px); animation-delay: 160ms; --rot: 5deg; }
+.rewind-deck-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 18px 22px; border-radius: 28px; text-align: center;
+  background: #fff1d6; color: #0b0b0f; --ink: #0b0b0f; --bg: #fff1d6; animation: rewind-card-in 760ms var(--spring) 240ms both; --rot: 0deg; }
+.rewind-deck-card .rewind-player { width: min(52vw, 200px, 24vh); height: auto; }
+.rewind-deck-card > * { margin: 0; }
+.rewind-deck-card .rewind-archetype { font-size: clamp(38px, 12vw, 54px); }
+
 @keyframes rewind-fill { from { width: 0; } to { width: 100%; } }
 @keyframes rewind-rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 @keyframes rewind-side { from { opacity: 0; transform: translateX(var(--sx)); } to { opacity: 1; transform: none; } }
 @keyframes rewind-art-in { from { opacity: 0; transform: translateX(var(--dx)) translateY(30px) rotate(var(--rz)) scale(.5); } to { opacity: 1; transform: none; } }
 @keyframes rewind-float { from { transform: translateY(0) rotate(0); } to { transform: translateY(-10px) rotate(-3deg); } }
 @keyframes rewind-pop { 0% { opacity: 0; transform: translateY(60px) scale(.8); } 65% { opacity: 1; transform: translateY(-5px) scale(1.04); } 100% { opacity: 1; transform: none; } }
-@keyframes rewind-grow { from { transform: scaleY(0); } 70% { transform: scaleY(1.08); } to { transform: none; } }
 @keyframes rewind-shape { from { transform: scale(.55) rotate(-24deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes rewind-copy { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rewind-drift { from { transform: none; } to { transform: rotate(3deg) scale(1.04); } }
+@keyframes rewind-burst { from { opacity: 0; transform: scale(.2) rotate(-90deg); } to { opacity: 1; transform: none; } }
+@keyframes rewind-spin { to { transform: rotate(360deg); } }
+@keyframes rewind-echo { from { opacity: 0; transform: translate(-40px, 30px); } to { opacity: 1; transform: none; } }
+@keyframes rewind-grow-in { from { transform: scale(0); } to { transform: none; } }
+@keyframes rewind-band { from { transform: translateX(var(--bx)); } to { transform: none; } }
+@keyframes rewind-marquee { from { transform: translateX(0); } to { transform: translateX(-33.33%); } }
+@keyframes rewind-card-in { from { opacity: 0; transform: translateY(80px) rotate(calc(var(--rot) * 3)); } }
 @keyframes rewind-breathe { from { opacity: .55; } to { opacity: 1; } }
 
 /* Без движения карточки не листаются сами: полоска текущей карточки сразу полная, листает человек. */
