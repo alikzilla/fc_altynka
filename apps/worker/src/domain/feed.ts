@@ -4,7 +4,8 @@ import {
 } from '@altynka/core';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { events, feedHidden, feedPosts, feedReactions, matchParticipants, signups, users, type EventRow } from '../db/schema';
+import { communities, events, feedHidden, feedPosts, feedReactions, matchParticipants, signups, users, type EventRow } from '../db/schema';
+import { notBlockedSql, openProfileSql, openTeamSql } from './visibility';
 import type { Deps } from './events';
 import { awardsByEvent } from './awards';
 import { matchScoreSql } from './matchScore';
@@ -39,10 +40,28 @@ async function deletedUsers(db: Db, ids: (number | null)[]): Promise<Set<number>
   return new Set(rows.map(r => r.id));
 }
 
-const row = (ev: EventRow, draft: FeedDraft, position: number, createdAt: number) => ({
+/** Участник матча по имени, как его пишут посты; `userId` null — гость без профиля. */
+export interface NamedPerson { userId: number | null; name: string }
+
+/**
+ * Кого называет пост: герой поста, люди карточек церемонии и все выделенные имена, которые есть в составе матча.
+ * Гость без профиля записывается как 0: такой пост посторонним не показывается (domain/follows.ts).
+ */
+export function postPeople(draft: FeedDraft, roster: readonly NamedPerson[]): number[] {
+  const ids = new Set<number>();
+  if (draft.userId !== null) ids.add(draft.userId);
+  for (const card of draft.payload ?? []) { ids.add(card.userId); card.sharedWith.forEach(id => ids.add(id)); }
+  for (const name of draft.highlights) for (const p of roster) if (p.name === name) ids.add(p.userId ?? 0);
+  return [...ids].sort((a, b) => a - b);
+}
+
+const participantsOf = async (db: Db, eventId: number): Promise<NamedPerson[]> =>
+  db.select({ userId: matchParticipants.userId, name: matchParticipants.name }).from(matchParticipants).where(eq(matchParticipants.eventId, eventId));
+
+const row = (ev: EventRow, draft: FeedDraft, position: number, createdAt: number, roster: readonly NamedPerson[]) => ({
   communityId: ev.communityId, eventId: ev.id, kind: draft.kind, slot: draft.slot, variant: draft.variant, position,
   text: draft.text, highlightsJson: JSON.stringify(draft.highlights), userId: draft.userId, teamColor: draft.teamColor, createdAt,
-  payloadJson: draft.payload ? JSON.stringify(draft.payload) : null,
+  payloadJson: draft.payload ? JSON.stringify(draft.payload) : null, peopleJson: JSON.stringify(postPeople(draft, roster)),
 });
 
 /**
@@ -72,7 +91,7 @@ export async function publishMatchFeed(d: Deps, eventId: number): Promise<void> 
   // Pre-match news gives way to the match itself.
   const stale = d.db.delete(feedPosts).where(and(eq(feedPosts.eventId, eventId), inArray(feedPosts.kind, [...FEED_MATCH_KINDS, ...FEED_UPCOMING_KINDS])));
   const staleReactions = d.db.delete(feedReactions).where(and(eq(feedReactions.eventId, eventId), inArray(feedReactions.slot, [...FEED_UPCOMING_KINDS])));
-  await d.db.batch([stale, staleReactions, ...drafts.map((draft, i) => d.db.insert(feedPosts).values(row(ev, draft, i, ev.completedAt!)))]);
+  await d.db.batch([stale, staleReactions, ...drafts.map((draft, i) => d.db.insert(feedPosts).values(row(ev, draft, i, ev.completedAt!, state.roster)))]);
 }
 
 /** One post per kind and match; a changed time or place replaces the earlier wording. */
@@ -83,10 +102,10 @@ export async function publishUpcomingPost(d: Deps, eventId: number, kind: FeedUp
     eventId, date: ev.date, startTime: ev.startTime, place: ev.place, limit: ev.baseLimit, teamCount: ev.teamCount,
     colors: ev.teamColors ? JSON.parse(ev.teamColors) as string[] : null, recent: await recentVariants(d.db, ev.communityId, eventId),
   });
-  const values = row(ev, draft, 0, d.now);
+  const values = row(ev, draft, 0, d.now, []);
   const insert = d.db.insert(feedPosts).values(values);
   await (kind === 'scheduled'
-    ? insert.onConflictDoUpdate({ target: [feedPosts.eventId, feedPosts.slot], set: { text: values.text, variant: values.variant, highlightsJson: values.highlightsJson, createdAt: values.createdAt } })
+    ? insert.onConflictDoUpdate({ target: [feedPosts.eventId, feedPosts.slot], set: { text: values.text, variant: values.variant, highlightsJson: values.highlightsJson, createdAt: values.createdAt, peopleJson: values.peopleJson } })
     : insert.onConflictDoNothing());
 }
 
@@ -103,7 +122,7 @@ export async function refreshUpcomingPosts(d: Deps, eventId: number): Promise<vo
       eventId, date: ev.date, startTime: ev.startTime, place: ev.place, limit: ev.baseLimit, teamCount: ev.teamCount,
       colors: ev.teamColors ? JSON.parse(ev.teamColors) as string[] : null, recent,
     });
-    return d.db.update(feedPosts).set({ text: draft.text, variant: draft.variant, highlightsJson: JSON.stringify(draft.highlights) }).where(eq(feedPosts.id, p.id));
+    return d.db.update(feedPosts).set({ text: draft.text, variant: draft.variant, highlightsJson: JSON.stringify(draft.highlights), peopleJson: JSON.stringify(postPeople(draft, [])) }).where(eq(feedPosts.id, p.id));
   });
   await d.db.batch([first, ...rest]);
 }
@@ -181,7 +200,7 @@ async function publishAwards(d: Deps, communityIds: number[]): Promise<void> {
     if (!ev || !result) continue;
     const winners = await ceremonyWinners(d, eventId, result);
     const draft = composeCeremonyPost({ eventId, date: ev.date, winners, recent: await recentVariants(d.db, ev.communityId, eventId) });
-    if (draft) await d.db.insert(feedPosts).values(row(ev, draft, winners.some(w => w.award === 'mvp') ? AWARDS_WITH_MVP : AWARDS_ONLY, closesAt)).onConflictDoNothing();
+    if (draft) await d.db.insert(feedPosts).values(row(ev, draft, winners.some(w => w.award === 'mvp') ? AWARDS_WITH_MVP : AWARDS_ONLY, closesAt, await participantsOf(d.db, eventId))).onConflictDoNothing();
   }
 }
 
@@ -217,7 +236,7 @@ export async function publishClosedVotes(d: Deps, communityIds: number[]): Promi
       eventId, date: ev.date, score: best, winners: kept.filter(s => s.score === best),
       recent: await recentVariants(d.db, ev.communityId, eventId),
     });
-    if (draft) await d.db.insert(feedPosts).values(row(ev, draft, 0, scores[0].closesAt)).onConflictDoNothing();
+    if (draft) await d.db.insert(feedPosts).values(row(ev, draft, 0, scores[0].closesAt, await participantsOf(d.db, eventId))).onConflictDoNothing();
   }
 }
 
@@ -261,11 +280,12 @@ async function reactionsOf(db: Db, eventIds: number[], viewerId: number): Promis
 }
 
 /** Set, change or (with null) remove the person's reaction; a post of a foreign group does not exist. */
-export async function setFeedReaction(d: Deps, postId: number, userId: number, communityIds: number[], reaction: FeedReaction | null): Promise<FeedReactionsDto | null> {
-  if (!communityIds.length) return null;
-  const [post] = await d.db.select({ eventId: feedPosts.eventId, slot: feedPosts.slot }).from(feedPosts)
-    .where(and(eq(feedPosts.id, postId), inArray(feedPosts.communityId, communityIds)));
+export async function setFeedReaction(d: Deps, postId: number, userId: number, communityIds: number[], reaction: FeedReaction | null, social = false): Promise<FeedReactionsDto | null> {
+  const [post] = await d.db.select({ eventId: feedPosts.eventId, slot: feedPosts.slot, communityId: feedPosts.communityId }).from(feedPosts)
+    .where(eq(feedPosts.id, postId));
   if (!post) return null;
+  // Чужой пост существует, только если его видно во вкладке «Подписки» (соцсеть включена).
+  if (!communityIds.includes(post.communityId) && !(social && await strangerCanSee(d, postId, userId))) return null;
   if (reaction === null) await d.db.delete(feedReactions).where(and(eq(feedReactions.eventId, post.eventId), eq(feedReactions.slot, post.slot), eq(feedReactions.userId, userId)));
   else await d.db.insert(feedReactions).values({ eventId: post.eventId, slot: post.slot, userId, reaction, createdAt: d.now })
     .onConflictDoUpdate({ target: [feedReactions.eventId, feedReactions.slot, feedReactions.userId], set: { reaction, createdAt: d.now } });
@@ -296,18 +316,10 @@ async function peopleByIds(db: Db, ids: number[]): Promise<{ id: number; name: s
   return out;
 }
 
-/** Latest posts of all the person's groups, newest first; inside one match the winner leads. */
-export async function listFeed(d: Deps, communities: readonly CommunityDto[], viewerId: number): Promise<FeedDto> {
-  if (!communities.length) return { posts: [] };
-  const ids = communities.map(c => c.id);
-  await feedSafely(() => backfillMatchFeed(d, ids));
-  await feedSafely(() => publishClosedVotes(d, ids));
-  const titles = new Map(communities.map(c => [c.id, c.title]));
-  const rows = await d.db.select({ post: feedPosts, date: events.date }).from(feedPosts)
-    .innerJoin(events, eq(events.id, feedPosts.eventId))
-    .where(and(inArray(feedPosts.communityId, ids), ne(events.status, 'cancelled'),
-      sql`NOT EXISTS (SELECT 1 FROM feed_hidden h WHERE h.event_id = ${feedPosts.eventId} AND h.slot = ${feedPosts.slot})`))
-    .orderBy(sql`${feedPosts.createdAt} DESC, ${feedPosts.eventId} DESC, ${feedPosts.position}, ${feedPosts.id}`).limit(FEED_PAGE);
+type PostRow = { post: typeof feedPosts.$inferSelect; date: string; title: string };
+
+/** Posts as the mini app shows them: author, ceremony cards with current names and photos, reactions. */
+async function renderPosts(d: Deps, rows: readonly PostRow[], viewerId: number): Promise<FeedDto> {
   const cards = new Map(rows.flatMap(r => r.post.payloadJson ? [[r.post.id, JSON.parse(r.post.payloadJson) as CeremonyCard[]] as const] : []));
   // Ceremonies written before 2026-11-24 stored their MVP as the author; every ceremony is the match's post.
   const authorOf = (post: typeof feedPosts.$inferSelect) => post.kind === 'ceremony' ? null : post.userId;
@@ -317,13 +329,13 @@ export async function listFeed(d: Deps, communities: readonly CommunityDto[], vi
     peopleByIds(d.db, playerIds),
   ]);
   const players = new Map(people.map(p => [p.id, p]));
-  return { posts: rows.map(({ post, date }) => {
+  return { posts: rows.map(({ post, date, title }) => {
     const author = authorOf(post);
     const player = author === null ? undefined : players.get(author);
     return {
       id: post.id, kind: post.kind, text: post.text, highlights: JSON.parse(post.highlightsJson) as string[],
       createdAt: post.createdAt, eventId: post.eventId, eventDate: date,
-      community: { id: post.communityId, title: titles.get(post.communityId) ?? '' },
+      community: { id: post.communityId, title },
       userId: author, teamColor: post.teamColor,
       player: player ? { userId: player.id, name: player.name, photoUrl: player.photoUrl } : null,
       ...(cards.has(post.id) ? { ceremony: cards.get(post.id)!.map((card): CeremonyCardDto => {
@@ -333,4 +345,66 @@ export async function listFeed(d: Deps, communities: readonly CommunityDto[], vi
       ...(reactions.get(`${post.eventId}:${post.slot}`) ?? noReactions()),
     };
   }) };
+}
+
+const visiblePostSql = sql`${events.status} <> 'cancelled'
+  AND NOT EXISTS (SELECT 1 FROM feed_hidden h WHERE h.event_id = ${feedPosts.eventId} AND h.slot = ${feedPosts.slot})`;
+const postOrder = sql`${feedPosts.createdAt} DESC, ${feedPosts.eventId} DESC, ${feedPosts.position}, ${feedPosts.id}`;
+
+/**
+ * Пост открытой команды, который можно показать постороннему: известно, кого он называет, и все названные — открытые
+ * профили без блокировок со смотрящим (сам смотрящий не мешает). Гость без профиля (0) закрывает пост.
+ */
+export const strangerPostSql = (viewerId: number) => sql`${openTeamSql('communities')} AND ${feedPosts.peopleJson} IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM json_each(${feedPosts.peopleJson}) person WHERE person.value <> ${viewerId} AND (person.value = 0
+    OR NOT EXISTS (SELECT 1 FROM users pu WHERE pu.id = person.value AND ${openProfileSql('pu')})
+    OR NOT ${notBlockedSql(viewerId, sql`person.value`)}))`;
+
+/** Latest posts of all the person's groups, newest first; inside one match the winner leads. */
+export async function listFeed(d: Deps, communities: readonly CommunityDto[], viewerId: number): Promise<FeedDto> {
+  if (!communities.length) return { posts: [] };
+  const ids = communities.map(c => c.id);
+  await feedSafely(() => backfillMatchFeed(d, ids));
+  await feedSafely(() => publishClosedVotes(d, ids));
+  const titles = new Map(communities.map(c => [c.id, c.title]));
+  const rows = await d.db.select({ post: feedPosts, date: events.date }).from(feedPosts)
+    .innerJoin(events, eq(events.id, feedPosts.eventId))
+    .where(and(inArray(feedPosts.communityId, ids), visiblePostSql))
+    .orderBy(postOrder).limit(FEED_PAGE);
+  return renderPosts(d, rows.map(r => ({ ...r, title: titles.get(r.post.communityId) ?? '' })), viewerId);
+}
+
+/**
+ * Вкладка «Подписки»: посты открытых команд, на которые подписан человек, и посты открытых команд о тех, на кого он
+ * подписан. Каждый пост проходит правило постороннего (`strangerPostSql`), даже если человек сам в этой группе.
+ */
+export async function listFollowingFeed(d: Deps, viewerId: number): Promise<FeedDto> {
+  const rows = await d.db.select({ post: feedPosts, date: events.date, title: communities.title }).from(feedPosts)
+    .innerJoin(events, eq(events.id, feedPosts.eventId))
+    .innerJoin(communities, eq(communities.id, feedPosts.communityId))
+    .where(and(visiblePostSql, strangerPostSql(viewerId), sql`(
+      EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${viewerId} AND f.target_kind = 'community' AND f.target_id = ${feedPosts.communityId})
+      OR EXISTS (SELECT 1 FROM json_each(${feedPosts.peopleJson}) person JOIN follows f
+        ON f.follower_id = ${viewerId} AND f.target_kind = 'user' AND f.target_id = person.value))`))
+    .orderBy(postOrder).limit(FEED_PAGE);
+  return renderPosts(d, rows, viewerId);
+}
+
+/** Посты одной команды на её странице: участнику — все, постороннему — по правилу `strangerPostSql`. */
+export async function teamPosts(d: Deps, communityId: number, viewerId: number, member: boolean, limit = 10): Promise<FeedDto> {
+  const rows = await d.db.select({ post: feedPosts, date: events.date, title: communities.title }).from(feedPosts)
+    .innerJoin(events, eq(events.id, feedPosts.eventId))
+    .innerJoin(communities, eq(communities.id, feedPosts.communityId))
+    .where(and(eq(feedPosts.communityId, communityId), visiblePostSql, member ? undefined : strangerPostSql(viewerId)))
+    .orderBy(postOrder).limit(limit);
+  return renderPosts(d, rows, viewerId);
+}
+
+/** Пост, который посторонний видит во вкладке «Подписки» или на странице команды. */
+async function strangerCanSee(d: Deps, postId: number, viewerId: number): Promise<boolean> {
+  const [row] = await d.db.select({ id: feedPosts.id }).from(feedPosts)
+    .innerJoin(events, eq(events.id, feedPosts.eventId))
+    .innerJoin(communities, eq(communities.id, feedPosts.communityId))
+    .where(and(eq(feedPosts.id, postId), visiblePostSql, strangerPostSql(viewerId)));
+  return !!row;
 }

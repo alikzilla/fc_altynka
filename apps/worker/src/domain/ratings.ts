@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { events, memberships, matchParticipants, matchReviews, reviewSubmissions, signups, skillAssessments, users, type EventRow, type UserRow } from '../db/schema';
 import type { Deps } from './events';
-import { peerUserIds } from './members';
+import { openTeamSql, profileAccess, profileMatchScope, profileOpen } from './visibility';
 import { getEvent } from './events';
 import { parseGameState } from './gameStore';
 import { usersById } from '../sync/parts';
@@ -64,34 +64,41 @@ export async function playerRatings(db: Db, userIds: number[], now: number, know
   }));
 }
 
-export async function playerProfile(db: Db, userId: number, viewerId: number, now: number): Promise<PlayerProfileDto | null> {
-  if (userId !== viewerId && !(await peerUserIds(db, viewerId)).includes(userId)) return null;
+/**
+ * Спортивный профиль глазами `viewerId`. Соигрок по группе видит матчи общих групп; при включённой соцсети и открытом
+ * профиле ещё и матчи открытых команд. Посторонний (только с соцсетью и открытым профилем) видит матчи открытых
+ * команд, без @username и травмы. Остальным — null, как будто игрока нет.
+ */
+export async function playerProfile(db: Db, userId: number, viewerId: number, now: number, social = false): Promise<PlayerProfileDto | null> {
+  const access = await profileAccess(db, viewerId, userId, social);
+  if (!access) return null;
   const player = (await playerRatings(db, [userId], now)).get(userId);
   if (!player) return null;
-  const shared = userId === viewerId ? sql`` : sql`AND c.active = 1 AND EXISTS (
-    SELECT 1 FROM memberships mine JOIN memberships theirs ON theirs.community_id=mine.community_id
-    WHERE mine.community_id=e.community_id AND mine.user_id=${viewerId} AND mine.active=1
-      AND theirs.user_id=${userId} AND theirs.active=1)`;
+  const openTeams = social && access !== 'self' && (access === 'stranger' || await profileOpen(db, userId));
+  const scope = profileMatchScope(userId, viewerId, openTeams);
   const rows = await db.all<Omit<PlayerProfileDto['history'][number], 'community'> & { communityId: number; communityTitle: string }>(sql`
     SELECT e.id AS eventId, e.date, e.place, e.protocol_version AS protocolVersion, c.id AS communityId, c.title AS communityTitle,
       CASE WHEN s.votes >= ${MIN_REVIEW_VOTES} THEN round(${matchScoreSql('s')}, 1) ELSE NULL END AS score
     FROM match_participants p JOIN match_reviews r ON r.event_id = p.event_id
     JOIN events e ON e.id = p.event_id JOIN communities c ON c.id = e.community_id
     LEFT JOIN match_scores s ON s.event_id = p.event_id AND s.user_id = p.user_id
-    WHERE p.user_id = ${userId} AND e.status <> 'cancelled' AND r.closes_at <= ${now} ${shared}
+    WHERE p.user_id = ${userId} AND e.status <> 'cancelled' AND r.closes_at <= ${now} ${scope}
     GROUP BY e.id ORDER BY r.completed_at DESC, e.id DESC LIMIT 20`);
   const history = rows.map(({ communityId, communityTitle, ...h }) => ({ ...h, community: { id: communityId, title: communityTitle } }));
+  const sharedGroup = sql`EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=m.community_id AND mine.user_id=${viewerId} AND mine.active=1)`;
   const [games, details, roles] = await Promise.all([
-    playerGameStatistics(db, userId, viewerId, now),
+    playerGameStatistics(db, userId, viewerId, now, openTeams),
     db.select({ username: users.username, pinnedAchievement: users.pinnedAchievement }).from(users).where(eq(users.id,userId)),
-    db.all<{communityId:number;role:'organizer'|'player';telegramAdmin:number;injured:number;reigningMvp:number}>(sql`
-      SELECT m.community_id AS communityId,m.role,m.telegram_admin AS telegramAdmin,m.injured,m.reigning_mvp AS reigningMvp FROM memberships m JOIN communities c ON c.id=m.community_id
-      WHERE m.user_id=${userId} AND m.active=1 AND c.active=1 ${userId===viewerId?sql``:sql`AND EXISTS (
-        SELECT 1 FROM memberships mine WHERE mine.community_id=m.community_id AND mine.user_id=${viewerId} AND mine.active=1)`}`),
+    db.all<{communityId:number;role:'organizer'|'player';telegramAdmin:number;injured:number;reigningMvp:number;shared:number}>(sql`
+      SELECT m.community_id AS communityId,m.role,m.telegram_admin AS telegramAdmin,m.injured,m.reigning_mvp AS reigningMvp,
+        ${userId===viewerId?sql`1`:sharedGroup} AS shared
+      FROM memberships m JOIN communities c ON c.id=m.community_id
+      WHERE m.user_id=${userId} AND m.active=1 AND c.active=1 ${userId===viewerId?sql``:openTeams?sql`AND (${sharedGroup} OR ${openTeamSql('c')})`:sql`AND ${sharedGroup}`}`),
   ]);
   const role = roles.some(r=>r.telegramAdmin) ? 'admin' : roles.some(r=>r.role==='organizer') ? 'organizer' : 'player';
-  // Корона, как и травма, видна, если она есть хотя бы в одной из групп, которые видит смотрящий.
-  return { ...player, history, ...games, telegramUsername: details[0]?.username??null, pinnedAchievement: details[0]?.pinnedAchievement??null, role, injured: roles.some(r=>r.injured),
+  // Корона видна, если она есть хотя бы в одной из групп, которые видит смотрящий; травма — только в общих группах.
+  return { ...player, history, ...games, telegramUsername: access === 'stranger' ? null : details[0]?.username??null,
+    pinnedAchievement: details[0]?.pinnedAchievement??null, role, injured: roles.some(r=>r.shared && r.injured),
     reigningMvp: roles.some(r=>r.reigningMvp) };
 }
 

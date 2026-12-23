@@ -13,6 +13,7 @@ import { miniAppLink } from '../telegram/links';
 import type { BotDeps } from './bot';
 import { appKeyboard, helpText, joinAnswer, leaveAnswer, menuRow, NEWS_URL, organizerCommands, playerCommands, settingsKeyboard, settingsText } from './presentation';
 import { activeEventFilter } from '../domain/eventPhase';
+import { resolveReport, restoreReport } from '../domain/safety';
 
 const money = (amount: number) => `${amount.toLocaleString('ru-RU').replace(/\s/g, ' ')} ₸`;
 const actions = ['start', 'matches', 'payments', 'settings', 'newmatch', 'help'] as const;
@@ -201,6 +202,24 @@ export function registerPrivateCommands(bot: Bot, env: Env, deps: BotDeps): void
     await deps.db.update(users).set({ notificationsEnabled: enabled }).where(eq(users.id, user.id));
     await ctx.answerCallbackQuery({ text: enabled ? 'Уведомления включены' : 'Уведомления выключены' });
     await redraw(ctx, { text: settingsText(enabled, true), keyboard: settingsKeyboard(env, enabled) });
+  });
+  // Жалобы соцсети: решает только администратор приложения (ADMIN_TG_ID), кнопки приходят ему в личку (domain/safety.ts).
+  privateChat.callbackQuery(/^rep:([1-9]\d*):([hdu])$/, async ctx => {
+    if (String(ctx.from.id) !== env.ADMIN_TG_ID) return void await ctx.answerCallbackQuery({ text: 'Решать жалобы может только администратор' });
+    const admin = await upsertTgUser(deps.db, ctx.from, deps.now());
+    const d = { db: deps.db, now: deps.now(), sync: deps.sync };
+    const id = Number(ctx.match[1]);
+    const action = ctx.match[2];
+    const report = action === 'u' ? await restoreReport(d, id) : await resolveReport(d, id, action === 'h' ? 'hide' : 'dismiss', admin.id);
+    if (!report) return void await ctx.answerCallbackQuery({ text: 'Жалоба не найдена' });
+    const verdict = action === 'h' ? 'Скрыто' : action === 'd' ? 'Отклонено' : 'Возвращено';
+    await ctx.answerCallbackQuery({ text: verdict });
+    const html = (ctx.callbackQuery.message && 'text' in ctx.callbackQuery.message ? escapeHtml(ctx.callbackQuery.message.text ?? '') : `Жалоба №${id}`)
+      .replace(/\n\n(Скрыто|Отклонено|Возвращено)$/, '');
+    try {
+      await ctx.editMessageText(`${html}\n\n<b>${verdict}</b>`, { parse_mode: 'HTML', reply_markup: action === 'h'
+        ? { inline_keyboard: [[{ text: 'Вернуть', callback_data: `rep:${id}:u` }]] } : { inline_keyboard: [] } });
+    } catch (e) { if (!(e instanceof GrammyError && /message is not modified/i.test(e.description))) throw e; }
   });
   privateChat.on('message:entities:bot_command', ctx => ctx.reply(`Такой команды нет.\n\n${helpText}`, { parse_mode: 'HTML', reply_markup: appKeyboard(env, 'Открыть команды', 'matches') }));
   // Обычное сообщение без команды: вместо молчания показываем меню.

@@ -4,6 +4,7 @@ import type { MatchReviewSummaryDto, PlayerRatingDto, PlayerSummaryDto } from '.
 import type { GameProtocolDto } from './games';
 import type { TeamColor } from './teams';
 import type { AchievementId } from './achievements';
+import type { MySocialDto } from './social';
 
 export type Role = 'admin' | 'organizer' | 'player';
 export type EventStatus = 'collecting' | 'scheduled' | 'playing' | 'billing' | 'closed' | 'cancelled';
@@ -37,6 +38,8 @@ export interface MeDto {
   communities: MyCommunityDto[];
   /** Матчи чужих групп, куда человек пришёл по приглашению: предстоящие и за последние 14 дней. */
   guestMatches?: GuestMatchDto[];
+  /** Настройки соцсети; нет поля — соцсеть выключена (`PUBLIC_PROFILES_ENABLED`). */
+  social?: MySocialDto;
   telegram?: {
     firstName: string;
     lastName: string | null;

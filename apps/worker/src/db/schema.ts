@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, APP_THEMES } from '@altynka/core';
+import { ACHIEVEMENT_IDS, APP_THEMES, FOLLOW_KINDS, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -13,6 +13,10 @@ export const communities = sqliteTable('communities', {
   joinLink: text('join_link'),
   /** Есть ли у бота право «Добавлять участников» (обновляют /bind и my_chat_member). */
   canInvite: integer('can_invite', { mode: 'boolean' }).notNull().default(false),
+  /** Открытая команда: видна в поиске и по ссылке постороннему. Меняет только администратор Telegram-группы. */
+  public: integer('public', { mode: 'boolean' }).notNull().default(false),
+  /** Скрыта модерацией по жалобе: для посторонних закрыта, даже если `public`. */
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const users = sqliteTable('users', {
@@ -37,6 +41,10 @@ export const users = sqliteTable('users', {
   createdAt: integer('created_at').notNull(),
   /** Человек удалил свои данные: профиль обезличен, `tg_id = -id`, повторный вход создаёт новый профиль. */
   deletedAt: integer('deleted_at'),
+  /** Кто видит профиль: только общие группы или все. */
+  profileVisibility: text('profile_visibility', { enum: PROFILE_VISIBILITIES }).notNull().default('groups'),
+  /** Скрыт модерацией по жалобе: для посторонних закрыт, даже если `profile_visibility = 'public'`. */
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const memberships = sqliteTable(
@@ -275,6 +283,8 @@ export const feedPosts = sqliteTable('feed_posts', {
   createdAt: integer('created_at').notNull(),
   /** Карточки поста «Церемония» (`CeremonyCard[]`); у остальных постов null. */
   payloadJson: text('payload_json'),
+  /** Кого называет пост: JSON-массив id людей, 0 — гость без профиля; null — пост старше миграции 0031. */
+  peopleJson: text('people_json'),
 }, t => [uniqueIndex('feed_posts_event_slot').on(t.eventId, t.slot), index('feed_posts_community_time').on(t.communityId, t.createdAt)]);
 
 export const feedReactions = sqliteTable('feed_reactions', {
@@ -332,3 +342,37 @@ export const opsState = sqliteTable('ops_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/** Подписка на игрока (`user`) или команду (`community`). */
+export const follows = sqliteTable('follows', {
+  followerId: integer('follower_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: FOLLOW_KINDS }).notNull(),
+  targetId: integer('target_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.followerId, t.targetKind, t.targetId] }), index('follows_target').on(t.targetKind, t.targetId)]);
+
+/** Блокировка: заблокированный не видит открытый профиль заблокировавшего вне общих групп. */
+export const blocks = sqliteTable('blocks', {
+  blockerId: integer('blocker_id').notNull().references(() => users.id),
+  blockedId: integer('blocked_id').notNull().references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index('blocks_blocked').on(t.blockedId)]);
+
+/** Жалоба администратору приложения. Для поста `target_id` — матч, `target_slot` — слот поста. */
+export const reports = sqliteTable('reports', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  reporterId: integer('reporter_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: REPORT_TARGETS }).notNull(),
+  targetId: integer('target_id').notNull(),
+  targetSlot: text('target_slot').notNull().default(''),
+  reason: text('reason', { enum: REPORT_REASONS }).notNull(),
+  comment: text('comment'),
+  status: text('status', { enum: ['open', 'hidden', 'dismissed'] }).notNull().default('open'),
+  createdAt: integer('created_at').notNull(),
+  resolvedAt: integer('resolved_at'),
+}, t => [
+  uniqueIndex('reports_open').on(t.reporterId, t.targetKind, t.targetId, t.targetSlot).where(sql`status = 'open'`),
+  index('reports_reporter_time').on(t.reporterId, t.createdAt),
+  index('reports_target').on(t.targetKind, t.targetId, t.targetSlot),
+]);
+export type ReportRow = typeof reports.$inferSelect;

@@ -1,4 +1,4 @@
-import { MVP_PLACES, SKILLS, type ChemistryDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, SKILLS, type ChemistryDto, type LeaderboardDto, type PlayerProfileDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -11,6 +11,8 @@ import { closeReview, finishMatch, matchReview, playerProfile, playerRatings, su
 import { leaderboard } from '../domain/leaderboard';
 import { chemistry } from '../domain/chemistry';
 import { body, idParam } from './validate';
+import { playerSocial } from '../domain/social';
+import { profileAccess, socialEnabled } from '../domain/visibility';
 
 export const ratingsApi = new Hono<AppEnv>();
 const score = z.number().int().min(1).max(10);
@@ -61,8 +63,13 @@ ratingsApi.get('/statistics/chemistry', async c => {
 });
 ratingsApi.get('/players/:userId', async c => {
   const userId = idParam(c.req.param('userId'));
-  const profile = userId === null ? null : await playerProfile(c.get('deps').db, userId, c.get('user').id, c.get('deps').now);
-  return profile ? c.json(profile) : c.json({ error: 'not_found' }, 404);
+  const { db, now } = c.get('deps');
+  const viewerId = c.get('user').id;
+  const social = socialEnabled(c.env);
+  const profile = userId === null ? null : await playerProfile(db, userId, viewerId, now, social);
+  if (!profile || userId === null) return c.json({ error: 'not_found' }, 404);
+  const access = social && userId !== viewerId ? await profileAccess(db, viewerId, userId, social) : null;
+  return c.json<PlayerProfileDto>(access ? { ...profile, social: await playerSocial(db, viewerId, userId, access) } : profile);
 });
 
 ratingsApi.post('/events/:id/finish', requireRole('organizer'), body(z.object({ participantSignupIds: z.array(z.number().int().positive()).min(1).max(100) }).strict()), async c => {

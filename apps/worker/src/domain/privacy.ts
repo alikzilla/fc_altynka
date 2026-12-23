@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-  availabilityDays, bills, events, feedHidden, feedPosts, feedReactions, joinRequests, matchParticipants, matchReviews, memberships, signups,
-  skillAssessments, users,
+  availabilityDays, bills, blocks, events, feedHidden, feedPosts, feedReactions, follows, joinRequests, matchParticipants, matchReviews, memberships, signups,
+  reports, skillAssessments, users,
 } from '../db/schema';
 import { leaveEvent, type Deps } from './events';
 import { withdrawInvites } from './invites';
@@ -79,9 +79,13 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     d.db.update(users).set({
       tgId: -userId, firstName: DELETED_NAME, displayName: DELETED_NAME, lastName: null, username: null, kaspiPhone: null, photoUrl: null,
       playingPosition: null, dominantFoot: null, pinnedAchievement: null, profileCompletedAt: null, availabilityAskedOn: null,
-      notificationsEnabled: false, pmAvailable: false, theme: 'dark', deletedAt: d.now,
+      notificationsEnabled: false, pmAvailable: false, theme: 'dark', profileVisibility: 'groups', deletedAt: d.now,
     }).where(eq(users.id, userId)),
     d.db.delete(skillAssessments).where(eq(skillAssessments.userId, userId)),
+    // Соцсеть: подписки и блокировки в обе стороны, свои жалобы и жалобы на профиль.
+    d.db.delete(follows).where(or(eq(follows.followerId, userId), and(eq(follows.targetKind, 'user'), eq(follows.targetId, userId)))),
+    d.db.delete(blocks).where(or(eq(blocks.blockerId, userId), eq(blocks.blockedId, userId))),
+    d.db.delete(reports).where(or(eq(reports.reporterId, userId), and(eq(reports.targetKind, 'user'), eq(reports.targetId, userId)))),
     d.db.delete(availabilityDays).where(eq(availabilityDays.userId, userId)),
     d.db.delete(feedReactions).where(eq(feedReactions.userId, userId)),
     ...own.length ? [d.db.delete(feedReactions).where(or(...ownKey(feedReactions))), d.db.delete(feedHidden).where(or(...ownKey(feedHidden)))] : [],

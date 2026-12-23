@@ -22,6 +22,7 @@ import { clientErrorsApi } from './clientErrors';
 import { feedbackApi } from './feedback';
 import { invitesApi } from './invites';
 import { joinRequestsApi } from './joinRequests';
+import { socialApi } from './social';
 import { joinRequestCommunity } from '../domain/joinRequests';
 import { venueCommunity } from '../domain/venues';
 import { isMatchGuest } from '../domain/guests';
@@ -133,3 +134,4 @@ api.route('/', feedbackApi);
 // Открывший ссылку-приглашение ещё не в группе: маршруты по токену не требуют членства.
 api.route('/', invitesApi);
 api.route('/', joinRequestsApi);
+api.route('/', socialApi);
