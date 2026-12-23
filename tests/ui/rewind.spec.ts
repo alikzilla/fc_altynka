@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
+import { rewindOverlaps } from './rewind-overlap';
 
 const person = (userId: number, displayName: string) => ({ userId, displayName, photoUrl: null });
 const LONG = 'Константинопольский-Задунайский';
@@ -57,6 +58,8 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light']] as const) test(`the
     if (shots) await page.screenshot({ path: `${shots}/${width}-${theme}-${String(i).padStart(2, '0')}.png` });
     // Ничего не уходит за край экрана ни по горизонтали, ни под кнопки внизу.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Ничего не накладывается: строки текста, кнопки, картинка, столбики колеса месяцев.
+    expect.soft(await rewindOverlaps(page), titles.at(-1)).toEqual([]);
     const next = page.getByRole('button', { name: 'Следующая карточка' });
     if (!await next.count()) break;
     await next.click();
@@ -99,4 +102,50 @@ test('a year without recorded games still has an intro and an ending', async ({ 
   await expect(page.locator('[aria-roledescription="карточка"]')).toHaveAttribute('aria-label', '3 из 3');
   await page.getByRole('button', { name: 'Закрыть итоги' }).click();
   await expect(page).toHaveURL('/profile');
+});
+
+/** Крайние данные: огромные числа, длинные имена и названия везде. */
+const LONG_GROUP = 'Футбольный клуб ветеранов микрорайона Самал-2 по воскресеньям';
+const extreme = { ...rewindFixture, meetings: 365, games: 9999, goals: 1234, assists: 999, wins: 9999, draws: 999, losses: 999, winPercentage: 100, hatTricks: 99,
+  months: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], busiestMonth: 0,
+  favoriteVenue: { name: 'Крытый манеж спортивного комплекса «Центральный» на проспекте Абая', meetings: 300 },
+  bestMeeting: { ...rewindFixture.bestMeeting, place: 'Крытый манеж спортивного комплекса «Центральный» на проспекте Абая', goals: 99, assists: 99, games: 99, wins: 99 },
+  unbeatenRun: 999, bestScore: { eventId: 3, date: '2026-11-27', score: 10 }, averageScore: 9.9,
+  awards: { mvp: 99, forward: 99, midfielder: 99, defender: 99, goalkeeper: 99 },
+  teammates: [2, 3, 4].map(id => ({ person: person(id, `${LONG} ${id}`), games: 9999, wins: 9999 })),
+  assistedBy: { person: person(2, LONG), goals: 999 }, assistedTo: { person: person(3, LONG), goals: 999 },
+  rival: { person: person(5, LONG), games: 999, wins: 333, draws: 333, losses: 333 },
+  goalsPlace: 999, peers: 999, archetype: 'ironman',
+  achievements: ['Бомбардир', 'Железный человек', 'Душа компании', 'Снайпер'].map((title, i) => ({ id: `a${i}`, title, tier: 'legend', levels: 99 })),
+  groups: [1, 2, 3].map(id => ({ community: { id, title: LONG_GROUP }, meetings: 365, goals: 9999, topScorer: { person: person(id, LONG), goals: 999 } })) };
+
+for (const [width, height] of [[320, 568], [390, 700]] as const) test(`nothing overlaps with huge numbers and long names at ${width}×${height}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width, height });
+  await mockApi(page, extreme);
+  await page.goto('/rewind/2026');
+  const card = page.locator('[aria-roledescription="карточка"]');
+  for (let i = 0; ; i++) {
+    await expect(card).toHaveAttribute('aria-label', new RegExp(`^${i + 1} из `));
+    expect.soft(await rewindOverlaps(page), `карточка ${i + 1}`).toEqual([]);
+    if (shots) await page.screenshot({ path: `${shots}/extreme-${width}-${String(i).padStart(2, '0')}.png` });
+    const next = page.getByRole('button', { name: 'Следующая карточка' });
+    if (!await next.count()) break;
+    await next.click();
+  }
+});
+
+test('the month wheel keeps bars off the labels whichever month is the busiest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (let month = 0; month < 12; month++) {
+    const months = Array.from({ length: 12 }, (_, i) => i === month ? 9 : (i * 7) % 5);
+    await page.unrouteAll();
+    await mockApi(page, { ...rewindFixture, months, busiestMonth: month });
+    await page.goto('/rewind/2026');
+    await page.getByRole('button', { name: 'Следующая карточка' }).click();
+    await page.getByRole('button', { name: 'Следующая карточка' }).click();
+    await expect(page.getByRole('img', { name: /Встречи по месяцам/ })).toBeVisible();
+    expect.soft(await rewindOverlaps(page), `самый футбольный месяц №${month + 1}`).toEqual([]);
+  }
 });

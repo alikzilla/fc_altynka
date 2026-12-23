@@ -32,6 +32,8 @@ type SlideInput = Omit<Slide, 'colors'>;
 const NBSP = '\u00a0';
 const n = (value: number, one: string, few: string, many: string) => `${value}${NBSP}${plural(value, one, few, many)}`;
 const score = (value: number) => value.toFixed(1).replace('.', ',');
+/** Длина числа в плитке: по ней CSS уменьшает шрифт, чтобы число влезло целиком. */
+const fit = (value: string | number) => ({ ['--len' as string]: String(value).length });
 const dayMonth = (date: string) => formatDateRu(date).split(', ')[1] ?? date;
 
 /** Карточки года: пустые пропускаются, поэтому у новичка история короче, но не пустая. */
@@ -81,15 +83,16 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
         <h2 className="rewind-title">{formatDateRu(b.date)}</h2>
         {b.place && <p className="rewind-line"><Icon name="pin" /> {b.place}</p>}
         <div className="rewind-stats">
-          <span><b>{b.goals}</b>{plural(b.goals, 'гол', 'гола', 'голов')}</span>
-          {r.assistsTracked && <span><b>{b.assists}</b>{plural(b.assists, 'пас', 'паса', 'пасов')}</span>}
-          <span><b>{b.wins}/{b.games}</b>побед</span>
+          <span><b style={fit(b.goals)}>{b.goals}</b>{plural(b.goals, 'гол', 'гола', 'голов')}</span>
+          {r.assistsTracked && <span><b style={fit(b.assists)}>{b.assists}</b>{plural(b.assists, 'пас', 'паса', 'пасов')}</span>}
+          <span><b style={fit(`${b.wins}/${b.games}`)}>{b.wins}/{b.games}</b>побед</span>
         </div>
       </> });
     }
+    const record = Math.max(r.wins, r.draws, r.losses);
     add({ key: 'wins', tone: 'blue', kicker: 'Результаты', art: 'trophy', body: <>
       <div className="rewind-record" aria-label={`${n(r.wins, 'победа', 'победы', 'побед')}, ${n(r.draws, 'ничья', 'ничьи', 'ничьих')}, ${n(r.losses, 'поражение', 'поражения', 'поражений')}`}>
-        <span><b><CountUp value={r.wins} /></b>В</span><span><b><CountUp value={r.draws} /></b>Н</span><span><b><CountUp value={r.losses} /></b>П</span>
+        <span><b style={fit(record)}><CountUp value={r.wins} /></b>В</span><span><b style={fit(record)}><CountUp value={r.draws} /></b>Н</span><span><b style={fit(record)}><CountUp value={r.losses} /></b>П</span>
       </div>
       {r.winPercentage !== null && <h2 className="rewind-title">{r.winPercentage}% коротких игр — победы</h2>}
       {r.unbeatenRun > 1 && <p className="rewind-pill">Лучшая серия без поражений — {n(r.unbeatenRun, 'игра', 'игры', 'игр')} подряд</p>}
@@ -151,8 +154,8 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
   add({ key: 'summary', tone: 'black', kicker: `Итоги ${r.year}`, art: 'strike', body: <>
     <h2 className="rewind-title">{name}</h2>
     <div className="rewind-summary">
-      <span><b>{r.meetings}</b>{plural(r.meetings, 'встреча', 'встречи', 'встреч')}</span>
-      <span><b>{r.goals}</b>{plural(r.goals, 'гол', 'гола', 'голов')}</span>
+      <span><b style={fit(r.meetings)}>{r.meetings}</b>{plural(r.meetings, 'встреча', 'встречи', 'встреч')}</span>
+      <span><b style={fit(r.goals)}>{r.goals}</b>{plural(r.goals, 'гол', 'гола', 'голов')}</span>
       <span><b>{r.assistsTracked ? r.assists : '—'}</b>{plural(r.assists, 'пас', 'паса', 'пасов')}</span>
       <span><b>{r.winPercentage === null ? '—' : `${r.winPercentage}%`}</b>побед</span>
     </div>

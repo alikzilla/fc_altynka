@@ -69,9 +69,10 @@ export function MonthWheel({ months, busiest, colors }: { months: number[]; busi
     <circle cx={c} cy={c} r={118} fill="var(--bg)" />
     <circle cx={c} cy={c} r={118} fill="none" stroke="var(--ink)" strokeWidth={3} />
     {months.map((count, i) => {
-      const [x0, y0] = at(i, 92);
-      const [x1, y1] = at(i, 92 - Math.max(4, (count / max) * 56));
-      const [tx, ty, rot] = at(i, 105);
+      // Столбик с круглым концом заканчивается на радиусе 84, подпись начинается от 99: между ними зазор.
+      const [x0, y0] = at(i, 77);
+      const [x1, y1] = at(i, 77 - Math.max(2, (count / max) * 34));
+      const [tx, ty, rot] = at(i, 107);
       const on = i === busiest;
       return <g key={i} className={`wheel-month${on ? ' on' : ''}`} style={{ ['--k' as string]: i }}>
         <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={on ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 35%, transparent)'} strokeWidth={on ? 14 : 10} strokeLinecap="round" />
