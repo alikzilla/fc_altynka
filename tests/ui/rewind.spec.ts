@@ -150,12 +150,13 @@ test('the month wheel keeps bars off the labels whichever month is the busiest',
   }
 });
 
-test('the recap stays hidden without me.rewind; the app owner publishes it after a confirmation', async ({ page }) => {
+test('the recap stays hidden without me.rewind; the app owner publishes it from a separate profile item', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await mockApi(page, rewindFixture, 'dark', null);
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Настройка профиля' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Рекап 2026/ })).toHaveCount(0);
 
   await page.unrouteAll();
   await mockApi(page, rewindFixture, 'dark', { year: 2026, published: false, canPublish: true });
@@ -164,17 +165,24 @@ test('the recap stays hidden without me.rewind; the app owner publishes it after
     if (r.request().method() === 'POST') { posts.push(r.request().postDataJSON()); return r.fulfill({ json: { year: 2026, publishedAt: 1, recipients: 23, sent: 10, done: false } }); }
     return r.fulfill({ json: { year: 2026, publishedAt: null, recipients: 23, sent: 0, done: false } });
   });
+  // На главной и под баннером кнопки нет: её не нажать случайно.
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toBeVisible();
-  const panel = page.getByRole('region', { name: 'Публикация итогов года' });
-  await expect(panel).toContainText('Итоги 2026 пока видишь только ты.');
-  await expect(panel).toContainText('бот напишет 23 игрокам');
+  await expect(page.getByRole('button', { name: 'Опубликовать рекап' })).toHaveCount(0);
+  await page.goto('/profile');
+  await expect(page.getByRole('button', { name: 'Опубликовать рекап' })).toHaveCount(0);
+  await page.getByRole('link', { name: /Рекап 2026/ }).click();
+  await expect(page).toHaveURL('/profile/settings/rewind');
+  const sheet = page.getByRole('dialog', { name: 'Рекап 2026' });
+  await expect(sheet).toContainText('Итоги 2026 пока видишь только ты.');
+  await expect(sheet).toContainText('бот напишет 23 игрокам');
   await axe(page);
-  await panel.getByRole('button', { name: 'Опубликовать рекап' }).click();
+  await sheet.getByRole('button', { name: 'Опубликовать рекап' }).click();
   expect(posts).toEqual([]);
-  await panel.getByRole('button', { name: 'Отправить 23 игрокам?' }).click();
+  await sheet.getByRole('button', { name: 'Отправить 23 игрокам?' }).click();
   await expect(page.getByText('Рекап опубликован. Бот пишет 23 игрокам')).toBeVisible();
   expect(posts).toEqual([{ confirm: 'publish' }]);
-  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL('/profile');
+  await expect(page.getByRole('link', { name: /Рекап 2026/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toBeVisible();
 });

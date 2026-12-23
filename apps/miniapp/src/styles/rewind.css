@@ -14,7 +14,7 @@
 .rewind-banner > svg { color: #0b0b0f; }
 .rewind-banner:active { transform: scale(.98); }
 /* Видит только владелец приложения, пока итоги не опубликованы. */
-.rewind-publish { display: flex; flex-direction: column; gap: 12px; }
+.rewind-publish { display: flex; flex-direction: column; gap: 10px; }
 .rewind-publish p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--hint); overflow-wrap: anywhere; }
 .rewind-publish p b { color: var(--text); }
 
