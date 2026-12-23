@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
+import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, MATCH_REQUEST_STATUSES, WANTED_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -17,6 +17,8 @@ export const communities = sqliteTable('communities', {
   public: integer('public', { mode: 'boolean' }).notNull().default(false),
   /** Скрыта модерацией по жалобе: для посторонних закрыта, даже если `public`. */
   moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+  /** Город команды для поиска (`CITIES`); null — не указан. */
+  city: text('city'),
 });
 
 export const users = sqliteTable('users', {
@@ -45,6 +47,8 @@ export const users = sqliteTable('users', {
   profileVisibility: text('profile_visibility', { enum: PROFILE_VISIBILITIES }).notNull().default('groups'),
   /** Скрыт модерацией по жалобе: для посторонних закрыт, даже если `profile_visibility = 'public'`. */
   moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+  /** Город игрока для поиска (`CITIES`). */
+  city: text('city'),
 });
 
 export const memberships = sqliteTable(
@@ -101,6 +105,8 @@ export const events = sqliteTable('events', {
   teamsMessageId: integer('teams_message_id'),
   createdBy: integer('created_by').notNull().references(() => users.id),
   createdAt: integer('created_at').notNull(),
+  /** Открытый матч: сколько мест отдано посторонним; null — матч не в поиске. */
+  openSpots: integer('open_spots'),
 }, t => [index('events_game_review_recovery').on(t.reviewSyncPending,t.completedAt)]);
 
 export const signups = sqliteTable(
@@ -431,7 +437,7 @@ export const activity = sqliteTable('activity', {
   userId: integer('user_id').notNull().references(() => users.id),
   kind: text('kind', { enum: ACTIVITY_KINDS }).notNull(),
   actorUserId: integer('actor_user_id').references(() => users.id),
-  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user'] }).notNull(),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user', 'event'] }).notNull(),
   targetId: integer('target_id').notNull(),
   preview: text('preview').notNull().default(''),
   createdAt: integer('created_at').notNull(),
@@ -446,3 +452,36 @@ export const commentNotices = sqliteTable('comment_notices', {
   lastSentAt: integer('last_sent_at').notNull().default(0),
   pending: integer('pending').notNull().default(0),
 }, t => [primaryKey({ columns: [t.userId, t.targetKind, t.targetId] })]);
+
+/** Заявка постороннего на открытый матч (openspec/changes/find-games). */
+export const matchRequests = sqliteTable('match_requests', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  eventId: integer('event_id').notNull().references(() => events.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  status: text('status', { enum: MATCH_REQUEST_STATUSES }).notNull().default('pending'),
+  createdAt: integer('created_at').notNull(),
+  decidedBy: integer('decided_by').references(() => users.id),
+  decidedAt: integer('decided_at'),
+}, t => [uniqueIndex('match_requests_event_user').on(t.eventId, t.userId), index('match_requests_user_time').on(t.userId, t.createdAt)]);
+export type MatchRequestRow = typeof matchRequests.$inferSelect;
+
+/** Объявление «Ищу команду» / «Ищем игрока». */
+export const wantedAds = sqliteTable('wanted_ads', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind', { enum: WANTED_KINDS }).notNull(),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  communityId: integer('community_id').references(() => communities.id),
+  city: text('city').notNull(),
+  position: text('position', { enum: ['goalkeeper', 'defender', 'midfielder', 'forward', 'universal'] }),
+  text: text('text').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  closedAt: integer('closed_at'),
+}, t => [index('wanted_ads_city_time').on(t.city, t.expiresAt), index('wanted_ads_author').on(t.authorUserId)]);
+export type WantedAdRow = typeof wantedAds.$inferSelect;
+
+export const wantedResponses = sqliteTable('wanted_responses', {
+  adId: integer('ad_id').notNull().references(() => wantedAds.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.adId, t.userId] })]);

@@ -18,3 +18,5 @@ export * from './goalRuns';
 export * from './chemistry';
 export * from './social';
 export * from './posts';
+export * from './find';
+export * from './find-rating';

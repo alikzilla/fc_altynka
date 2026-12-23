@@ -218,6 +218,13 @@
       "when": 1796080000000,
       "tag": "0032_user_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796081000000,
+      "tag": "0033_find_games",
+      "breakpoints": true
     }
   ]
 }

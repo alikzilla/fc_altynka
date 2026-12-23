@@ -17,7 +17,7 @@ export interface ActivityInput {
   kind: ActivityKind;
   actorUserId: number;
   /** `user_post` — id поста; `feed` — id комментария к посту о матче (строки ленты переписываются); `user` — профиль. */
-  targetKind: 'user_post' | 'feed' | 'user';
+  targetKind: 'user_post' | 'feed' | 'user' | 'event';
   targetId: number;
   preview?: string;
 }
@@ -39,7 +39,7 @@ export async function forgetFollowActivity(db: Db, userId: number, actorUserId: 
   await db.delete(activity).where(and(eq(activity.userId, userId), eq(activity.kind, 'follow'), eq(activity.actorUserId, actorUserId)));
 }
 
-type Row = { id: number; kind: ActivityKind; actorId: number | null; name: string | null; photo: string | null; targetKind: 'user_post' | 'feed' | 'user';
+type Row = { id: number; kind: ActivityKind; actorId: number | null; name: string | null; photo: string | null; targetKind: 'user_post' | 'feed' | 'user' | 'event';
   targetId: number; preview: string; createdAt: number; readAt: number | null; feedId: number | null };
 
 /** Последние события человека; заблокированные им и заблокировавшие его не видны. */

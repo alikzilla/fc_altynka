@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import type { Env } from '../env';
+import { reachedOut } from './find';
 
 /**
  * Кто что видит в соцсети (openspec/changes/public-profiles-follows). Всё решается здесь, чтобы профиль, страница
@@ -64,7 +65,9 @@ export async function profileAccess(db: Db, viewerId: number, userId: number, so
   if (viewerId === userId) return 'self';
   if (await sharesGroup(db, viewerId, userId)) return 'peer';
   if (!social) return null;
-  return await profileOpen(db, userId) && !(await blockedEitherWay(db, viewerId, userId)) ? 'stranger' : null;
+  if (await blockedEitherWay(db, viewerId, userId)) return null;
+  // Откликнулся на объявление или подал заявку на матч — автор и организаторы видят его профиль (find-games).
+  return await profileOpen(db, userId) || await reachedOut(db, viewerId, userId) ? 'stranger' : null;
 }
 
 export type TeamAccess = 'member' | 'stranger';

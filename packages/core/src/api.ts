@@ -42,6 +42,8 @@ export interface MeDto {
   social?: MySocialDto;
   /** Свои посты включены (`USER_POSTS_ENABLED`): непрочитанное в «Активности»; нет поля — постов нет. */
   posts?: { unreadActivity: number };
+  /** Поиск игры (соцсеть включена): мой город и команды, где я организатор, с их городом. */
+  find?: { city: import('./find').City | null; teams: { id: number; title: string; city: import('./find').City | null }[] };
   telegram?: {
     firstName: string;
     lastName: string | null;

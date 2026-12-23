@@ -6,6 +6,7 @@ import {
 import { leaveEvent, type Deps } from './events';
 import { withdrawInvites } from './invites';
 import { forgetAuthor } from './posts';
+import { forgetFind } from './find';
 
 /** Имя вместо удалённого человека везде, где он остаётся в истории. */
 export const DELETED_NAME = 'Удалённый игрок';
@@ -80,7 +81,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     d.db.update(users).set({
       tgId: -userId, firstName: DELETED_NAME, displayName: DELETED_NAME, lastName: null, username: null, kaspiPhone: null, photoUrl: null,
       playingPosition: null, dominantFoot: null, pinnedAchievement: null, profileCompletedAt: null, availabilityAskedOn: null,
-      notificationsEnabled: false, pmAvailable: false, theme: 'dark', profileVisibility: 'groups', deletedAt: d.now,
+      notificationsEnabled: false, pmAvailable: false, theme: 'dark', profileVisibility: 'groups', city: null, deletedAt: d.now,
     }).where(eq(users.id, userId)),
     d.db.delete(skillAssessments).where(eq(skillAssessments.userId, userId)),
     // Соцсеть: подписки и блокировки в обе стороны, свои жалобы и жалобы на профиль.
@@ -108,6 +109,8 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
   // Свой контент: посты от себя и их фото пропадают, посты от команды остаются у команды без автора; комментарии
   // становятся «Комментарий удалён» без автора; реакции, «Активность» о человеке и его действиях стираются.
   await forgetAuthor(d.db, userId, d.now);
+  // Поиск: объявления закрываются без текста, отклики и заявки на матчи стираются.
+  await forgetFind(d.db, userId, d.now);
   await d.db.run(sql`UPDATE comments SET text = '', deleted_at = coalesce(deleted_at, ${d.now}), author_user_id = NULL WHERE author_user_id = ${userId}`);
   await d.db.run(sql`DELETE FROM activity WHERE user_id = ${userId} OR actor_user_id = ${userId}`);
   await d.db.run(sql`DELETE FROM comment_notices WHERE user_id = ${userId}`);
