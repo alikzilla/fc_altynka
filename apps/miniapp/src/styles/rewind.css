@@ -118,8 +118,8 @@
 .rewind-stats, .rewind-record, .rewind-summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
 .rewind-stats > span, .rewind-record > span, .rewind-summary > span { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; border-radius: 22px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; min-width: 0; }
 /* Число в плитке не шире самой плитки: шрифт ограничен её шириной на число знаков (--len). */
-.rewind-stats b, .rewind-record b, .rewind-summary b { font-size: min(32px, 100cqi / (var(--len, 2) * .62)); line-height: 1; font-weight: 900; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rewind-record b { font-size: min(52px, 11vw, 100cqi / (var(--len, 2) * .62)); }
+.rewind-stats b, .rewind-record b, .rewind-summary b { font-size: min(32px, 100cqi / (var(--len, 2) * .7)); line-height: 1; font-weight: 900; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rewind-record b { font-size: min(52px, 11vw, 100cqi / (var(--len, 2) * .7)); }
 .rewind-summary { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 
 
@@ -223,5 +223,5 @@
 }
 @media (max-width: 359px) {
   .rewind-title { font-size: 27px; }
-  .rewind-stats b, .rewind-summary b { font-size: min(26px, 100cqi / (var(--len, 2) * .62)); }
+  .rewind-stats b, .rewind-summary b { font-size: min(26px, 100cqi / (var(--len, 2) * .7)); }
 }
