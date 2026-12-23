@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { activity, availabilityDays, billLines, bills, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
+import { activity, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { claimInvite, createInvite } from '../../src/domain/invites';
@@ -222,4 +222,22 @@ test('own content: posts and photos go, team posts stay without the author, comm
   expect((await db().select().from(comments))[0]).toMatchObject({ authorUserId: null, text: '', deletedAt: NOW });
   expect(await db().select().from(userPostReactions)).toEqual([]);
   expect(await db().select().from(activity)).toEqual([]);
+});
+
+test('find: city cleared, ads closed without the author, responses and match requests removed', async () => {
+  const u = await player('Тимур', 701);
+  const other = await player('Ерлан', 702);
+  await db().update(users).set({ city: 'Алматы' }).where(eq(users.id, u.id));
+  const eventId = await createEvent(deps(), { communityId, date: '2026-11-28', comment: null, createdBy: other.id });
+  const [mine] = await db().insert(wantedAds).values({ kind: 'player', authorUserId: u.id, city: 'Алматы', text: 'Ищу команду', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  const [theirs] = await db().insert(wantedAds).values({ kind: 'player', authorUserId: other.id, city: 'Алматы', text: 'Ищу команду тоже', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  await db().insert(wantedResponses).values({ adId: theirs.id, userId: u.id, createdAt: 1 });
+  await db().insert(matchRequests).values({ eventId, userId: u.id, status: 'pending', createdAt: 1 });
+  await deleteMyData(deps(), u.id);
+  expect((await userRow(u.id)).city).toBeNull();
+  const ads = await db().select().from(wantedAds);
+  expect(ads.find(a => a.id === mine.id)).toMatchObject({ authorUserId: null, text: '', closedAt: NOW });
+  expect(ads.find(a => a.id === theirs.id)).toMatchObject({ authorUserId: other.id, closedAt: null });
+  expect(await db().select().from(wantedResponses)).toEqual([]);
+  expect(await db().select().from(matchRequests)).toEqual([]);
 });

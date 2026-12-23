@@ -39,6 +39,7 @@ export function MenuSheet({ onClose }: { onClose: () => void }) {
   }, []);
   const items: [string, string, IconName, Tone][] = [
     ...creatableCommunities(me).length > 0 ? [['/new', 'Создать матч', 'plus', 'pearl'] as [string, string, IconName, Tone]] : [],
+    ...me.social ? [['/find', 'Найти игру', 'ball', 'blue'] as [string, string, IconName, Tone]] : [],
     ['/stats', 'Статистика', 'chart', 'plum'], ['/players', 'Игроки', 'people', 'blue'], ['/venues', 'Площадки', 'pin', 'coral'],
   ];
   return <>

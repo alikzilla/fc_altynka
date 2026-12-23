@@ -94,6 +94,26 @@ test('own posts, the composer, the discussion and activity never scroll sideways
   await expect(page.getByRole('heading', { name: 'Мои посты' })).toBeVisible();
 });
 
+test('find a game, ads and open spots never scroll sideways at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await visit(page, '/find');
+  await expect(page.getByRole('button', { name: 'Отменить заявку' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Хочу сыграть' }), 'Попроситься на матч');
+  await close(page);
+  await visit(page, '/find?tab=ads');
+  await sheet(page, page.getByRole('button', { name: 'Откликнуться' }), 'Откликнуться');
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: 'Разместить объявление' }), 'Новое объявление');
+  await close(page);
+  await visit(page, '/find?tab=teams');
+  await visit(page, '/event/1');
+  await expect(page.getByRole('button', { name: 'Принять' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Изменить набор' }), 'Ищем игроков');
+  await close(page);
+  await visit(page, '/profile');
+  await expect(page.getByText('Мой город')).toBeVisible();
+});
+
 test('organizer screens and their sheets never scroll sideways with long names at 320px', async ({ page }) => {
   await longWorld(page, 'admin');
   for (const path of ['/', '/new', '/event/1', '/event/1/schedule', '/event/2?tab=teams', '/event/3?tab=bill', '/players', '/venues'])

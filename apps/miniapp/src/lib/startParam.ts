@@ -11,6 +11,8 @@ export function routeForStartParam(p: string | undefined): string {
     case 'settings': return '/profile';
     case 'newmatch': return '/new';
     case 'availability': return '/profile/availability';
+    case 'find': return '/find';
+    case 'find_ads': return '/find?tab=ads';
   }
   const invite = /^i([A-Za-z0-9_-]{22})$/.exec(p ?? '');
   if (invite) return `/invite/${invite[1]}`;

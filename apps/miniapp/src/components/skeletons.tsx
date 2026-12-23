@@ -343,6 +343,7 @@ export function RouteSkeleton({ path, search = '' }: { path: string; search?: st
   if (/^\/event\/\d+/.test(path)) return <SkFrame title="Матч" back={matchOrigin()} subtitle className="match-screen"><EventSkeleton /></SkFrame>;
   if (path.startsWith('/players')) return <SkFrame title="Игроки" back="/profile"><div className="form player-search"><span className="sk-search">Найти по имени</span></div><PlayersSkeleton /></SkFrame>;
   if (path === '/stats') return <SkFrame title="Статистика" back="/"><div className="tabs stat-boards">{['Голы', 'Пасы', 'Гол+пас', 'Игры', 'Победы'].map((label, index) => <span className={`tab-sk ${index ? '' : 'on'}`} key={label}>{label}</span>)}</div><StatisticsSkeleton /></SkFrame>;
+  if (path === '/find') return <SkFrame title="Найти игру" back="/" className="find-screen"><PlayersSkeleton /></SkFrame>;
   if (path === '/discover') return <SkFrame title="Поиск" back="/" className="discover-screen"><div className="form discover-search"><span className="sk-search">Игрок или команда</span></div><PlayersSkeleton /></SkFrame>;
   if (/^\/post\/m?\d+$/.test(path)) return <SkFrame title="Обсуждение" back="/" className="post-screen"><PlayersSkeleton /></SkFrame>;
   if (/^\/team\/\d+$/.test(path)) return <SkFrame title="Команда" back="/discover" className="team-page"><PlayersSkeleton /></SkFrame>;

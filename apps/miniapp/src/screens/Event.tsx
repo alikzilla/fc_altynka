@@ -2,7 +2,8 @@ import type { EventDetailDto } from '@altynka/core';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useScreenSearch } from '../state/screenSearch';
-import { canManageEvent } from '../state/me';
+import { canManageEvent, useMe } from '../state/me';
+import { OpenSpotsCard } from '../components/OpenSpots';
 import { isOpen, timeRange } from '../lib/labels';
 import { api } from '../lib/api';
 import { matchLink } from '../lib/bot';
@@ -72,6 +73,7 @@ export function Event() {
   const title = date ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }).format(date) : 'Матч';
   const weekday = date ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long' }).format(date) : undefined;
   const manage = ev && canManageEvent(ev) && isOpen(ev.status);
+  const social = !!useMe().social;
   async function copyPlace(url: string) {
     if (await copy(url)) { haptic('success'); toast(is2gis(url) ? 'Ссылка на 2ГИС скопирована' : 'Ссылка на карту скопирована'); }
     else toast('Не получилось скопировать ссылку', { tone: 'error' });
@@ -115,6 +117,7 @@ export function Event() {
       </section>
       <MatchRatings key={`ratings-${ev.id}`} ev={ev} reload={reload} />
       <GuestJoinCard ev={ev} reload={reload} />
+      {manage && social && ev.status !== 'cancelled' && <OpenSpotsCard key={`open-${ev.id}`} ev={ev} />}
       <div className={`tabs ${reveal}`} role="tablist" aria-label="Детали матча">{TABS.map(([k, label]) => <button key={k} id={`tab-${k}`} role="tab" aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1} aria-selected={tab === k} className={tab === k ? 'on' : ''} onPointerDown={() => PRELOAD[k]?.()} onClick={() => openTab(k)} onKeyDown={e => {
         const index = TABS.findIndex(([key]) => key === k);
         const next = e.key === 'ArrowRight' ? (index + 1) % TABS.length : e.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;

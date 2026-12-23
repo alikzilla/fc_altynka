@@ -17,6 +17,8 @@ function sentence(item: ActivityItemDto): string {
     case 'reply': return 'ответил(а) тебе в обсуждении';
     case 'reaction': return `${others} ${item.others ? 'отреагировали' : 'отреагировал(а)'} на твой пост`.trim();
     case 'follow': return 'подписался(-ась) на тебя';
+    case 'response': return 'откликнулся(-ась) на твоё объявление';
+    case 'request': return 'хочет сыграть в вашем матче';
   }
 }
 
@@ -36,7 +38,7 @@ export function ActivityList() {
   const now = Date.now();
   if (loading && !data) return <TaskListSkeleton groups={false} />;
   if (error) return <ErrorNote text="Не получилось загрузить активность" retry={reload} />;
-  if (!data?.items.length) return <EmptyState className={reveal} icon="bell" title="Пока тихо" text="Здесь появятся комментарии, ответы, реакции на твои посты и новые подписчики." />;
+  if (!data?.items.length) return <EmptyState className={reveal} icon="bell" title="Пока тихо" text="Здесь появятся комментарии, ответы, реакции на твои посты, новые подписчики, отклики на объявления и заявки на матчи." />;
   return <>
     <ul className={`activity-list ${reveal}`}>{data.items.map(item => {
       const body = <>
@@ -50,6 +52,7 @@ export function ActivityList() {
       </>;
       return <li key={item.id}>{item.target.kind === 'user'
         ? <button type="button" className="card material-graphite activity-row" onClick={() => item.actor && setProfileId(item.actor.userId)}>{body}</button>
+        : item.target.kind === 'event' ? <Link className="card material-graphite activity-row" href={`/event/${item.target.id}`}>{body}</Link>
         : <Link className="card material-graphite activity-row" href={postPath(item.target.kind === 'user_post' ? 'user' : 'match', item.target.id)}>{body}</Link>}</li>;
     })}</ul>
     {profileId !== null && <PlayerProfileSheet key={profileId} userId={profileId} onClose={() => setProfileId(null)} />}

@@ -49,7 +49,7 @@ const closedReview = { ...review, state: 'closed', closesAt: now - 3600000, canC
     forward: { winners: [person(2), person(3)], votes: 999 }, midfielder: null, defender: { winners: [person(4)], votes: 999 }, goalkeeper: null } };
 
 function me(role: 'admin' | 'player', theme: string, social: boolean) {
-  return { ...(social ? { posts: { unreadActivity: 99 } } : {}), ...(social ? { social: { profileVisibility: 'public', moderationHidden: false, teams: role === 'admin' ? [{ ...group, public: true, moderationHidden: false }, { id: 99, title: `${LONG}Команда`, public: false, moderationHidden: false }] : [] } } : {}), userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
+  return { ...(social ? { posts: { unreadActivity: 99 }, find: { city: 'Усть-Каменогорск', teams: role === 'admin' ? [{ ...group, city: 'Усть-Каменогорск' }, { id: 99, title: `${LONG}Команда`, city: null }] : [] } } : {}), ...(social ? { social: { profileVisibility: 'public', moderationHidden: false, teams: role === 'admin' ? [{ ...group, public: true, moderationHidden: false }, { id: 99, title: `${LONG}Команда`, public: false, moderationHidden: false }] : [] } } : {}), userId: 1, displayName: name(1), kaspiPhone: phone, profileCompleted: true, playingPosition: 'midfielder', dominantFoot: 'right', pinnedAchievement: 'scorer', theme,
     notifications: { enabled: true, available: false }, rating: { value: 9.9, initial: 5, matchesCount: 99, selfAssessment: { teamwork: 7, dribbling: 6, technique: 7, shooting: 5, stamina: 7, physical: 6, passing: 8, defending: 6 } },
     communities: [{ ...group, role }, { ...other, role: 'player' }], telegram: { firstName: LONG, lastName: LONG, username: `user${'_long'.repeat(8)}`, photoUrl: null } };
 }
@@ -71,6 +71,14 @@ const comments = { more: true, comments: [2, 3, 4].map(i => ({ id: i, author: pe
 const activity = { unread: 99, items: (['comment', 'reply', 'reaction', 'follow'] as const).map((kind, i) => ({ id: i + 1, kind, actor: person(i + 2), others: kind === 'reaction' ? 999 : 0,
   target: kind === 'follow' ? { kind: 'user', id: i + 2 } : { kind: 'user_post', id: 77 }, preview: kind === 'follow' ? '' : `${LONG}${LONG}`, createdAt: now - i * 3600000, unread: i < 2 })) };
 
+/** «Найти игру»: длинные названия, места и тексты без пробелов. */
+const openGames = { city: 'Усть-Каменогорск', games: [null, 'pending', 'approved'].map((myRequest, i) => ({ eventId: 80 + i, community: { ...stranger, city: 'Усть-Каменогорск' },
+  date: day(i + 1), startTime: '20:00', durationHours: 2, place: `${place}${LONG}`, signedUp: 99, limit: 99, spots: 10, myRequest, member: false })) };
+const wanted = { city: 'Усть-Каменогорск', ads: [true, false].map((mine, i) => ({ id: 90 + i, kind: i ? 'player' : 'team', author: person(i + 2), team: i ? null : stranger,
+  city: 'Усть-Каменогорск', position: 'goalkeeper', text: `${LONG}${LONG} ${LONG}`, createdAt: now - 3600000, expiresAt: now + 86400000, responses: 999, mine, responded: false })) };
+const requests = { openSpots: 10, taken: 1, requests: [6, 7].map((i, k) => ({ id: i, status: k ? 'approved' : 'pending', createdAt: now,
+  user: { userId: i, name: name(i), photoUrl: null, playingPosition: 'goalkeeper', rating: { value: 9.9, matchesCount: 99 }, username: null } })) };
+
 export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 'dark', social = false }: { theme?: 'dark' | 'light' | 'black' | 'white'; social?: boolean } = {}) {
   await page.clock.setFixedTime(new Date(now));
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '' }));
@@ -86,6 +94,10 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
     if (social && path === '/api/teams/50') return json(teamPage);
     if (social && path === '/api/posts/77') return json({ post: { source: 'user', item: userPosts[0] }, comments, canComment: true });
     if (social && path === '/api/activity') return json(activity);
+    if (social && path === '/api/find/games') return json(openGames);
+    if (social && path === '/api/find/ads') return json(wanted);
+    if (social && path === '/api/find/teams') return json({ city: 'Усть-Каменогорск', teams: [{ ...stranger, players: 999, following: false }] });
+    if (social && /^\/api\/events\/\d+\/requests$/.test(path)) return json(requests);
     if (social && /^\/api\/users\/\d+\/posts$/.test(path)) return json({ posts: userPosts });
     if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });
     if (path === '/api/events') return json({ active: [summary(1), summary(2), summary(3)], past: [summary(4)] });

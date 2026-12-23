@@ -8,6 +8,7 @@
 @import './availability.css';
 @import './social.css';
 @import './posts.css';
+@import './find.css';
 
 :root {
   color-scheme: dark;

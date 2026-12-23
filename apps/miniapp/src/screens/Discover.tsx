@@ -21,7 +21,7 @@ function useSettled(value: string, delay = 300): string {
   return settled;
 }
 
-function TeamRow({ team }: { team: Team }) {
+export function TeamRow({ team }: { team: Team }) {
   return <li className="discover-row">
     <Link className="btn-plain player-directory-row" href={`/team/${team.id}`}>
       <span className="discover-team-mark" aria-hidden="true"><Icon name="shield" /></span>

@@ -1,5 +1,5 @@
 import {
-  plural, REPORT_COMMENT_MAX, REPORT_REASONS, REPORT_REASON_LABEL, type BlocksDto, type MeDto, type PlayerSocialDto, type ProfileVisibility,
+  CITIES, isCity, type City, plural, REPORT_COMMENT_MAX, REPORT_REASONS, REPORT_REASON_LABEL, type BlocksDto, type MeDto, type PlayerSocialDto, type ProfileVisibility,
   type ReportReason, type ReportTarget,
 } from '@altynka/core';
 import { useId, useState } from 'react';
@@ -187,6 +187,27 @@ function TeamSwitch({ team }: { team: NonNullable<MeDto['social']>['teams'][numb
   </label></div>;
 }
 
+/** Город в настройках: мой или команды. Нужен «Найти игру»: матчи, объявления и команды показываем по городу. */
+function CityRow({ title, hint, value, path }: { title: string; hint: string; value: City | null; path: string }) {
+  const id = useId();
+  const [city, setCity] = useState<City | ''>(value ?? '');
+  const reloadMe = useReloadMe();
+  const toast = useToast();
+  async function change(next: City | '') {
+    const before = city;
+    setCity(next);
+    try { await api.send('PUT', path, { city: next || null }); reloadMe(); }
+    catch { setCity(before); toast('Не получилось сохранить город. Попробуй ещё раз.', { tone: 'error' }); }
+  }
+  return <div className="system-setting-item"><label className="system-switch-row city-row" htmlFor={id}>
+    <span className="system-switch-copy"><b>{title}</b><small>{hint}</small></span>
+    <select id={id} className="city-select" value={city} onChange={e => void change(isCity(e.target.value) ? e.target.value : '')}>
+      <option value="">Не указан</option>
+      {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+    </select>
+  </label></div>;
+}
+
 /** Раздел профиля «Соцсеть»: видимость профиля, открытые команды администратора, заблокированные. */
 export function SocialSettings() {
   const me = useMe();
@@ -208,7 +229,9 @@ export function SocialSettings() {
           <Icon name="back" className="chevron-right" />
         </Link>
       </div>
+      {me.find && <CityRow title="Мой город" hint="Для «Найти игру»: матчи и объявления рядом" value={me.find.city} path="/api/find/city" />}
       {me.social.teams.map(team => <TeamSwitch key={team.id} team={team} />)}
+      {me.find?.teams.map(team => <CityRow key={`city-${team.id}`} title={`Город · ${team.title}`} hint="По нему команду и её матчи найдут в «Найти игру»" value={team.city} path={`/api/communities/${team.id}/city`} />)}
       <div className="system-setting-item">
         <button type="button" className="system-switch-row system-theme-row" onClick={() => setSheet('blocked')}>
           <span className="system-switch-copy"><b>Заблокированные</b><small>Кто не видит твой открытый профиль</small></span>
