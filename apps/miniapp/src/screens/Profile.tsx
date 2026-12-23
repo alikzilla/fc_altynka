@@ -12,7 +12,10 @@ import { PlayerAchievements } from '../components/PlayerAchievements';
 import { PlayerGameHistory } from '../components/PlayerGameHistory';
 import { useResource } from '../hooks/useResource';
 import { SystemSettings } from './SystemSettings';
+import { SocialSettings } from '../components/Social';
 import { ProfileHelp } from '../components/ProfileHelp';
+import { MyPosts } from '../components/MyPosts';
+import { SavedPosts } from '../components/Engage';
 import { isSettingsSection, ProfileSettingsSheet } from './ProfileSettings';
 
 const AvailabilitySheet = lazy(() => import('./Availability').then(m => ({ default: m.AvailabilitySheet })));
@@ -76,6 +79,8 @@ export function Profile({ settings, availability }: { settings?: string; availab
       {statisticsPending && <ProfileStatisticsSkeleton />}
       {sportingProfile.data?.statistics && <PlayerAchievements className={reveal} statistics={sportingProfile.data.statistics} pinned={sportingProfile.data.pinnedAchievement ?? null} onPin={async id => { await api.send('PATCH', '/api/me', { pinnedAchievement: id }); }}/>}
       {sportingProfile.data && <PlayerGameHistory profile={sportingProfile.data} className={reveal}/>}
+      <MyPosts />
+      <SavedPosts />
       {!completed && <><h2 className="section">В команде</h2>
       <form className="card material-blue form profile-form" onSubmit={save} aria-busy={busy}>
         <fieldset className="form-fields" disabled={busy}>
@@ -103,6 +108,7 @@ export function Profile({ settings, availability }: { settings?: string; availab
       </nav>
       <h2 className="section" id="profile-team">{creatableCommunities(me).length > 0 ? 'Управление' : 'Игроки'}</h2>
       <nav className="profile-management" aria-labelledby="profile-team"><Link className="card task-preview material-graphite" href="/players"><span className="task-icon"><Icon name="people" /></span><span className="task-copy"><b>Игроки</b><small>Профили и рейтинг игроков</small></span><Icon name="back" className="chevron-right" /></Link></nav>
+      <SocialSettings />
       <SystemSettings />
       <ProfileHelp />
       {isSettingsSection(settings) && <ProfileSettingsSheet section={settings} onClose={() => navigate('/profile', { replace: true })} />}

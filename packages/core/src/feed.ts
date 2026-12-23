@@ -33,8 +33,11 @@ export interface FeedPostDto extends FeedReactionsDto {
   player: { userId: number; name: string; photoUrl: string | null } | null;
   /** Карточки победителей у поста «Церемония». */
   ceremony?: CeremonyCardDto[];
+  /** Число комментариев (свои посты включены флагом `USER_POSTS_ENABLED`). */
+  comments?: number;
 }
-export interface FeedDto { posts: FeedPostDto[] }
+/** Лента: посты о матчах и, при включённых своих постах, посты людей и команд; мини-апп сливает их по времени. */
+export interface FeedDto { posts: FeedPostDto[]; userPosts?: import('./posts').UserPostDto[] }
 
 /** A post ready to store; `slot` is unique within its match, `variant` is the phrasing that was used. */
 export interface FeedDraft {

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { availabilityDays, billLines, bills, events, feedPosts, feedReactions, joinRequests, matchParticipants, memberships, playerVotes, signups, skillAssessments, users } from '../../src/db/schema';
+import { activity, pollVotes, postPolls, postSaves, storyViews, teamMatches, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, communities, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { claimInvite, createInvite } from '../../src/domain/invites';
@@ -177,4 +177,93 @@ test('deleting a guest removes their join requests and the decider mark of other
   await deleteMyData(deps(), guest.id);
   await deleteMyData(deps(), org.id);
   expect(await db().select({ userId: joinRequests.userId, decidedBy: joinRequests.decidedBy }).from(joinRequests)).toEqual([{ userId: other.id, decidedBy: null }]);
+});
+
+test('social: follows, blocks and reports of the person go, both ways; the profile is closed again', async () => {
+  const u = await player('Тимур', 501);
+  const other = await seedUser('Дамир', { communityId, tgId: 502 });
+  const third = await seedUser('Бекзат', { tgId: 503 });
+  await db().update(users).set({ profileVisibility: 'public' }).where(eq(users.id, u.id));
+  await db().insert(follows).values([
+    { followerId: u.id, targetKind: 'community', targetId: communityId, createdAt: 0 },
+    { followerId: other.id, targetKind: 'user', targetId: u.id, createdAt: 0 },
+    { followerId: other.id, targetKind: 'user', targetId: third.id, createdAt: 0 },
+  ]);
+  await db().insert(blocks).values([{ blockerId: u.id, blockedId: third.id, createdAt: 0 }, { blockerId: third.id, blockedId: u.id, createdAt: 0 }]);
+  await db().insert(reports).values([
+    { reporterId: u.id, targetKind: 'user', targetId: third.id, reason: 'spam', createdAt: 0 },
+    { reporterId: third.id, targetKind: 'user', targetId: u.id, reason: 'abuse', createdAt: 0 },
+    { reporterId: third.id, targetKind: 'user', targetId: other.id, reason: 'abuse', createdAt: 0 },
+  ]);
+  expect(await deleteMyData(deps(), u.id)).toEqual({ kind: 'deleted' });
+  expect((await userRow(u.id)).profileVisibility).toBe('groups');
+  expect(await db().select().from(follows)).toEqual([{ followerId: other.id, targetKind: 'user', targetId: third.id, createdAt: 0 }]);
+  expect(await db().select().from(blocks)).toEqual([]);
+  expect((await db().select().from(reports)).map(r => r.targetId)).toEqual([other.id]);
+});
+
+test('own content: posts and photos go, team posts stay without the author, comments become anonymous', async () => {
+  const u = await player('Тимур', 601);
+  const other = await player('Ерлан', 602);
+  const [own] = await db().insert(userPosts).values({ authorUserId: u.id, audience: 'groups', text: 'Мой пост', createdAt: 1 }).returning();
+  const [team] = await db().insert(userPosts).values({ authorUserId: u.id, communityId, audience: 'groups', text: 'Пост команды', createdAt: 1 }).returning();
+  const [theirs] = await db().insert(userPosts).values({ authorUserId: other.id, audience: 'groups', text: 'Пост Ерлана', createdAt: 1 }).returning();
+  await db().insert(media).values([{ ownerUserId: u.id, key: 'a'.repeat(32), width: 1, height: 1, size: 1, data: 'AA==', postId: own.id, createdAt: 1 },
+    { ownerUserId: u.id, key: 'b'.repeat(32), width: 1, height: 1, size: 1, data: 'AA==', createdAt: 1 }]);
+  await db().insert(comments).values({ targetKind: 'user_post', targetId: theirs.id, authorUserId: u.id, text: 'Привет', createdAt: 1 });
+  await db().insert(userPostReactions).values({ postId: theirs.id, userId: u.id, reaction: 'fire', createdAt: 1 });
+  await db().insert(activity).values([{ userId: other.id, kind: 'comment', actorUserId: u.id, targetKind: 'user_post', targetId: theirs.id, createdAt: 1 },
+    { userId: u.id, kind: 'follow', actorUserId: other.id, targetKind: 'user', targetId: other.id, createdAt: 1 }]);
+  await deleteMyData(deps(), u.id);
+  const posts = await db().select().from(userPosts);
+  expect(posts.find(p => p.id === own.id)).toMatchObject({ deletedAt: NOW, text: '' });
+  expect(posts.find(p => p.id === team.id)).toMatchObject({ authorUserId: null, text: 'Пост команды', deletedAt: null });
+  expect(await db().select().from(media)).toEqual([]);
+  expect((await db().select().from(comments))[0]).toMatchObject({ authorUserId: null, text: '', deletedAt: NOW });
+  expect(await db().select().from(userPostReactions)).toEqual([]);
+  expect(await db().select().from(activity)).toEqual([]);
+});
+
+test('find: city cleared, ads closed without the author, responses and match requests removed', async () => {
+  const u = await player('Тимур', 701);
+  const other = await player('Ерлан', 702);
+  await db().update(users).set({ city: 'Алматы' }).where(eq(users.id, u.id));
+  const eventId = await createEvent(deps(), { communityId, date: '2026-11-28', comment: null, createdBy: other.id });
+  const [mine] = await db().insert(wantedAds).values({ kind: 'player', authorUserId: u.id, city: 'Алматы', text: 'Ищу команду', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  const [theirs] = await db().insert(wantedAds).values({ kind: 'player', authorUserId: other.id, city: 'Алматы', text: 'Ищу команду тоже', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  await db().insert(wantedResponses).values({ adId: theirs.id, userId: u.id, createdAt: 1 });
+  await db().insert(matchRequests).values({ eventId, userId: u.id, status: 'pending', createdAt: 1 });
+  await deleteMyData(deps(), u.id);
+  expect((await userRow(u.id)).city).toBeNull();
+  const ads = await db().select().from(wantedAds);
+  expect(ads.find(a => a.id === mine.id)).toMatchObject({ authorUserId: null, text: '', closedAt: NOW });
+  expect(ads.find(a => a.id === theirs.id)).toMatchObject({ authorUserId: other.id, closedAt: null });
+  expect(await db().select().from(wantedResponses)).toEqual([]);
+  expect(await db().select().from(matchRequests)).toEqual([]);
+});
+
+test('team matches stay with the teams; the organizer who created, decided or reported is forgotten', async () => {
+  const u = await player('Тимур', 801);
+  const [rival] = await db().insert(communities).values({ tgChatId: -100801, title: 'Соперник' }).returning();
+  await db().insert(teamMatches).values({ homeCommunityId: communityId, awayCommunityId: rival.id, status: 'confirmed', date: '2026-11-20', createdBy: u.id, createdAt: 1,
+    decidedBy: u.id, reportedBy: u.id, homeReportHome: 2, homeReportAway: 1 });
+  await deleteMyData(deps(), u.id);
+  expect((await db().select().from(teamMatches))[0]).toMatchObject({ createdBy: null, decidedBy: null, reportedBy: null, status: 'confirmed', homeReportHome: 2 });
+});
+
+test('social mechanics: own story goes with its views; poll votes, saves and story views of the person go; their poll stays counted without them', async () => {
+  const u = await player('Тимур', 611);
+  const other = await player('Ерлан', 612);
+  const [story] = await db().insert(userPosts).values({ authorUserId: u.id, audience: 'groups', text: 'История', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  const [poll] = await db().insert(userPosts).values({ authorUserId: other.id, audience: 'groups', text: 'Во сколько?', createdAt: 1 }).returning();
+  const [theirStory] = await db().insert(userPosts).values({ authorUserId: other.id, audience: 'groups', text: 'Их история', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  await db().insert(postPolls).values({ postId: poll.id, optionsJson: '["19:00","20:00"]' });
+  await db().insert(pollVotes).values([{ postId: poll.id, userId: u.id, option: 0, createdAt: 1 }, { postId: poll.id, userId: other.id, option: 1, createdAt: 1 }]);
+  await db().insert(postSaves).values({ userId: u.id, postId: poll.id, createdAt: 1 });
+  await db().insert(storyViews).values([{ postId: theirStory.id, userId: u.id, viewedAt: 1 }, { postId: story.id, userId: other.id, viewedAt: 1 }]);
+  await deleteMyData(deps(), u.id);
+  expect((await db().select().from(userPosts)).find(p => p.id === story.id)).toMatchObject({ deletedAt: NOW, text: '' });
+  expect(await db().select().from(storyViews)).toEqual([]);
+  expect(await db().select().from(postSaves)).toEqual([]);
+  expect((await db().select().from(pollVotes)).map(v => v.userId)).toEqual([other.id]);
 });

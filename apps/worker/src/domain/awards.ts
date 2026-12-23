@@ -1,4 +1,5 @@
 import { AWARDS, awardWinners, emptyAwardCounts, type AwardKey, type AwardTally, type MatchAwardResults } from '@altynka/core';
+import { profileMatchScope } from './visibility';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, memberships } from '../db/schema';
@@ -39,11 +40,8 @@ export async function awardsByEvent(db: Db, eventIds: number[]): Promise<Map<num
  * A player's awards in closed, not cancelled matches. Like the rest of the profile, a peer sees only
  * matches of active groups shared with the player; awards do not depend on recorded games.
  */
-export async function playerAwardCounts(db: Db, userId: number, viewerId: number, now: number): Promise<Record<AwardKey, number>> {
-  const scope = userId === viewerId ? sql`` : sql`AND c.active = 1 AND EXISTS (
-    SELECT 1 FROM memberships mine JOIN memberships theirs ON theirs.community_id = mine.community_id
-    WHERE mine.community_id = e.community_id AND mine.user_id = ${viewerId} AND mine.active = 1
-      AND theirs.user_id = ${userId} AND theirs.active = 1)`;
+export async function playerAwardCounts(db: Db, userId: number, viewerId: number, now: number, openTeams = false): Promise<Record<AwardKey, number>> {
+  const scope = profileMatchScope(userId, viewerId, openTeams);
   const rows = await db.all<{ eventId: number }>(sql`
     SELECT DISTINCT v.event_id AS eventId FROM award_votes v
     JOIN match_reviews r ON r.event_id = v.event_id JOIN events e ON e.id = v.event_id

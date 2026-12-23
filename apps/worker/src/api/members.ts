@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, APP_THEMES, DOMINANT_FEET, PLAYING_POSITIONS, normalizeKzPhone, type AchievementId, type AppTheme, type DominantFoot, type PlayingPosition, type MeDto, type MemberDto } from '@altynka/core';
+import { ACHIEVEMENT_IDS, APP_THEMES, DOMINANT_FEET, PLAYING_POSITIONS, PROFILE_VISIBILITIES, normalizeKzPhone, type AchievementId, type AppTheme, type DominantFoot, type PlayingPosition, type ProfileVisibility, type MeDto, type MemberDto } from '@altynka/core';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -10,8 +10,13 @@ import { activeMemberships, confirmedMemberships, effectiveRole, nameTaken, type
 import { deleteMyData } from '../domain/privacy';
 import { guestMatches } from '../domain/guests';
 import { playerRatings } from '../domain/ratings';
+import { mySocial } from '../domain/social';
+import { socialEnabled } from '../domain/visibility';
 import type { Env } from '../env';
 import { makeTgClient } from '../telegram/client';
+import { postsEnabled } from '../domain/posts';
+import { isCity } from '@altynka/core';
+import { unreadActivity } from '../domain/activity';
 import { body, idParam } from './validate';
 
 const name = z.string().trim().min(1).max(24);
@@ -31,6 +36,9 @@ async function meDto(c: Context<AppEnv>, u: UserRow, groups: MyMembership[]): Pr
     telegram: c.get('telegram'),
     communities: groups.map(g => ({ id: g.community.id, title: g.community.title, role: g.role })),
     guestMatches: await guestMatches(db, u.id, groups.map(g => g.community.id), now),
+    ...(socialEnabled(c.env) ? { social: mySocial(u, groups) } : {}),
+    ...(socialEnabled(c.env) ? { find: { city: isCity(u.city) ? u.city : null, teams: groups.filter(g => g.role !== 'player').map(g => ({ id: g.community.id, title: g.community.title, city: isCity(g.community.city) ? g.community.city : null })) } } : {}),
+    ...(postsEnabled(c.env) ? { posts: { unreadActivity: await unreadActivity(db, u.id) } } : {}),
   };
 }
 
@@ -48,11 +56,17 @@ membersApi.delete('/me', body(z.object({ confirm: z.literal('delete') })), async
   return c.json({ deleted: true });
 });
 
-membersApi.patch('/me', body(z.object({ displayName: name.optional(), kaspiPhone: z.string().max(40).nullable().optional(), notificationsEnabled: z.boolean().optional(), profileCompleted: z.literal(true).optional(), playingPosition: z.enum(PLAYING_POSITIONS).nullable().optional(), dominantFoot: z.enum(DOMINANT_FEET).nullable().optional(), theme: z.enum(APP_THEMES).optional(), pinnedAchievement: z.enum(ACHIEVEMENT_IDS).nullable().optional() })), async c => {
+membersApi.patch('/me', body(z.object({ displayName: name.optional(), kaspiPhone: z.string().max(40).nullable().optional(), notificationsEnabled: z.boolean().optional(), profileCompleted: z.literal(true).optional(), playingPosition: z.enum(PLAYING_POSITIONS).nullable().optional(), dominantFoot: z.enum(DOMINANT_FEET).nullable().optional(), theme: z.enum(APP_THEMES).optional(), pinnedAchievement: z.enum(ACHIEVEMENT_IDS).nullable().optional(), profileVisibility: z.enum(PROFILE_VISIBILITIES).optional() })), async c => {
   const v = c.req.valid('json');
   const { db, now } = c.get('deps');
   const me = c.get('user');
-  const set: { displayName?: string; kaspiPhone?: string | null; notificationsEnabled?: boolean; profileCompletedAt?: number; playingPosition?: PlayingPosition | null; dominantFoot?: DominantFoot | null; theme?: AppTheme; pinnedAchievement?: AchievementId | null } = {};
+  const set: { displayName?: string; kaspiPhone?: string | null; notificationsEnabled?: boolean; profileCompletedAt?: number; playingPosition?: PlayingPosition | null; dominantFoot?: DominantFoot | null; theme?: AppTheme; pinnedAchievement?: AchievementId | null; profileVisibility?: ProfileVisibility } = {};
+  if (v.profileVisibility !== undefined) {
+    if (!socialEnabled(c.env)) return c.json({ error: 'invalid' }, 400);
+    // Скрытый модерацией профиль открыть самому нельзя; закрыть можно всегда.
+    if (v.profileVisibility === 'public' && me.moderationHidden) return c.json({ error: 'moderation_hidden' }, 409);
+    set.profileVisibility = v.profileVisibility;
+  }
   if (v.theme !== undefined) set.theme = v.theme;
   // Keep legacy saved profiles completed even if their phone is now being removed.
   if (me.kaspiPhone && me.profileCompletedAt === null) set.profileCompletedAt = now;

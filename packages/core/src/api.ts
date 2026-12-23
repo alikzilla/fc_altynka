@@ -4,6 +4,7 @@ import type { MatchReviewSummaryDto, PlayerRatingDto, PlayerSummaryDto } from '.
 import type { GameProtocolDto } from './games';
 import type { TeamColor } from './teams';
 import type { AchievementId } from './achievements';
+import type { MySocialDto } from './social';
 
 export type Role = 'admin' | 'organizer' | 'player';
 export type EventStatus = 'collecting' | 'scheduled' | 'playing' | 'billing' | 'closed' | 'cancelled';
@@ -37,6 +38,12 @@ export interface MeDto {
   communities: MyCommunityDto[];
   /** Матчи чужих групп, куда человек пришёл по приглашению: предстоящие и за последние 14 дней. */
   guestMatches?: GuestMatchDto[];
+  /** Настройки соцсети; нет поля — соцсеть выключена (`PUBLIC_PROFILES_ENABLED`). */
+  social?: MySocialDto;
+  /** Свои посты включены (`USER_POSTS_ENABLED`): непрочитанное в «Активности»; нет поля — постов нет. */
+  posts?: { unreadActivity: number };
+  /** Поиск игры (соцсеть включена): мой город и команды, где я организатор, с их городом. */
+  find?: { city: import('./find').City | null; teams: { id: number; title: string; city: import('./find').City | null }[] };
   telegram?: {
     firstName: string;
     lastName: string | null;
@@ -183,6 +190,8 @@ export interface EventDetailDto extends EventSummaryDto {
   gameProtocol?: GameProtocolDto;
   review?: MatchReviewSummaryDto;
   comment: string | null;
+  /** Матч команд, частью которого стал этот матч (openspec/changes/team-matches). */
+  teamMatchId?: number | null;
   main: SignupDto[];
   reserve: SignupDto[];
   teams: TeamsDto | null;

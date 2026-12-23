@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, APP_THEMES } from '@altynka/core';
+import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, MATCH_REQUEST_STATUSES, TEAM_MATCH_STATUSES, WANTED_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -13,6 +13,12 @@ export const communities = sqliteTable('communities', {
   joinLink: text('join_link'),
   /** Есть ли у бота право «Добавлять участников» (обновляют /bind и my_chat_member). */
   canInvite: integer('can_invite', { mode: 'boolean' }).notNull().default(false),
+  /** Открытая команда: видна в поиске и по ссылке постороннему. Меняет только администратор Telegram-группы. */
+  public: integer('public', { mode: 'boolean' }).notNull().default(false),
+  /** Скрыта модерацией по жалобе: для посторонних закрыта, даже если `public`. */
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+  /** Город команды для поиска (`CITIES`); null — не указан. */
+  city: text('city'),
 });
 
 export const users = sqliteTable('users', {
@@ -37,6 +43,12 @@ export const users = sqliteTable('users', {
   createdAt: integer('created_at').notNull(),
   /** Человек удалил свои данные: профиль обезличен, `tg_id = -id`, повторный вход создаёт новый профиль. */
   deletedAt: integer('deleted_at'),
+  /** Кто видит профиль: только общие группы или все. */
+  profileVisibility: text('profile_visibility', { enum: PROFILE_VISIBILITIES }).notNull().default('groups'),
+  /** Скрыт модерацией по жалобе: для посторонних закрыт, даже если `profile_visibility = 'public'`. */
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+  /** Город игрока для поиска (`CITIES`). */
+  city: text('city'),
 });
 
 export const memberships = sqliteTable(
@@ -93,6 +105,10 @@ export const events = sqliteTable('events', {
   teamsMessageId: integer('teams_message_id'),
   createdBy: integer('created_by').notNull().references(() => users.id),
   createdAt: integer('created_at').notNull(),
+  /** Открытый матч: сколько мест отдано посторонним; null — матч не в поиске. */
+  openSpots: integer('open_spots'),
+  /** Матч своей группы в матче команд (openspec/changes/team-matches). */
+  teamMatchId: integer('team_match_id'),
 }, t => [index('events_game_review_recovery').on(t.reviewSyncPending,t.completedAt)]);
 
 export const signups = sqliteTable(
@@ -275,6 +291,8 @@ export const feedPosts = sqliteTable('feed_posts', {
   createdAt: integer('created_at').notNull(),
   /** Карточки поста «Церемония» (`CeremonyCard[]`); у остальных постов null. */
   payloadJson: text('payload_json'),
+  /** Кого называет пост: JSON-массив id людей, 0 — гость без профиля; null — пост старше миграции 0031. */
+  peopleJson: text('people_json'),
 }, t => [uniqueIndex('feed_posts_event_slot').on(t.eventId, t.slot), index('feed_posts_community_time').on(t.communityId, t.createdAt)]);
 
 export const feedReactions = sqliteTable('feed_reactions', {
@@ -332,3 +350,194 @@ export const opsState = sqliteTable('ops_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/** Подписка на игрока (`user`) или команду (`community`). */
+export const follows = sqliteTable('follows', {
+  followerId: integer('follower_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: FOLLOW_KINDS }).notNull(),
+  targetId: integer('target_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.followerId, t.targetKind, t.targetId] }), index('follows_target').on(t.targetKind, t.targetId)]);
+
+/** Блокировка: заблокированный не видит открытый профиль заблокировавшего вне общих групп. */
+export const blocks = sqliteTable('blocks', {
+  blockerId: integer('blocker_id').notNull().references(() => users.id),
+  blockedId: integer('blocked_id').notNull().references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index('blocks_blocked').on(t.blockedId)]);
+
+/** Жалоба администратору приложения. Для поста `target_id` — матч, `target_slot` — слот поста. */
+export const reports = sqliteTable('reports', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  reporterId: integer('reporter_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: REPORT_TARGETS }).notNull(),
+  targetId: integer('target_id').notNull(),
+  targetSlot: text('target_slot').notNull().default(''),
+  reason: text('reason', { enum: REPORT_REASONS }).notNull(),
+  comment: text('comment'),
+  status: text('status', { enum: ['open', 'hidden', 'dismissed'] }).notNull().default('open'),
+  createdAt: integer('created_at').notNull(),
+  resolvedAt: integer('resolved_at'),
+}, t => [
+  uniqueIndex('reports_open').on(t.reporterId, t.targetKind, t.targetId, t.targetSlot).where(sql`status = 'open'`),
+  index('reports_reporter_time').on(t.reporterId, t.createdAt),
+  index('reports_target').on(t.targetKind, t.targetId, t.targetSlot),
+]);
+export type ReportRow = typeof reports.$inferSelect;
+
+/** Свой пост игрока или команды (`community_id`). Автор пуст, если он удалил свои данные, а пост команды остался. */
+export const userPosts = sqliteTable('user_posts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  communityId: integer('community_id').references(() => communities.id),
+  audience: text('audience', { enum: POST_AUDIENCES }).notNull().default('groups'),
+  text: text('text').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  editedAt: integer('edited_at'),
+  deletedAt: integer('deleted_at'),
+  moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
+  /** История: пропадает в это время; у обычного поста — null (openspec/changes/social-mechanics). */
+  expiresAt: integer('expires_at'),
+  /** Закреплён на странице команды. */
+  pinnedAt: integer('pinned_at'),
+}, t => [index('user_posts_expires').on(t.expiresAt), index('user_posts_author_time').on(t.authorUserId, t.createdAt), index('user_posts_community_time').on(t.communityId, t.createdAt)]);
+export type UserPostRow = typeof userPosts.$inferSelect;
+
+/** Кто посмотрел историю. */
+export const storyViews = sqliteTable('story_views', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  viewedAt: integer('viewed_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+/** Опрос в посте: варианты по порядку, текст поста — вопрос. */
+export const postPolls = sqliteTable('post_polls', {
+  postId: integer('post_id').primaryKey().references(() => userPosts.id),
+  optionsJson: text('options_json').notNull(),
+});
+export const pollVotes = sqliteTable('poll_votes', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  option: integer('option').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+/** «Сохранённое»: закладки человека; автор о них не знает. */
+export const postSaves = sqliteTable('post_saves', {
+  userId: integer('user_id').notNull().references(() => users.id),
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId] })]);
+
+/** Фото: JPEG в base64 (пока в D1, см. design.md «Фото»); `post_id` пуст, пока фото не прикреплено к посту. */
+export const media = sqliteTable('media', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  ownerUserId: integer('owner_user_id').notNull().references(() => users.id),
+  key: text('key').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  size: integer('size').notNull(),
+  data: text('data').notNull(),
+  postId: integer('post_id').references(() => userPosts.id),
+  position: integer('position').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+}, t => [uniqueIndex('media_key').on(t.key), index('media_post').on(t.postId, t.position), index('media_owner_time').on(t.ownerUserId, t.createdAt)]);
+
+/** Комментарий к своему посту (`user_post`, id поста) или к посту о матче (`feed`, матч и слот). */
+export const comments = sqliteTable('comments', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  targetSlot: text('target_slot').notNull().default(''),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  text: text('text').notNull(),
+  createdAt: integer('created_at').notNull(),
+  deletedAt: integer('deleted_at'),
+}, t => [index('comments_target').on(t.targetKind, t.targetId, t.targetSlot, t.id), index('comments_author_time').on(t.authorUserId, t.createdAt)]);
+export type CommentRow = typeof comments.$inferSelect;
+
+export const userPostReactions = sqliteTable('user_post_reactions', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  reaction: text('reaction', { enum: FEED_REACTIONS }).notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+
+/** «Активность»: что случилось с постами и профилем человека. Цель — пост (`user_post` или `feed` по id строки ленты) или профиль. */
+export const activity = sqliteTable('activity', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id),
+  kind: text('kind', { enum: ACTIVITY_KINDS }).notNull(),
+  actorUserId: integer('actor_user_id').references(() => users.id),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user', 'event', 'team_match'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  preview: text('preview').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  readAt: integer('read_at'),
+}, t => [index('activity_user_time').on(t.userId, t.createdAt), index('activity_target').on(t.targetKind, t.targetId)]);
+
+/** Окно личных сообщений о комментариях: одно сообщение на пост за 30 минут, остальные копятся в `pending`. */
+export const commentNotices = sqliteTable('comment_notices', {
+  userId: integer('user_id').notNull().references(() => users.id),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed'] }).notNull(),
+  targetId: integer('target_id').notNull(),
+  lastSentAt: integer('last_sent_at').notNull().default(0),
+  pending: integer('pending').notNull().default(0),
+}, t => [primaryKey({ columns: [t.userId, t.targetKind, t.targetId] })]);
+
+/** Матч двух команд: вызов, затем результат с подтверждением (openspec/changes/team-matches). */
+export const teamMatches = sqliteTable('team_matches', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  homeCommunityId: integer('home_community_id').notNull().references(() => communities.id),
+  awayCommunityId: integer('away_community_id').notNull().references(() => communities.id),
+  status: text('status', { enum: TEAM_MATCH_STATUSES }).notNull().default('pending'),
+  date: text('date').notNull(),
+  startTime: text('start_time'),
+  place: text('place'),
+  message: text('message').notNull().default(''),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+  decidedBy: integer('decided_by').references(() => users.id),
+  decidedAt: integer('decided_at'),
+  homeEventId: integer('home_event_id').references(() => events.id),
+  awayEventId: integer('away_event_id').references(() => events.id),
+  homeReportHome: integer('home_report_home'),
+  homeReportAway: integer('home_report_away'),
+  awayReportHome: integer('away_report_home'),
+  awayReportAway: integer('away_report_away'),
+  reportedBy: integer('reported_by').references(() => users.id),
+  reportedAt: integer('reported_at'),
+  confirmedAt: integer('confirmed_at'),
+}, t => [index('team_matches_home').on(t.homeCommunityId, t.status), index('team_matches_away').on(t.awayCommunityId, t.status), index('team_matches_status_time').on(t.status, t.reportedAt)]);
+export type TeamMatchRow = typeof teamMatches.$inferSelect;
+
+/** Заявка постороннего на открытый матч (openspec/changes/find-games). */
+export const matchRequests = sqliteTable('match_requests', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  eventId: integer('event_id').notNull().references(() => events.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  status: text('status', { enum: MATCH_REQUEST_STATUSES }).notNull().default('pending'),
+  createdAt: integer('created_at').notNull(),
+  decidedBy: integer('decided_by').references(() => users.id),
+  decidedAt: integer('decided_at'),
+}, t => [uniqueIndex('match_requests_event_user').on(t.eventId, t.userId), index('match_requests_user_time').on(t.userId, t.createdAt)]);
+export type MatchRequestRow = typeof matchRequests.$inferSelect;
+
+/** Объявление «Ищу команду» / «Ищем игрока». */
+export const wantedAds = sqliteTable('wanted_ads', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind', { enum: WANTED_KINDS }).notNull(),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  communityId: integer('community_id').references(() => communities.id),
+  city: text('city').notNull(),
+  position: text('position', { enum: ['goalkeeper', 'defender', 'midfielder', 'forward', 'universal'] }),
+  text: text('text').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  closedAt: integer('closed_at'),
+}, t => [index('wanted_ads_city_time').on(t.city, t.expiresAt), index('wanted_ads_author').on(t.authorUserId)]);
+export type WantedAdRow = typeof wantedAds.$inferSelect;
+
+export const wantedResponses = sqliteTable('wanted_responses', {
+  adId: integer('ad_id').notNull().references(() => wantedAds.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.adId, t.userId] })]);

@@ -1,6 +1,6 @@
 import { formatRating, playingPositionLabel, type MemberDto, type PlayersDto, type PlayerSummaryDto } from '@altynka/core';
 import { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../lib/api';
 import { haptic } from '../lib/tg';
 import { showGroups, useMe } from '../state/me';
@@ -76,6 +76,12 @@ export function Players({ selectedUserId }: { selectedUserId?: number } = {}) {
   const empty = data && !data.groups.some(g => g.players.some(p => p.displayName.toLocaleLowerCase('ru').includes(needle)));
   return <Screen title="Игроки" back="/profile">
     <label className="form player-search"><span className="sr-only">Поиск игрока</span><input type="search" placeholder="Найти по имени" value={search} onChange={e => setSearch(e.target.value)} /></label>
+    {/* Соцсеть: поиск за пределами своих групп живёт на отдельном экране, сюда — короткий вход с тем же запросом. */}
+    {me.social && <Link className="card material-graphite task-preview discover-entry" href={`/discover${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`}>
+      <span className="task-icon"><Icon name="search" /></span>
+      <span className="task-copy"><b>{search.trim() ? `Искать «${search.trim()}» везде` : 'Найти другие команды и игроков'}</b><small>Открытые профили и команды вне твоих групп</small></span>
+      <Icon name="back" className="chevron-right" />
+    </Link>}
     {loading && !data && <PlayersSkeleton />}{error && <ErrorNote text="Не получилось загрузить игроков" retry={reload} />}
     {empty && <EmptyState title={search ? 'Игрок не найден' : 'В команде пока никого'} text={search ? 'Попробуй другое имя.' : 'Игроки появятся после открытия приложения из группы.'} />}
     {data?.groups.map(group => <GroupSection key={group.community.id} group={group} titled={showGroups(me)} search={search} onChanged={reload} className={reveal} />)}

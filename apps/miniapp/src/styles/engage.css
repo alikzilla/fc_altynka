@@ -1,0 +1,88 @@
+/* Истории, опросы, закладки, закреп и серия (openspec/changes/social-mechanics). Карточки уточнены .card: общий .card идёт позже. */
+
+/* Ряд историй над лентой: прокручивается вбок внутри себя, страница — нет. */
+.stories { margin: 0 0 12px; min-width: 0; }
+.stories-row { display: flex; gap: 12px; margin: 0; padding: 2px 2px 4px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.stories-row::-webkit-scrollbar { display: none; }
+.stories-row > li { flex: 0 0 auto; }
+.story-bubble { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 68px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
+.story-ring { position: relative; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: conic-gradient(from 210deg, #ff9a3c, #ff4e6a, var(--accent), #ff9a3c); padding: 2.5px; }
+.story-ring > .avatar, .story-ring > .feed-icon { width: 100%; height: 100%; border: 2.5px solid var(--bg, #000); border-radius: 50%; }
+.story-ring.seen, .story-ring.own { background: var(--line); }
+.story-plus { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--bg, #000); border-radius: 50%; background: var(--accent); color: var(--accent-soft); }
+.story-plus svg { width: 14px; height: 14px; stroke-width: 2.4; }
+.story-name { max-width: 68px; overflow: hidden; color: var(--hint); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.story-bubble:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+
+/* Просмотр истории: высокий лист, кадр 9:16 с тап-зонами. */
+.story-sheet .sheet-content { display: flex; flex-direction: column; gap: 10px; }
+.story-progress { display: flex; gap: 4px; }
+.story-progress > span { flex: 1; height: 3px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.story-progress i { display: block; height: 100%; background: var(--text); transform-origin: left; }
+.story-frame { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 14; max-height: 62vh; overflow: hidden; border-radius: 22px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 55%, #000), #120d1c); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.story-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-text { position: relative; z-index: 1; max-width: 100%; margin: 0; padding: 18px; color: #fff; font-size: 22px; font-weight: 650; line-height: 1.3; text-align: center; overflow-wrap: anywhere; white-space: pre-wrap; text-wrap: balance; }
+.story-frame.photo .story-text { align-self: end; width: 100%; padding: 40px 16px 16px; background: linear-gradient(transparent, #000a); font-size: 16px; font-weight: 500; }
+.story-tap { position: absolute; top: 0; bottom: 0; z-index: 2; border: 0; background: none; cursor: pointer; }
+.story-tap.prev { left: 0; width: 34%; }
+.story-tap.next { right: 0; width: 66%; }
+.story-tap:focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 22px; }
+.story-actions { display: flex; align-items: center; gap: 12px; min-height: 44px; flex-wrap: wrap; }
+.story-actions .btn-text { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; color: var(--accent); font-weight: 550; }
+.story-actions .btn-text svg { width: 16px; height: 16px; }
+.story-actions .btn-text.danger-text { color: var(--danger); }
+.story-actions-gap { flex: 1; }
+.story-viewers { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.story-viewers li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.story-viewers b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.story-compose-pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 120px; border: 1px dashed var(--line); color: var(--accent); font-weight: 550; cursor: pointer; }
+.story-compose-pick svg { width: 18px; height: 18px; }
+.story-compose-photo { position: relative; overflow: hidden; border-radius: 18px; }
+.story-compose-photo img { display: block; width: 100%; max-height: 50vh; object-fit: cover; }
+
+/* Опрос в посте. */
+.poll { display: flex; flex-direction: column; gap: 8px; }
+.poll-option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 10px 14px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); font-size: 15px; text-align: left; cursor: pointer; }
+.poll-option:not(.shown):hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.poll-option.chosen { border-color: color-mix(in srgb, var(--accent) 80%, transparent); }
+.poll-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 22%, transparent); transition: width .3s ease; }
+.poll-text, .poll-share { position: relative; }
+.poll-text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.poll-text svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--accent); stroke-width: 2.4; }
+.poll-share { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.poll-total { font-size: 13px; }
+.poll-editor { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.poll-editor legend { margin-bottom: 6px; color: var(--hint); font-size: 13px; }
+.poll-editor-row { display: flex; align-items: center; gap: 8px; }
+.poll-input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); font-size: 16px; }
+.poll-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.poll-remove { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--hint); cursor: pointer; }
+.poll-remove svg { width: 18px; height: 18px; }
+.poll-editor > .btn-text { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 40px; padding: 0; color: var(--accent); font-weight: 550; }
+.poll-editor > .btn-text svg { width: 16px; height: 16px; }
+
+/* Закладка и закреп. */
+.feed-reaction.post-save { margin-left: auto; }
+.feed-reaction.post-save svg { width: 16px; height: 16px; }
+.feed-reaction.post-save[aria-pressed='true'] svg { fill: currentColor; color: var(--accent); }
+.post-pinned-note { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--accent); font-size: 13px; font-weight: 550; }
+.post-pinned-note svg { width: 14px; height: 14px; }
+
+/* Двойной тап по фото: вспышка 🔥 поверх. */
+.double-tap { position: relative; }
+.double-tap-burst { position: absolute; top: 50%; left: 50%; font-size: 72px; line-height: 1; pointer-events: none; transform: translate(-50%, -50%) scale(.6); opacity: 0;
+  animation: double-tap-burst .7s ease-out; filter: drop-shadow(0 4px 12px #0006); }
+@keyframes double-tap-burst { 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 60% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(.9); } }
+
+/* Серия недель в профиле игрока. */
+.streak-badge { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; padding: 6px 12px; border-radius: 99px;
+  background: color-mix(in srgb, #ff7a2f 18%, transparent); color: var(--text); font-size: 14px; }
+.streak-badge b { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .double-tap-burst { animation: none; opacity: 0; }
+  .poll-bar { transition: none; }
+}

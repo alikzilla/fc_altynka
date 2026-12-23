@@ -1,0 +1,123 @@
+/* «Найти игру»: город, открытые матчи, объявления «ищу» (openspec/changes/find-games). */
+.find-screen .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.find-top { display: flex; align-items: center; gap: 10px; }
+.find-city { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+.find-city > svg { position: absolute; inset-inline-start: 14px; width: 18px; height: 18px; color: var(--blue-ink); pointer-events: none; }
+.find-city select, .city-select {
+  appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; min-height: 44px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b6b2c2' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 16px;
+  color: var(--text); font: inherit; font-size: 16px; padding-inline: 42px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.city-select { width: auto; max-width: 48%; flex-shrink: 0; padding-inline: 12px 36px; font-size: 15px; }
+.city-row { gap: 12px; }
+.find-search-link { flex-shrink: 0; gap: 6px; }
+.find-search-link svg { width: 18px; height: 18px; }
+.find-hint { margin: 0; font-size: 13px; }
+.find-panel { display: flex; flex-direction: column; gap: 12px; }
+.find-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+.card.find-game, .card.find-ad { display: flex; flex-direction: column; gap: 8px; }
+.find-game-head, .find-ad-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.find-game-head small, .find-ad-head small { flex-shrink: 0; font-size: 13px; }
+.find-game-team { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; text-align: start; }
+.find-game-team b { overflow-wrap: anywhere; min-width: 0; }
+.find-game-team .discover-team-mark { width: 36px; height: 36px; }
+.find-game-team .discover-team-mark svg { width: 18px; height: 18px; }
+.find-game-when { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; overflow-wrap: anywhere; min-width: 0; }
+.find-game-when svg { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; color: var(--blue-ink); }
+.find-game-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 4px; }
+.find-game-foot .btn { flex-shrink: 0; }
+.find-game-spots { font-size: 15px; }
+.find-game-spots b { font-size: 18px; }
+.find-game-pending { color: var(--blue-ink); font-size: 13px; }
+.find-confirm-when { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.find-ad-kind { margin: 0; color: var(--text); opacity: .82; font-size: 13px; font-weight: 600; }
+.find-ad-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.find-ads-top { display: flex; flex-direction: column; gap: 12px; }
+.find-ads-top .btn svg { width: 18px; height: 18px; }
+.find-ad-form { display: flex; flex-direction: column; gap: 12px; }
+.find-ad-form .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Организатор на странице матча: набор игроков со стороны. */
+.card.open-spots { display: flex; flex-direction: column; gap: 12px; }
+.open-spots-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.open-spots-head > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.open-spots-head h2 { margin: 0; font-size: 17px; }
+.open-spots-head small { font-size: 13px; }
+.open-spots-head .btn { flex-shrink: 0; }
+.open-spots-requests { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.open-spots-requests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.open-spots-person { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 160px; text-align: start; color: inherit; }
+.open-spots-person > span { display: flex; flex-direction: column; min-width: 0; }
+.open-spots-person b { overflow-wrap: anywhere; }
+.open-spots-person small { font-size: 13px; }
+.open-spots-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.open-spots-taken { color: var(--blue-ink); font-size: 13px; }
+.open-spots-stepper { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 8px 0; }
+.open-spots-stepper .btn { width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 22px; }
+.open-spots-stepper output { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
+.open-spots-stepper b { font-size: 32px; font-variant-numeric: tabular-nums; }
+.sheet-buttons { display: flex; flex-direction: column; gap: 8px; }
+
+/* Матчи команд (openspec/changes/team-matches). */
+.league { display: flex; flex-direction: column; gap: 12px; }
+.card.league-table { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.league-table th, .league-table td { padding: 10px 6px; text-align: center; font-size: 15px; vertical-align: middle; }
+.league-table thead th { opacity: .72; font-size: 12px; font-weight: 600; }
+.league-table abbr { text-decoration: none; }
+.league-table col, .league-table th:nth-child(1), .league-table td:nth-child(1) { width: 32px; }
+.league-table th:nth-child(3), .league-table td:nth-child(3) { width: 40px; }
+.league-table th:nth-child(4), .league-table td:nth-child(4) { width: 76px; }
+.league-table th:nth-child(5), .league-table td:nth-child(5) { width: 64px; }
+.league-table tbody th { text-align: start; font-weight: 400; overflow-wrap: anywhere; }
+.league-table tbody th a { display: block; color: inherit; font-weight: 600; text-decoration: none; }
+.league-table tbody th small { display: block; font-size: 12px; }
+.league-table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.league .btn svg { width: 18px; height: 18px; }
+
+.card.team-league { display: flex; flex-direction: column; gap: 12px; }
+.team-league-head { display: flex; align-items: center; gap: 14px; }
+.team-league-rating { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; min-width: 64px; }
+.team-league-rating b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.team-league-rating small { font-size: 12px; }
+.team-league-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.team-league-copy h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.team-league-copy small { font-size: 13px; }
+.team-league-recent { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.team-league .btn svg { width: 18px; height: 18px; }
+.team-match-line { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.team-match-line small { font-size: 12px; }
+.team-match-line a { color: inherit; text-decoration: none; }
+.team-match-line b { font-variant-numeric: tabular-nums; padding-inline: 4px; }
+.team-match-line.win b { color: var(--blue-ink); }
+
+.team-matches { display: flex; flex-direction: column; gap: 20px; }
+.team-matches section { display: flex; flex-direction: column; gap: 12px; }
+.card.team-match-card { display: flex; flex-direction: column; gap: 8px; }
+.team-match-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.team-match-head .discover-team-mark { width: 36px; height: 36px; }
+.team-match-head .discover-team-mark svg { width: 18px; height: 18px; }
+.team-match-copy { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.team-match-copy small { font-size: 12px; }
+.team-match-copy a { color: inherit; text-decoration: none; }
+.team-match-message { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.team-match-note { margin: 0; font-size: 13px; color: var(--blue-ink); overflow-wrap: anywhere; }
+.team-match-note.disputed { color: var(--danger); }
+
+.card.rival-card { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.rival-card .discover-team-mark { width: 40px; height: 40px; }
+.rival-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rival-copy small { font-size: 12px; }
+.rival-copy a { color: inherit; text-decoration: none; }
+.rival-score { flex-shrink: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
+.rival-card .btn { flex-shrink: 0; }
+
+.challenge-form { display: flex; flex-direction: column; gap: 12px; }
+.challenge-when { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.score-sheet { display: flex; flex-direction: column; gap: 16px; padding: 4px 0; }
+.score-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.score-stepper-team { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.score-stepper-controls { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.score-stepper-controls .btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; }
+.score-stepper-controls output { min-width: 32px; text-align: center; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.league-table thead th:nth-child(2) { text-align: start; }

@@ -41,7 +41,9 @@ export function Home() {
     const node = carousel.current?.children[next] as HTMLElement | undefined;
     if (node) carousel.current?.scrollTo({ left: node.offsetLeft, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
-  return <Screen title={recent && !upcoming.length ? 'Последний матч' : 'Ближайший матч'}>
+  // Соцсеть: поиск людей и команд — в шапке главной, как в привычных соцсетях.
+  const search = me.social ? <Link href="/discover" className="sheet-close screen-search" aria-label="Поиск игроков и команд"><Icon name="search" /></Link> : undefined;
+  return <Screen title={recent && !upcoming.length ? 'Последний матч' : 'Ближайший матч'} action={search}>
     {recent && !upcoming.length && <ResultCard event={recent} result={recent.myResult!} tasks={tasks} />}
     {loading && !data && <HomeMatchSkeleton />}
     {error && <ErrorNote text="Не получилось загрузить сборы" retry={reload} />}
@@ -57,6 +59,12 @@ export function Home() {
       <div className="card list material-graphite guest-matches">{guestMatches.map(g => <Link key={g.eventId} className="guest-match-row" href={`/event/${g.eventId}`}>
         <span className="guest-match-copy"><GroupTag community={g.community} always /><span>{formatDateRu(g.date)}{g.startTime ? `, ${g.startTime}` : ''}</span></span><Icon name="back" className="chevron-right" />
       </Link>)}</div></section>}
+    {/* Соцсеть: матч со свободными местами или команда в своём городе — короткий вход в «Найти игру». */}
+    {me.social && data && <Link className={`card material-graphite task-preview discover-entry find-entry ${reveal}`} href="/find">
+      <span className="task-icon"><Icon name="ball" /></span>
+      <span className="task-copy"><b>Найти игру</b><small>{me.find?.city ? `Матчи со свободными местами и объявления, ${me.find.city}` : 'Матчи со свободными местами и объявления в твоём городе'}</small></span>
+      <Icon name="back" className="chevron-right" />
+    </Link>}
     {(notifications.loading && !notifications.data || notifications.error || otherTasks.length > 0) && <section className="home-section" aria-labelledby="home-tasks"><div className="section-heading"><h2 id="home-tasks">Нужно сделать</h2><Link href="/notifications">Все задачи<Icon name="arrow" /></Link></div>
       {notifications.loading && !notifications.data && <HomeTasksSkeleton groups={showGroups(me)} />}
       {notifications.error && <ErrorNote text="Не получилось обновить задачи" retry={notifications.reload} />}

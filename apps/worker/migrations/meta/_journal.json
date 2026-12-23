@@ -204,6 +204,41 @@
       "when": 1796060000000,
       "tag": "0030_trimmed_match_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796070000000,
+      "tag": "0031_public_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796080000000,
+      "tag": "0032_user_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796081000000,
+      "tag": "0033_find_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796167400000,
+      "tag": "0034_team_matches",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796253800000,
+      "tag": "0035_social_mechanics",
+      "breakpoints": true
     }
   ]
 }

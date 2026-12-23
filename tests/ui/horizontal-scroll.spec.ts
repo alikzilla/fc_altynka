@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { gameStatisticsWorld } from './game-statistics-fixture';
-import { close, longWorld, name, place, sheet, visit } from './long-world';
+import { close, LONG, longWorld, name, place, sheet, visit } from './long-world';
 
 /**
  * Worst case for width: a 320px phone, names and titles without a single space, the largest amounts.
@@ -41,6 +41,111 @@ test('player screens and their sheets never scroll sideways with long names at 3
   for (const row of await picker.locator('.pick-row').all()) await row.click();
   await expect(picker.getByRole('button', { name: /^Добавить \d+ участник/ })).toBeVisible();
   await close(page);
+});
+
+test('social screens and sheets never scroll sideways with long names at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await visit(page, '/');
+  await page.getByRole('tab', { name: 'Подписки' }).click();
+  await expect(page.getByText(/забрали вечер/)).toBeVisible();
+  await visit(page, '/discover');
+  await expect(page.getByRole('heading', { name: 'Мои подписки' })).toBeVisible();
+  await page.getByRole('searchbox').fill('Алекс');
+  await expect(page.getByRole('heading', { name: 'Открытые профили' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Из моих групп' })).toBeVisible();
+  await page.getByRole('button', { name: 'Команды' }).click();
+  await expect(page.getByRole('heading', { name: 'Открытые команды' })).toBeVisible();
+  await visit(page, '/players');
+  await expect(page.getByRole('link', { name: /Найти другие команды и игроков/ })).toBeVisible();
+  await visit(page, '/team/50');
+  await expect(page.getByText('Открытая команда')).toBeVisible();
+  const menu = await sheet(page, page.getByRole('button', { name: 'Действия с командой' }), `${LONG}Открытая`);
+  await sheet(page, menu.getByRole('button', { name: /Пожаловаться/ }), 'Пожаловаться на команду');
+  await close(page);
+  await visit(page, '/players/6');
+  await expect(page.getByRole('button', { name: 'Подписаться' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Пожаловаться или заблокировать' }), name(6));
+  await close(page);
+  await visit(page, '/profile');
+  await sheet(page, page.getByRole('button', { name: /Кто видит мой профиль/ }), 'Кто видит мой профиль');
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: /Заблокированные/ }), 'Заблокированные');
+  await close(page);
+});
+
+test('own posts, the composer, the discussion and activity never scroll sideways at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await page.route('**/media/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#365"/></svg>' }));
+  await visit(page, '/');
+  await expect(page.locator('.post-photos.n4').first()).toBeVisible();
+  const composer = await sheet(page, page.getByRole('button', { name: 'Написать' }), 'Новый пост');
+  await composer.getByRole('radio').nth(1).click();
+  await close(page);
+  await sheet(page, page.locator('.user-post').first().getByRole('button', { name: 'Действия с постом' }), 'Пост');
+  await close(page);
+  await visit(page, '/post/77');
+  await expect(page.getByRole('button', { name: 'Показать предыдущие' })).toBeVisible();
+  await page.getByRole('list', { name: 'Комментарии' }).getByRole('button', { name: 'Ответить' }).first().click();
+  await sheet(page, page.getByRole('button', { name: 'Действия с комментарием' }).first(), 'Комментарий');
+  await close(page);
+  await visit(page, '/notifications?tab=activity');
+  await expect(page.getByText(/ещё 999 человек/)).toBeVisible();
+  await visit(page, '/profile');
+  await expect(page.getByRole('heading', { name: 'Мои посты' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сохранённое' })).toBeVisible();
+});
+
+test('stories, polls and popular never scroll sideways at 320px', async ({ page }) => {
+  // Истории не листаются сами, пока шаг открывает листы.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await longWorld(page, 'admin', { social: true });
+  await page.route('**/media/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#365"/></svg>' }));
+  await visit(page, '/');
+  await expect(page.locator('.poll-option').first()).toBeVisible();
+  await expect(page.locator('.post-pinned-note')).toBeVisible();
+  await page.getByRole('tab', { name: 'Популярное' }).click();
+  await expect(page.locator('.poll-option').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Мои группы' }).click();
+  const viewer = await sheet(page, page.getByRole('button', { name: /^История: / }).first(), new RegExp(LONG));
+  await expect(viewer.locator('.story-text')).toBeVisible();
+  await close(page);
+  const own = await sheet(page, page.getByRole('button', { name: 'Моя история' }), new RegExp(LONG));
+  await sheet(page, own.getByRole('button', { name: /просмотров/ }), 'Просмотры');
+  await close(page);
+  await close(page);
+  const composer = await sheet(page, page.getByRole('button', { name: 'Написать' }), 'Новый пост');
+  await composer.getByRole('button', { name: 'Опрос' }).click();
+  await composer.getByRole('textbox', { name: 'Вариант 1' }).fill(`${'Ж'.repeat(60)}`);
+  await close(page);
+});
+
+test('find a game, ads and open spots never scroll sideways at 320px', async ({ page }) => {
+  await longWorld(page, 'admin', { social: true });
+  await visit(page, '/find');
+  await expect(page.getByRole('button', { name: 'Отменить заявку' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Хочу сыграть' }), 'Попроситься на матч');
+  await close(page);
+  await visit(page, '/find?tab=ads');
+  await sheet(page, page.getByRole('button', { name: 'Откликнуться' }), 'Откликнуться');
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: 'Разместить объявление' }), 'Новое объявление');
+  await close(page);
+  await visit(page, '/find?tab=teams');
+  await expect(page.getByRole('table')).toBeVisible();
+  await visit(page, '/team-matches');
+  await expect(page.getByRole('button', { name: 'Принять' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Счёт' }), 'Счёт матча');
+  await close(page);
+  await visit(page, '/team/50');
+  await expect(page.getByText('1016')).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Вызвать на матч' }), 'Вызвать на матч');
+  await close(page);
+  await visit(page, '/event/1');
+  await expect(page.getByRole('button', { name: 'Принять' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Изменить набор' }), 'Ищем игроков');
+  await close(page);
+  await visit(page, '/profile');
+  await expect(page.getByText('Мой город')).toBeVisible();
 });
 
 test('organizer screens and their sheets never scroll sideways with long names at 320px', async ({ page }) => {

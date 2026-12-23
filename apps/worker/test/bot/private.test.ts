@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { bills, billLines, events, users } from '../../src/db/schema';
+import { bills, billLines, events, reports, users } from '../../src/db/schema';
 import { __setTgClientForTests } from '../../src/telegram/client';
 import { FakeTg } from '../fakes/fakeTg';
 import { db, seedCommunity, seedUser, localUser } from '../helpers';
@@ -252,4 +252,21 @@ test('menu buttons redraw the same message and plain text opens the menu instead
   if (update.message) update.message.entities = [];
   await t.bot.handleUpdate(update);
   expect(texts(t)).toContain('Активных матчей пока нет');
+});
+
+test('report buttons: only the app admin (ADMIN_TG_ID) hides, dismisses or brings back', async () => {
+  const target = await seedUser('Нарушитель', { tgId: 777 });
+  const reporter = await seedUser('Заявитель', { tgId: 778 });
+  await db().update(users).set({ profileVisibility: 'public' }).where(eq(users.id, target.id));
+  const [r] = await db().insert(reports).values({ reporterId: reporter.id, targetKind: 'user', targetId: target.id, reason: 'abuse', createdAt: 0 }).returning();
+  const t = makeTestBot();
+  await t.bot.handleUpdate(privateTap(501, `rep:${r.id}:h`));
+  expect((await localUser(target.id)).moderationHidden).toBe(false);
+  await t.bot.handleUpdate(privateTap(1, `rep:${r.id}:h`));
+  expect((await localUser(target.id)).moderationHidden).toBe(true);
+  expect((await db().select().from(reports))[0].status).toBe('hidden');
+  expect(JSON.stringify(t.calls.filter(c => c.method === 'editMessageText').at(-1)!.payload)).toContain(`rep:${r.id}:u`);
+  await t.bot.handleUpdate(privateTap(1, `rep:${r.id}:u`));
+  expect((await localUser(target.id)).moderationHidden).toBe(false);
+  expect((await db().select().from(reports))[0].status).toBe('dismissed');
 });

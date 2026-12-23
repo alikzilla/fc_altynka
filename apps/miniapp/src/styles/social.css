@@ -1,0 +1,63 @@
+/* Соцсеть: подписки, команда, жалобы и настройки видимости (флаг PUBLIC_PROFILES_ENABLED). */
+/* Карточки ниже уточнены классом .card: общий .card в app.css идёт позже импортов и иначе перебивает раскладку. */
+.card.social-follow-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.social-follow-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.social-follow-copy small { color: var(--hint); font-size: 13px; }
+.social-follow-row .btn { flex-shrink: 0; }
+
+.social-choices { display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; border: 0; }
+.social-choice { display: flex; flex-direction: row !important; align-items: flex-start; gap: 12px; min-height: 54px; padding: 14px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.social-choice:last-child { border-bottom: 0; }
+.social-choice input { flex-shrink: 0; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+.social-choice > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.social-choice small { color: var(--hint); font-size: 13px; font-weight: 400; }
+.social-report { gap: 12px; }
+.social-menu-note { margin: 8px 0 0; font-size: 13px; }
+
+.social-blocked-row { cursor: default; }
+.social-blocked-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.social-blocked-person b { overflow-wrap: anywhere; }
+.social-blocked-row .btn-text { flex-shrink: 0; }
+
+.feed-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.card.feed-empty { align-items: flex-start; }
+.feed-empty p { margin: 0; }
+.feed-empty-text { margin: 0; }
+
+/* Экран «Поиск». */
+.screen-search { align-self: center; }
+.screen-search svg { width: 20px; height: 20px; }
+.discover-search { gap: 0; }
+.discover-field { position: relative; display: flex; align-items: center; min-width: 0; }
+.discover-field > svg { position: absolute; left: 16px; width: 18px; height: 18px; color: var(--hint); pointer-events: none; }
+.discover-field input { width: 100%; padding-left: 44px; }
+.discover-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.discover-hint { margin: 0; font-size: 13px; }
+.card.discover-own { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.discover-own > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.discover-own small { font-size: 13px; }
+.discover-own .btn { flex-shrink: 0; }
+.discover-section { display: flex; flex-direction: column; gap: 12px; }
+.player-directory > li.discover-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.discover-row > .player-directory-row { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.btn.discover-follow { flex-shrink: 0; min-height: 36px; padding: 8px 14px; font-size: 13px; }
+.discover-entry { color: inherit; text-decoration: none; }
+
+.discover-team-mark, .team-hero-mark { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; background: #ffffff15; box-shadow: inset 0 1px 1px #ffffff1f; }
+.discover-team-mark svg, .team-hero-mark svg { width: 22px; height: 22px; }
+
+.card.team-hero { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 14px 12px; }
+.team-hero-mark { width: 56px; height: 56px; }
+.team-hero-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.team-hero-copy b { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.team-hero-copy small { color: var(--blue-ink); font-size: 13px; }
+.team-hero-counts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.team-hero-counts > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+.team-hero-counts dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.team-hero-counts dt { color: var(--blue-ink); font-size: 13px; overflow-wrap: anywhere; }
+.team-hero > .btn { grid-column: 1 / -1; }
+.team-hidden-players { margin: -4px 0 0; font-size: 13px; }
+.team-result-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; width: 100%; color: inherit; text-decoration: none; }
+.team-result-row > svg { width: 14px; height: 14px; color: var(--hint); }
+.team-result-date { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.profile-social-settings { display: flex; flex-direction: column; gap: 20px; }
