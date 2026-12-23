@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation, useSearch } from 'wouter';
 import { Avatar, Icon } from '../components/Icon';
 import { MonthWheel, NumberStripes, RewindPlayer } from '../components/RewindArt';
-import { REWIND_POSES, type RewindPose } from '../components/rewindPoses';
+import type { RewindPose } from '../components/rewindPoses';
 import { REWIND_SHAPES, RewindShapes } from '../components/RewindShapes';
 import { ErrorNote } from '../components/ui';
 import { useResource } from '../hooks/useResource';
@@ -17,21 +17,14 @@ export const REWIND_SLIDE_MS = 6500;
 const HOLD_MS = 280;
 
 type Tone = 'lime' | 'pink' | 'blue' | 'orange' | 'violet' | 'mint' | 'cream' | 'black';
-/** 3D-картинки карточек: Microsoft Fluent Emoji (MIT), `public/art/rewind/<имя>.webp`, лицензия рядом. */
-export const REWIND_ART = ['running-shoe', 'trophy', 'people-hugging', 'handshake', 'crossed-swords', 'sports-medal', 'gem-stone', 'shield'] as const;
-type Art = typeof REWIND_ART[number];
-const artUrl = (art: Art) => `/art/rewind/${art}.webp`;
-/** У этих картинок низ срезан ровно: он плавно растворяется, а не обрывается. */
-const FLAT_BOTTOM: ReadonlySet<Art> = new Set(['people-hugging']);
 /** Переливы форм фона: по очереди от карточки к карточке. */
 const SHAPE_COLORS: readonly (readonly string[])[] = [
   ['#ff2d87', '#ff6a3d', '#ffd23f'], ['#3d5afe', '#22d3ee', '#c6f432'], ['#6c2bd9', '#ff4fa3', '#ffc2e0'],
   ['#c6f432', '#2de2a6', '#3d5afe'], ['#ff3b30', '#ff7a1a', '#ffd23f'],
 ];
 const TONE_BG: Record<Tone, string> = { lime: '#c6f432', pink: '#ff4fa3', blue: '#3d5afe', orange: '#ff7a1a', violet: '#6c2bd9', mint: '#2de2a6', cream: '#fff1d6', black: '#0b0b0f' };
-/** Картинка карточки: 3D-эмодзи, силуэт футболиста или ничего (тогда графика внутри самой карточки). */
-type Visual = Art | RewindPose | null;
-const isPose = (v: Visual): v is RewindPose => v !== null && v in REWIND_POSES;
+/** Картинка карточки: силуэт футболиста или значок в той же графике; null — графика внутри самой карточки. */
+type Visual = RewindPose | null;
 /** stripes — вместо форм фона число полосами во весь экран, текст карточки внизу. */
 interface Slide { key: string; tone: Tone; kicker: string; art: Visual; colors: readonly string[]; scene?: 'stripes'; body: ReactNode }
 type SlideInput = Omit<Slide, 'colors'>;
@@ -59,7 +52,7 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
     <p className="rewind-line">Матчи, голы, партнёры и награды. Касайся экрана, чтобы листать.</p>
   </> });
   if (!r.meetings) {
-    add({ key: 'empty', tone: 'black', kicker: 'Пока пусто', art: 'running-shoe', body: <>
+    add({ key: 'empty', tone: 'black', kicker: 'Пока пусто', art: 'boot', body: <>
       <h2 className="rewind-title">В {r.year} году нет ни одной встречи с записанными играми</h2>
       <p className="rewind-line">Итоги собираются из протоколов: когда организатор начинает встречу в мини-аппе и записывает игры.</p>
     </> });
@@ -101,33 +94,33 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       {r.winPercentage !== null && <h2 className="rewind-title">{r.winPercentage}% коротких игр — победы</h2>}
       {r.unbeatenRun > 1 && <p className="rewind-pill">Лучшая серия без поражений — {n(r.unbeatenRun, 'игра', 'игры', 'игр')} подряд</p>}
     </> });
-    if (r.teammates.length) add({ key: 'teammates', tone: 'black', kicker: 'Твои люди', art: 'people-hugging', body: <>
+    if (r.teammates.length) add({ key: 'teammates', tone: 'black', kicker: 'Твои люди', art: 'together', body: <>
       <h2 className="rewind-title">Чаще всего в одной команде</h2>
       <ol className="rewind-people">{r.teammates.map((t, i) => <li key={t.person.userId}>
         <span className="rewind-place">{i + 1}</span><Avatar name={t.person.displayName} photoUrl={t.person.photoUrl} />
         <span className="rewind-person"><b>{t.person.displayName}</b><small>{n(t.games, 'игра', 'игры', 'игр')} вместе · {n(t.wins, 'победа', 'победы', 'побед')}</small></span>
       </li>)}</ol>
     </> });
-    if (r.assistedBy || r.assistedTo) add({ key: 'passes', tone: 'pink', kicker: 'Связки', art: 'handshake', body: <>
+    if (r.assistedBy || r.assistedTo) add({ key: 'passes', tone: 'pink', kicker: 'Связки', art: 'passes', body: <>
       <h2 className="rewind-title">Голы на двоих</h2>
       {r.assistedBy && <Duo label="Пасы тебе" name={r.assistedBy.person.displayName} photoUrl={r.assistedBy.person.photoUrl}
         text={n(r.assistedBy.goals, 'голевой пас', 'голевых паса', 'голевых пасов')} />}
       {r.assistedTo && <Duo label="Твои пасы" name={r.assistedTo.person.displayName} photoUrl={r.assistedTo.person.photoUrl}
         text={`${n(r.assistedTo.goals, 'гол', 'гола', 'голов')} с твоей передачи`} />}
     </> });
-    if (r.rival) add({ key: 'rival', tone: 'black', kicker: 'Соперник года', art: 'crossed-swords', body: <>
+    if (r.rival) add({ key: 'rival', tone: 'black', kicker: 'Соперник года', art: 'duel', body: <>
       <Avatar name={r.rival.person.displayName} photoUrl={r.rival.person.photoUrl} large />
       <h2 className="rewind-title">{r.rival.person.displayName}</h2>
       <p className="rewind-line">{n(r.rival.games, 'очная игра', 'очные игры', 'очных игр')}: {n(r.rival.wins, 'победа', 'победы', 'побед')}, {n(r.rival.losses, 'поражение', 'поражения', 'поражений')}{r.rival.draws ? `, ${n(r.rival.draws, 'ничья', 'ничьи', 'ничьих')}` : ''}.</p>
       <p className="rewind-pill">В новом сезоне — реванш</p>
     </> });
     const awards = (Object.entries(r.awards) as [AwardKey, number][]).filter(([, count]) => count > 0);
-    if (awards.length || r.bestScore) add({ key: 'awards', tone: 'black', kicker: 'Признание', art: 'sports-medal', body: <>
+    if (awards.length || r.bestScore) add({ key: 'awards', tone: 'black', kicker: 'Признание', art: 'medal', body: <>
       {awards.length > 0 && <><h2 className="rewind-title">{n(awards.reduce((s, [, c]) => s + c, 0), 'награда', 'награды', 'наград')} от партнёров</h2>
         <ul className="rewind-chips">{awards.map(([key, count]) => <li key={key}>{key === 'mvp' && <Icon name="crown" />}{AWARD_SHORT_LABEL[key]}{count > 1 ? ` ×${count}` : ''}</li>)}</ul></>}
       {r.bestScore && <p className="rewind-line">Лучшая оценка за матч — <b>{score(r.bestScore.score)}</b> ({dayMonth(r.bestScore.date)}){r.averageScore !== null ? `, в среднем ${score(r.averageScore)}` : ''}.</p>}
     </> });
-    if (r.achievements.length) add({ key: 'achievements', tone: 'black', kicker: 'Достижения', art: 'gem-stone', body: <>
+    if (r.achievements.length) add({ key: 'achievements', tone: 'black', kicker: 'Достижения', art: 'gem', body: <>
       <h2 className="rewind-title">Открыто за год</h2>
       <ul className="rewind-achievements">{r.achievements.map(a => <li key={a.id} className={`tier-${a.tier}`}><b>{a.title}</b><span>{ACHIEVEMENT_TIER_LABEL[a.tier]}{a.levels > 1 ? ` · +${a.levels} ${plural(a.levels, 'уровень', 'уровня', 'уровней')}` : ''}</span></li>)}</ul>
     </> });
@@ -230,7 +223,6 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
     return () => window.removeEventListener('keydown', onKey);
   }, [go, onClose]);
   // Картинки всех карточек грузятся заранее, чтобы следующая въезжала уже готовой.
-  useEffect(() => { for (const s of slides) if (s.art && !isPose(s.art)) new Image().src = artUrl(s.art); }, [slides]);
   const slide = slides[index];
   const running = !still && !paused && !held && index < last;
   return <div className={`rewind-stage rewind-${slide.tone}`}>
@@ -260,8 +252,7 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         go(start.x - box.left < box.width / 3 ? -1 : 1);
       }}>
       <div className={`rewind-body from-${index % 2 ? 'right' : 'left'}`}>
-        {isPose(slide.art) ? <RewindPlayer pose={slide.art} colors={slide.colors} className="rewind-art" />
-          : slide.art && <img className={`rewind-art${FLAT_BOTTOM.has(slide.art) ? ' rewind-art-fade' : ''}`} src={artUrl(slide.art)} alt="" width={256} height={256} draggable={false} />}
+        {slide.art && <RewindPlayer pose={slide.art} colors={slide.colors} className="rewind-art" />}
         {slide.body}
       </div>
     </section>

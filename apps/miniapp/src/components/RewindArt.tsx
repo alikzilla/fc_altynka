@@ -14,7 +14,7 @@ function burstPoints(cx: number, cy: number, spikes: number, outer: number, inne
   return points.join(' ');
 }
 
-/** Футболист-силуэт в графике итогов: шипастая вспышка позади, цветное эхо контура и сам силуэт цветом текста. */
+/** Футболист-силуэт или значок в графике итогов: шипастая вспышка позади, цветное эхо контура и сам силуэт цветом текста. */
 export function RewindPlayer({ pose, colors, className = '' }: { pose: RewindPose; colors: readonly string[]; className?: string }) {
   const id = useId().replace(/:/g, '');
   const p = REWIND_POSES[pose];
@@ -25,6 +25,7 @@ export function RewindPlayer({ pose, colors, className = '' }: { pose: RewindPos
   const h = p.h * scale;
   const place = (dx: number, dy: number) => `translate(${((box - w) / 2 + dx).toFixed(1)} ${((box - h) / 2 + dy).toFixed(1)}) scale(${scale.toFixed(4)})`;
   const echo = [colors[2] ?? colors[0], colors[1] ?? colors[0], colors[0]];
+  const rule = 'evenodd' in p ? 'evenodd' : undefined;
   return <svg className={`rewind-player ${className}`} viewBox={`0 0 ${box} ${box}`} aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id={`${id}-b`} x1="0" y1="0" x2="1" y2="1">
@@ -35,11 +36,11 @@ export function RewindPlayer({ pose, colors, className = '' }: { pose: RewindPos
     {echo.map((c, i) => {
       const k = 3 - i;
       return <g key={i} transform={place(-k * 9, k * 6)}><g className="player-echo" style={{ ['--k' as string]: i }} fill={c}>
-        <path d={p.body} />{'ball' in p && <path d={p.ball} />}
+        <path d={p.body} fillRule={rule} />{'ball' in p && <path d={p.ball} />}
       </g></g>;
     })}
     <g transform={place(0, 0)}><g className="player-main">
-      <path d={p.body} fill="var(--ink)" />{'ball' in p && <path d={p.ball} fill={colors[0]} stroke="var(--ink)" strokeWidth={4 / scale} />}
+      <path d={p.body} fill="var(--ink)" fillRule={rule} />{'ball' in p && <path d={p.ball} fill={colors[0]} stroke="var(--ink)" strokeWidth={4 / scale} />}
     </g></g>
   </svg>;
 }
