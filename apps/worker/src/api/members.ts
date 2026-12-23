@@ -10,6 +10,7 @@ import { activeMemberships, confirmedMemberships, effectiveRole, nameTaken, type
 import { deleteMyData } from '../domain/privacy';
 import { guestMatches } from '../domain/guests';
 import { playerRatings } from '../domain/ratings';
+import { meRewind } from '../domain/rewindRelease';
 import type { Env } from '../env';
 import { makeTgClient } from '../telegram/client';
 import { body, idParam } from './validate';
@@ -31,6 +32,7 @@ async function meDto(c: Context<AppEnv>, u: UserRow, groups: MyMembership[]): Pr
     telegram: c.get('telegram'),
     communities: groups.map(g => ({ id: g.community.id, title: g.community.title, role: g.role })),
     guestMatches: await guestMatches(db, u.id, groups.map(g => g.community.id), now),
+    rewind: await meRewind(db, c.env, u, now),
   };
 }
 

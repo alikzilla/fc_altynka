@@ -1,3 +1,4 @@
+import { continueRewindReleases } from './domain/rewindRelease';
 import { expireDueInvites } from './domain/invites';
 import { webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
@@ -78,6 +79,8 @@ export default {
     // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.
     await task('community_titles', async () => { await refreshCommunityTitles(db, makeTgClient(env), now); });
     await task('crown_refresh', () => refreshCrowns(db, now));
+    // Сообщения о выходе итогов года: порция за прогон, пока не получат все.
+    await task('rewind_release', () => continueRewindReleases({ db, tg: makeTgClient(env), env }));
     await task('cron_heartbeat', () => markCronRan(db, now));
     // Последней: сбои задач выше попадают в эту же сводку.
     try { await checkAlerts({ db, now, tg: makeOpsTelegram(env), chatId: Number(env.ALERT_CHAT_ID) || null }); }

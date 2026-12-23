@@ -127,6 +127,15 @@ export function availabilityReminder(env: LinkEnv): Rendered {
   };
 }
 
+/** Итоги года опубликованы: одно сообщение каждому игроку с кнопкой в мини-апп. */
+export function rewindReleased(env: LinkEnv, year: number): Rendered {
+  return {
+    html: [`<b>Вышел рекап ${year} года</b>`,
+      'Твои встречи, голы, партнёры и награды за год собраны в одну историю. Посмотри!'].join('\n'),
+    keyboard: { inline_keyboard: [[{ text: 'Смотреть итоги года', url: miniAppLink(env, 'rewind') }]] },
+  };
+}
+
 /** Карточка матча в личном чате: записаться можно прямо из сообщения. */
 export function matchCard(env: LinkEnv, view: EventView, place: MyPlace | null, title = 'Футбол', note?: string): Rendered {
   const open = { text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) };

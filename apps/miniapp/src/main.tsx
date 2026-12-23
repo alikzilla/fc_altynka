@@ -18,6 +18,7 @@ import './styles/ratings.css';
 import './styles/venues.css';
 import './styles/statistics.css';
 import './styles/ceremony.css';
+import './styles/rewind.css';
 import './styles/transitions.css';
 import './styles/mono.css';
 

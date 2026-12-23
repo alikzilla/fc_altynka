@@ -10,6 +10,7 @@ import { ProfileStatisticsSkeleton } from '../components/skeletons';
 import { PlayerSportsCard } from '../components/PlayerSports';
 import { PlayerAchievements } from '../components/PlayerAchievements';
 import { PlayerGameHistory } from '../components/PlayerGameHistory';
+import { RewindBanner, RewindPublishSheet } from '../components/RewindBanner';
 import { useResource } from '../hooks/useResource';
 import { SystemSettings } from './SystemSettings';
 import { ProfileHelp } from '../components/ProfileHelp';
@@ -72,6 +73,7 @@ export function Profile({ settings, availability }: { settings?: string; availab
       <PlayerSportsCard name={telegramName || me.displayName} username={me.telegram?.username} photoUrl={me.telegram?.photoUrl}
         role={roleLine(me)} playingPosition={me.playingPosition} dominantFoot={me.dominantFoot} rating={me.rating} statistics={sportingProfile.data?.statistics} statisticsPending={statisticsPending} editPositionHref="/profile/settings/football" injured={sportingProfile.data?.injured} reigningMvp={sportingProfile.data?.reigningMvp}/>
       {me.rating && !me.rating.selfAssessment && <Link className="btn primary wide" href="/profile/skills">Оценить свои навыки</Link>}
+      <RewindBanner from="profile" />
       {sportingProfile.error && <ErrorNote text="Не получилось загрузить статистику" retry={sportingProfile.reload}/>}
       {statisticsPending && <ProfileStatisticsSkeleton />}
       {sportingProfile.data?.statistics && <PlayerAchievements className={reveal} statistics={sportingProfile.data.statistics} pinned={sportingProfile.data.pinnedAchievement ?? null} onPin={async id => { await api.send('PATCH', '/api/me', { pinnedAchievement: id }); }}/>}
@@ -99,12 +101,14 @@ export function Profile({ settings, availability }: { settings?: string; availab
       <nav className="profile-management" aria-labelledby="profile-editing">
         <Link className="card task-preview material-graphite" href="/profile/settings/name"><span className="task-icon"><Icon name="user" /></span><span className="task-copy"><b>Изменить имя</b><small>{me.displayName}</small></span><Icon name="back" className="chevron-right" /></Link>
         <Link className="card task-preview material-graphite" href="/profile/settings/payment"><span className="task-icon"><Icon name="receipt" /></span><span className="task-copy"><b>Изменить оплату</b><small>Номер Kaspi для переводов</small></span><Icon name="back" className="chevron-right" /></Link>
+        {me.rewind?.canPublish && <Link className="card task-preview material-graphite" href="/profile/settings/rewind"><span className="task-icon"><Icon name="trophy" /></span><span className="task-copy"><b>Рекап {me.rewind.year}</b><small>Опубликовать итоги года для всех</small></span><Icon name="back" className="chevron-right" /></Link>}
         <Link className="card task-preview material-graphite" href="/profile/availability"><span className="task-icon"><Icon name="calendar" /></span><span className="task-copy"><b>Когда могу играть</b><small>Дни для сбора на матч</small></span><Icon name="back" className="chevron-right" /></Link>
       </nav>
       <h2 className="section" id="profile-team">{creatableCommunities(me).length > 0 ? 'Управление' : 'Игроки'}</h2>
       <nav className="profile-management" aria-labelledby="profile-team"><Link className="card task-preview material-graphite" href="/players"><span className="task-icon"><Icon name="people" /></span><span className="task-copy"><b>Игроки</b><small>Профили и рейтинг игроков</small></span><Icon name="back" className="chevron-right" /></Link></nav>
       <SystemSettings />
       <ProfileHelp />
+      {settings === 'rewind' && me.rewind?.canPublish && <RewindPublishSheet year={me.rewind.year} onClose={() => navigate('/profile', { replace: true })} />}
       {isSettingsSection(settings) && <ProfileSettingsSheet section={settings} onClose={() => navigate('/profile', { replace: true })} />}
       {availability && <Suspense fallback={null}><AvailabilitySheet onClose={() => navigate('/profile', { replace: true })} /></Suspense>}
     </Screen>

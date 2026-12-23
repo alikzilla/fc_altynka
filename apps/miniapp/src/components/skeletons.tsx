@@ -343,6 +343,8 @@ export function RouteSkeleton({ path, search = '' }: { path: string; search?: st
   if (/^\/event\/\d+/.test(path)) return <SkFrame title="Матч" back={matchOrigin()} subtitle className="match-screen"><EventSkeleton /></SkFrame>;
   if (path.startsWith('/players')) return <SkFrame title="Игроки" back="/profile"><div className="form player-search"><span className="sk-search">Найти по имени</span></div><PlayersSkeleton /></SkFrame>;
   if (path === '/stats') return <SkFrame title="Статистика" back="/"><div className="tabs stat-boards">{['Голы', 'Пасы', 'Гол+пас', 'Игры', 'Победы'].map((label, index) => <span className={`tab-sk ${index ? '' : 'on'}`} key={label}>{label}</span>)}</div><StatisticsSkeleton /></SkFrame>;
+  const rewind = /^\/rewind\/(\d{4})$/.exec(path);
+  if (rewind) return <main className="rewind" aria-label={`Итоги ${rewind[1]} года`}><div className="rewind-state rewind-loading" role="status"><p className="rewind-year">{rewind[1]}</p><p className="rewind-line">Собираем твой год…</p></div></main>;
   if (path === '/venues') return <SkFrame title="Площадки" back="/"><section className="venues-group"><VenuesSkeleton /></section></SkFrame>;
   if (path === '/profile/skills') return <SkFrame title="Твоя игра" back="/profile"><Skeleton><div className="card material-blue"><h2><Sk w="54%" /></h2><p><Sk w="96%" /> <Sk w="62%" /></p><span className="btn primary wide sk-fill" /></div></Skeleton></SkFrame>;
   if (path.startsWith('/profile')) return <SkFrame title="Профиль"><PlayerProfileSkeleton /></SkFrame>;

@@ -1,9 +1,10 @@
-import { REVIEW_WINDOW_MS, type EventDetailDto, type MatchReviewDto, type PlayerProfileDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { REVIEW_WINDOW_MS, type EventDetailDto, type MeDto, type RewindReleaseDto, type MatchReviewDto, type PlayerProfileDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { eq } from 'drizzle-orm';
 import { communities, events, signups, users } from '../../src/db/schema';
 import { createEvent, joinEvent } from '../../src/domain/events';
 import { refreshCrowns } from '../../src/domain/awards';
 import { reviewedMatch, vote } from '../domain/awardsFixture';
+import { continueRewindReleases, publishRewind, REWIND_RELEASE_BATCH } from '../../src/domain/rewindRelease';
 import { apiRequest, db, seedUser } from '../helpers';
 import { setupApiWorld, teardownApiWorld, type ApiWorld } from './setup';
 
@@ -355,4 +356,67 @@ test('the reigning MVP is flagged in the players list, the profile and a match l
   await joinEvent({ db: db(), now: w.clock.now, sync: w.sync }, next, w.orgUserId);
   const detail = await (await request(`/api/events/${next}`)).json() as EventDetailDto;
   expect(detail.main.map(s => [s.userId, s.reigningMvp ?? false])).toEqual([[w.playerUserId, true], [w.orgUserId, false]]);
+});
+
+test('the year recap is personal and only for this or past years', async () => {
+  await publishRewind(db(), 2026, w.clock.now);
+  expect((await request('/api/rewind/2027')).status).toBe(404);
+  expect((await request('/api/rewind/20x6')).status).toBe(404);
+  const res = await request('/api/rewind/2026');
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ year: 2026, meetings: 0, archetype: 'heart', groups: [{ community: { id: w.communityId } }] });
+});
+
+test('the year recap stays with the app owner until «Опубликовать рекап», then reaches every player once', async () => {
+  w.clock.now = Date.parse('2026-12-23T07:00:00Z');
+  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
+  const extra = await Promise.all(Array.from({ length: REWIND_RELEASE_BATCH + 2 }, (_, i) => seedUser(`Игрок ${i}`, { tgId: 3000 + i, communityId: w.communityId })));
+  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
+  // Кто запретил личные сообщения или удалил данные, сообщения не получает.
+  await db().update(users).set({ notificationsEnabled: false }).where(eq(users.id, extra[0].id));
+  const recipients = 3 + extra.length - 1;
+
+  // До публикации: ни баннера, ни итогов, ни кнопки — у всех, кроме владельца (ADMIN_TG_ID).
+  expect((await (await request('/api/me')).json() as MeDto).rewind).toBeNull();
+  expect((await request('/api/rewind/2026')).status).toBe(404);
+  expect((await request('/api/rewind/2026/release')).status).toBe(404);
+  expect((await request('/api/rewind/2026/release', w.player, { confirm: 'publish' })).status).toBe(404);
+  expect((await (await request('/api/me', w.admin)).json() as MeDto).rewind).toEqual({ year: 2026, published: false, canPublish: true });
+  expect((await request('/api/rewind/2026', w.admin)).status).toBe(200);
+  expect(await (await request('/api/rewind/2026/release', w.admin)).json()).toEqual({ year: 2026, publishedAt: null, recipients, sent: 0, done: false });
+  expect((await request('/api/rewind/2026/release', w.admin, {})).status).toBe(400);
+  expect(w.tg.sent).toEqual([]);
+
+  // Публикация: первая порция сразу, остальное — крон.
+  const published = await (await request('/api/rewind/2026/release', w.admin, { confirm: 'publish' })).json() as RewindReleaseDto;
+  expect(published).toMatchObject({ publishedAt: w.clock.now, recipients, sent: REWIND_RELEASE_BATCH, done: false });
+  expect(w.tg.sent[0].html).toContain('Вышел рекап 2026 года');
+  expect(w.tg.sent[0].keyboard?.inline_keyboard[0][0]).toMatchObject({ text: 'Смотреть итоги года' });
+  expect((await request('/api/rewind/2026/release', w.admin, { confirm: 'publish' })).status).toBe(409);
+  await continueRewindReleases({ db: db(), tg: w.tg, env: { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' } });
+  await continueRewindReleases({ db: db(), tg: w.tg, env: { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' } });
+  const chats = w.tg.sent.map(m => m.chatId);
+  expect(chats.length).toBe(recipients);
+  expect(new Set(chats).size).toBe(recipients);
+  expect(chats).not.toContain(3000);
+  expect(await (await request('/api/rewind/2026/release', w.admin)).json()).toMatchObject({ sent: recipients, done: true });
+
+  // После публикации итоги и баннер видны всем, кнопки больше нет.
+  expect((await (await request('/api/me')).json() as MeDto).rewind).toEqual({ year: 2026, published: true, canPublish: false });
+  expect((await request('/api/rewind/2026')).status).toBe(200);
+  expect((await (await request('/api/me', w.admin)).json() as MeDto).rewind).toEqual({ year: 2026, published: true, canPublish: false });
+});
+
+test('a failed Telegram send stops the batch and the next cron run resumes without repeats', async () => {
+  w.clock.now = Date.parse('2026-12-23T07:00:00Z');
+  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
+  await publishRewind(db(), 2026, w.clock.now);
+  const env = { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' };
+  const send = w.tg.sendMessage.bind(w.tg);
+  let calls = 0;
+  w.tg.sendMessage = async (chatId, html, o) => { if (++calls === 2) throw new Error('network'); return send(chatId, html, o); };
+  await continueRewindReleases({ db: db(), tg: w.tg, env });
+  expect(w.tg.sent.length).toBe(1);
+  await continueRewindReleases({ db: db(), tg: w.tg, env });
+  expect(w.tg.sent.map(m => m.chatId).sort()).toEqual([1, 2001, 2002]);
 });
