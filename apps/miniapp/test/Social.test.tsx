@@ -37,7 +37,7 @@ test('links p<id> and k<id> open a player and a team', () => {
 });
 
 test('a stranger sees an open team, follows it and can report it', async () => {
-  (api.get as Mock).mockResolvedValue(team);
+  (api.get as Mock).mockImplementation(async (path: string) => path.endsWith('/league') ? { rating: 1000, place: null, city: null, played: 0, won: 0, drawn: 0, lost: 0, recent: [] } : team);
   (api.send as Mock).mockResolvedValue(undefined);
   renderWithApp(<Team id={8} />, { me: social, path: '/team/8' });
   expect(await screen.findByText('Открытая команда')).toBeInTheDocument();

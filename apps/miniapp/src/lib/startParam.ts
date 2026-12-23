@@ -13,6 +13,7 @@ export function routeForStartParam(p: string | undefined): string {
     case 'availability': return '/profile/availability';
     case 'find': return '/find';
     case 'find_ads': return '/find?tab=ads';
+    case 'tm': return '/team-matches';
   }
   const invite = /^i([A-Za-z0-9_-]{22})$/.exec(p ?? '');
   if (invite) return `/invite/${invite[1]}`;

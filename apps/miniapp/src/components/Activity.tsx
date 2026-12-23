@@ -19,6 +19,7 @@ function sentence(item: ActivityItemDto): string {
     case 'follow': return 'подписался(-ась) на тебя';
     case 'response': return 'откликнулся(-ась) на твоё объявление';
     case 'request': return 'хочет сыграть в вашем матче';
+    case 'challenge': return 'обновил(а) матч команд';
   }
 }
 
@@ -52,6 +53,7 @@ export function ActivityList() {
       </>;
       return <li key={item.id}>{item.target.kind === 'user'
         ? <button type="button" className="card material-graphite activity-row" onClick={() => item.actor && setProfileId(item.actor.userId)}>{body}</button>
+        : item.target.kind === 'team_match' ? <Link className="card material-graphite activity-row" href="/team-matches">{body}</Link>
         : item.target.kind === 'event' ? <Link className="card material-graphite activity-row" href={`/event/${item.target.id}`}>{body}</Link>
         : <Link className="card material-graphite activity-row" href={postPath(item.target.kind === 'user_post' ? 'user' : 'match', item.target.id)}>{body}</Link>}</li>;
     })}</ul>

@@ -175,6 +175,7 @@ export async function eventDetail(
     ...(viewer.guest ? { guest: await guestView(db, ev.communityId, viewer.userId) } : {}),
     placeMapUrl: venue?.mapUrl ?? null,
     comment: ev.comment,
+    teamMatchId: ev.teamMatchId ?? null,
     main: q.main.map(dto),
     reserve: q.reserve.map(dto),
     teams,

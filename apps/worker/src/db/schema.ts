@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, MATCH_REQUEST_STATUSES, WANTED_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
+import { ACHIEVEMENT_IDS, ACTIVITY_KINDS, MATCH_REQUEST_STATUSES, TEAM_MATCH_STATUSES, WANTED_KINDS, APP_THEMES, FEED_REACTIONS, FOLLOW_KINDS, POST_AUDIENCES, PROFILE_VISIBILITIES, REPORT_REASONS, REPORT_TARGETS } from '@altynka/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -107,6 +107,8 @@ export const events = sqliteTable('events', {
   createdAt: integer('created_at').notNull(),
   /** Открытый матч: сколько мест отдано посторонним; null — матч не в поиске. */
   openSpots: integer('open_spots'),
+  /** Матч своей группы в матче команд (openspec/changes/team-matches). */
+  teamMatchId: integer('team_match_id'),
 }, t => [index('events_game_review_recovery').on(t.reviewSyncPending,t.completedAt)]);
 
 export const signups = sqliteTable(
@@ -437,7 +439,7 @@ export const activity = sqliteTable('activity', {
   userId: integer('user_id').notNull().references(() => users.id),
   kind: text('kind', { enum: ACTIVITY_KINDS }).notNull(),
   actorUserId: integer('actor_user_id').references(() => users.id),
-  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user', 'event'] }).notNull(),
+  targetKind: text('target_kind', { enum: ['user_post', 'feed', 'user', 'event', 'team_match'] }).notNull(),
   targetId: integer('target_id').notNull(),
   preview: text('preview').notNull().default(''),
   createdAt: integer('created_at').notNull(),
@@ -452,6 +454,32 @@ export const commentNotices = sqliteTable('comment_notices', {
   lastSentAt: integer('last_sent_at').notNull().default(0),
   pending: integer('pending').notNull().default(0),
 }, t => [primaryKey({ columns: [t.userId, t.targetKind, t.targetId] })]);
+
+/** Матч двух команд: вызов, затем результат с подтверждением (openspec/changes/team-matches). */
+export const teamMatches = sqliteTable('team_matches', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  homeCommunityId: integer('home_community_id').notNull().references(() => communities.id),
+  awayCommunityId: integer('away_community_id').notNull().references(() => communities.id),
+  status: text('status', { enum: TEAM_MATCH_STATUSES }).notNull().default('pending'),
+  date: text('date').notNull(),
+  startTime: text('start_time'),
+  place: text('place'),
+  message: text('message').notNull().default(''),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+  decidedBy: integer('decided_by').references(() => users.id),
+  decidedAt: integer('decided_at'),
+  homeEventId: integer('home_event_id').references(() => events.id),
+  awayEventId: integer('away_event_id').references(() => events.id),
+  homeReportHome: integer('home_report_home'),
+  homeReportAway: integer('home_report_away'),
+  awayReportHome: integer('away_report_home'),
+  awayReportAway: integer('away_report_away'),
+  reportedBy: integer('reported_by').references(() => users.id),
+  reportedAt: integer('reported_at'),
+  confirmedAt: integer('confirmed_at'),
+}, t => [index('team_matches_home').on(t.homeCommunityId, t.status), index('team_matches_away').on(t.awayCommunityId, t.status), index('team_matches_status_time').on(t.status, t.reportedAt)]);
+export type TeamMatchRow = typeof teamMatches.$inferSelect;
 
 /** Заявка постороннего на открытый матч (openspec/changes/find-games). */
 export const matchRequests = sqliteTable('match_requests', {

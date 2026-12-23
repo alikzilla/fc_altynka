@@ -6,7 +6,6 @@ import {
   cancelRequest, closeWanted, createWanted, decideRequest, listWanted, matchOpen, openGames, requestToPlay, respondWanted, setOpenSpots, setTeamCity, setUserCity,
 } from '../domain/find';
 import { activeMemberships } from '../domain/members';
-import { teamsInCity } from '../domain/social';
 import { socialEnabled } from '../domain/visibility';
 import { makeTgClient } from '../telegram/client';
 import { body, idParam } from './validate';
@@ -42,11 +41,6 @@ findApi.put('/communities/:id/city', body(z.object({ city: z.enum(CITIES).nullab
   if (mine.role === 'player') return c.json({ error: 'forbidden' }, 403);
   await setTeamCity(c.get('deps').db, id, c.req.valid('json').city);
   return c.json({ city: c.req.valid('json').city });
-});
-
-findApi.get('/find/teams', async c => {
-  const city = cityOf(c);
-  return c.json({ city, teams: city ? await teamsInCity(c.get('deps'), c.get('user').id, city) : [] });
 });
 
 findApi.get('/find/games', async c => {

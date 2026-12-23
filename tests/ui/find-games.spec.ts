@@ -30,7 +30,15 @@ async function world(page: Page, theme: 'dark' | 'light' = 'dark') {
       { id: 4, kind: 'player', author: { userId: 9, name: 'Тимур', photoUrl: null }, team: null, city: 'Алматы', position: 'defender', text: 'Защитник, 28 лет, свободен по выходным.',
         createdAt: now - 86_400_000, expiresAt: now + 86_400_000 * 13, responses: 0, mine: false, responded: true },
     ] } });
-    if (path === '/api/find/teams') return route.fulfill({ json: { city: 'Алматы', teams: [{ ...team, players: 18, following: false }] } });
+    if (path === '/api/league') return route.fulfill({ json: { city: 'Алматы', rows: [
+      { team: { ...team, players: 18 }, place: 1, rating: 1031, played: 3, won: 2, drawn: 1, lost: 0, goalsFor: 14, goalsAgainst: 8, points: 7 },
+      { team: { id: 1, title: 'Футбол по субботам', city: 'Алматы', players: 22 }, place: 2, rating: 985, played: 2, won: 0, drawn: 1, lost: 1, goalsFor: 6, goalsAgainst: 9, points: 1 },
+      { team: { id: 9, title: 'Ночной футбол', city: 'Алматы', players: 11 }, place: 3, rating: 1000, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 },
+    ] } });
+    if (path === '/api/team-matches') return route.fulfill({ json: { incoming: [{ id: 5, home: team, away: { id: 1, title: 'Футбол по субботам', city: 'Алматы' }, status: 'pending', date: '2026-11-15', startTime: '20:00',
+      place: 'Школа Аксай', message: 'Сыграем 8 на 8?', homeReport: null, awayReport: null, score: null, side: 'away', myEventId: null, canReport: false, createdAt: now }], outgoing: [], upcoming: [],
+      played: [{ id: 4, home: { id: 1, title: 'Футбол по субботам', city: 'Алматы' }, away: team, status: 'reported', date: '2026-11-07', startTime: '20:00', place: 'Школа Аксай', message: '',
+        homeReport: null, awayReport: [3, 5], score: null, side: 'home', myEventId: 2, canReport: true, createdAt: now }] } });
     if (path === '/api/notifications') return route.fulfill({ json: { tasks: [] } });
     if (path === '/api/events') return route.fulfill({ json: { active: [], past: [] } });
     if (path === '/api/feed') return route.fulfill({ json: { posts: [] } });
@@ -58,7 +66,9 @@ for (const theme of ['dark', 'light'] as const) {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({ path: `artifacts/ui/find-ads-${theme}.png`, fullPage: true });
     await page.getByRole('tab', { name: 'Команды' }).click();
-    await expect(page.getByRole('link', { name: /Бобры с Аксая/ })).toHaveAttribute('href', '/team/8');
+    await expect(page.getByRole('table', { name: 'Таблица команд, Алматы' }).getByRole('link', { name: 'Бобры с Аксая' })).toHaveAttribute('href', '/team/8');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: `artifacts/ui/find-league-${theme}.png`, fullPage: true });
   });
 }
 
@@ -92,4 +102,22 @@ test('post an ad for the team', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Опубликовать' }).click();
   await expect(sheet).toBeHidden();
   expect(sent.find(s => s.path === '/api/find/ads')?.body).toEqual({ kind: 'team', city: 'Алматы', position: 'goalkeeper', text: 'Нужен вратарь на субботу, 21:00', communityId: 1 });
+});
+
+test('team matches: an incoming challenge and the rival’s score to confirm', async ({ page }) => {
+  const { sent } = await world(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/team-matches');
+  await expect(page.getByRole('heading', { name: 'Вас вызывают' })).toBeVisible();
+  await expect(page.getByText('Соперник ввёл 3:5: подтверди или исправь')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: 'artifacts/ui/team-matches.png', fullPage: true });
+  await page.getByRole('button', { name: 'Счёт' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Счёт матча' });
+  await expect(sheet.getByRole('button', { name: 'Подтвердить' })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('dialog').analyze()).violations).toEqual([]);
+  await page.screenshot({ path: 'artifacts/ui/team-matches-score.png' });
+  await sheet.getByRole('button', { name: 'Подтвердить' }).click();
+  await expect(sheet).toBeHidden();
+  expect(sent.find(s => s.path === '/api/team-matches/4/score')?.body).toEqual({ home: 3, away: 5 });
 });

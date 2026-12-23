@@ -2,7 +2,7 @@ import {
   addDays, escapeHtml, isCity, MATCH_REQUESTS_PER_DAY, OPEN_SPOTS_MAX, todayAlmaty, WANTED_ACTIVE_MAX, WANTED_TEXT_MAX, WANTED_TTL_DAYS,
   type City, type MatchOpenDto, type MatchRequestDto, type NewWantedInput, type OpenGameDto, type WantedAdDto,
 } from '@altynka/core';
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, events, matchRequests, memberships, signups, users, wantedAds, wantedResponses } from '../db/schema';
 import { TgRejected, type TgClient } from '../telegram/client';
@@ -28,7 +28,7 @@ export async function setTeamCity(db: Db, communityId: number, city: City | null
 }
 
 /** Личное сообщение тем, кто разрешил уведомления; заблокировавший бота просто пропускается. */
-async function tell(db: Db, tg: TgClient, userId: number, html: string, button?: { text: string; url: string }): Promise<void> {
+export async function tell(db: Db, tg: TgClient, userId: number, html: string, button?: { text: string; url: string }): Promise<void> {
   const [u] = await db.select({ tgId: users.tgId, pm: users.pmAvailable, on: users.notificationsEnabled, deleted: users.deletedAt }).from(users).where(eq(users.id, userId));
   if (!u || !u.pm || !u.on || u.deleted !== null) return;
   try { await tg.sendMessage(u.tgId, html, button ? { keyboard: { inline_keyboard: [[button]] } } : {}); }
@@ -108,9 +108,10 @@ export async function cancelRequest(db: Db, eventId: number, userId: number): Pr
 }
 
 /** Организаторы и администраторы группы по ролям в членстве (без проверки Telegram: это только уведомление). */
-async function managersOf(db: Db, communityId: number): Promise<number[]> {
+/** Организаторы группы и её администраторы в Telegram (по последней сохранённой отметке). */
+export async function managersOf(db: Db, communityId: number): Promise<number[]> {
   const rows = await db.select({ id: memberships.userId }).from(memberships)
-    .where(and(eq(memberships.communityId, communityId), eq(memberships.active, true), eq(memberships.role, 'organizer')));
+    .where(and(eq(memberships.communityId, communityId), eq(memberships.active, true), or(eq(memberships.role, 'organizer'), eq(memberships.telegramAdmin, true))));
   return rows.map(r => r.id);
 }
 

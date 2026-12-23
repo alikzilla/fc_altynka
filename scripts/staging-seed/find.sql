@@ -29,3 +29,14 @@ INSERT INTO wanted_ads (kind, author_user_id, community_id, city, position, text
     UNION ALL SELECT 'player', -910024, NULL, 'Алматы', NULL, 'Ищу команду для игр по воскресеньям, могу на любой позиции.') v
   JOIN users u ON u.tg_id = v.author LEFT JOIN communities c ON c.tg_chat_id = v.chat
   WHERE NOT EXISTS (SELECT 1 FROM wanted_ads w WHERE w.author_user_id = u.id AND w.text = v.text);
+
+-- Матчи команд: три подтверждённых результата для таблицы Алматы и один вызов «Барыс Арена» → «Жетысу».
+INSERT INTO team_matches (home_community_id, away_community_id, status, date, start_time, place, message, created_at, decided_at, home_report_home, home_report_away, reported_at, confirmed_at)
+  SELECT h.id, a.id, v.status, v.date, '20:00', 'Тестовое поле', v.message, 1766000000000, CASE WHEN v.status = 'pending' THEN NULL ELSE 1766000000000 END, v.hg, v.ag,
+    CASE WHEN v.hg IS NULL THEN NULL ELSE 1766100000000 END, CASE WHEN v.status = 'confirmed' THEN 1766100000000 ELSE NULL END
+  FROM (SELECT -910001 AS home, -910002 AS away, 'confirmed' AS status, '2026-12-14' AS date, '' AS message, 5 AS hg, 3 AS ag
+    UNION ALL SELECT -910004, -910001, 'confirmed', '2026-12-17', '', 2, 2
+    UNION ALL SELECT -910002, -910004, 'confirmed', '2026-12-21', '', 1, 4
+    UNION ALL SELECT -910001, -910002, 'pending', '2027-01-04', 'Реванш? Играем 8 на 8.', NULL, NULL) v
+  JOIN communities h ON h.tg_chat_id = v.home JOIN communities a ON a.tg_chat_id = v.away
+  WHERE NOT EXISTS (SELECT 1 FROM team_matches t WHERE t.home_community_id = h.id AND t.away_community_id = a.id AND t.date = v.date);

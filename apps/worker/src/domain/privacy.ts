@@ -7,6 +7,7 @@ import { leaveEvent, type Deps } from './events';
 import { withdrawInvites } from './invites';
 import { forgetAuthor } from './posts';
 import { forgetFind } from './find';
+import { forgetTeamMatches } from './teamMatches';
 
 /** Имя вместо удалённого человека везде, где он остаётся в истории. */
 export const DELETED_NAME = 'Удалённый игрок';
@@ -111,6 +112,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
   await forgetAuthor(d.db, userId, d.now);
   // Поиск: объявления закрываются без текста, отклики и заявки на матчи стираются.
   await forgetFind(d.db, userId, d.now);
+  await forgetTeamMatches(d.db, userId);
   await d.db.run(sql`UPDATE comments SET text = '', deleted_at = coalesce(deleted_at, ${d.now}), author_user_id = NULL WHERE author_user_id = ${userId}`);
   await d.db.run(sql`DELETE FROM activity WHERE user_id = ${userId} OR actor_user_id = ${userId}`);
   await d.db.run(sql`DELETE FROM comment_notices WHERE user_id = ${userId}`);

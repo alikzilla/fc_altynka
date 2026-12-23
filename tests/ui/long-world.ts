@@ -19,7 +19,7 @@ const now = at('2026-11-08T10:00:00+05:00');
 const signup = (i: number, patch: object = {}) => ({ id: i, seq: i, name: name(i), userId: i, photoUrl: null, guestOfName: null, invitedByUserId: null, level: 5, kaspiPhone: phone, ...patch });
 const main = [signup(1), ...Array.from({ length: 8 }, (_, i) => signup(i + 2)), signup(10, { userId: null, guestOfName: name(1), invitedByUserId: 1 })];
 const reserve = [signup(11), signup(12, { userId: null, guestOfName: name(2), invitedByUserId: 2 })];
-const base = { community: group, viewerRole: 'admin', date: '2026-11-08', startTime: '21:00', durationHours: 2, place, limit: 10, mainCount: main.length, reserveCount: reserve.length, my: 'main', myReservePosition: null, serverNow: now,
+const base = { teamMatchId: 1, community: group, viewerRole: 'admin', date: '2026-11-08', startTime: '21:00', durationHours: 2, place, limit: 10, mainCount: main.length, reserveCount: reserve.length, my: 'main', myReservePosition: null, serverNow: now,
   comment: `Берём${'ОченьДлинныйКомментарийБезПробелов'.repeat(3)}`, main, reserve, teams: null, bill: null };
 const teams = { teamCount: 2, teams: [main.slice(0, 5).map(s => s.id), main.slice(5).map(s => s.id)], publishedAt: now, stale: false, colors: ['red', 'blue'], colorsRevision: 0 };
 const lines = main.filter(s => s.userId !== null).map((s, i) => ({ id: 100 + i, userId: s.userId, name: s.name, units: i === 1 ? 2 : 1, amount: i === 1 ? 1_999_998 : 999_999, paidAmount: i === 2 ? 999_999 : i === 3 ? 500_000 : null, state: i === 2 ? 'paid' : i === 3 ? 'underpaid' : 'unpaid', due: i === 2 ? 0 : i === 3 ? 499_999 : 999_999 }));
@@ -79,6 +79,14 @@ const wanted = { city: 'Усть-Каменогорск', ads: [true, false].map
 const requests = { openSpots: 10, taken: 1, requests: [6, 7].map((i, k) => ({ id: i, status: k ? 'approved' : 'pending', createdAt: now,
   user: { userId: i, name: name(i), photoUrl: null, playingPosition: 'goalkeeper', rating: { value: 9.9, matchesCount: 99 }, username: null } })) };
 
+/** Матчи команд: самые длинные названия и счета. */
+const teamRef = (id: number, title: string) => ({ id, title, city: 'Усть-Каменогорск' });
+const teamMatch = (id: number, status: string, patch: object = {}) => ({ id, home: teamRef(group.id, group.title), away: teamRef(50, stranger.title), status, date: day(id), startTime: '20:00',
+  place: `${place}${LONG}`, message: `${LONG}${LONG}`, homeReport: null, awayReport: null, score: null, side: 'home', myEventId: 1, canReport: false, createdAt: now, ...patch });
+const teamMatchList = { incoming: [teamMatch(1, 'pending', { side: 'away' })], outgoing: [teamMatch(2, 'pending')], upcoming: [teamMatch(3, 'accepted')],
+  played: [teamMatch(4, 'disputed', { homeReport: [99, 98], awayReport: [98, 99], canReport: true }), teamMatch(5, 'confirmed', { homeReport: [99, 99], score: [99, 99] })] };
+const league = { city: 'Усть-Каменогорск', rows: [1, 2, 3].map(place => ({ team: { ...teamRef(49 + place, `${stranger.title}${place}`), players: 999 }, place, rating: 1999 - place, played: 999, won: 333, drawn: 333, lost: 333, goalsFor: 9999, goalsAgainst: 9999, points: 1332 })) };
+
 export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 'dark', social = false }: { theme?: 'dark' | 'light' | 'black' | 'white'; social?: boolean } = {}) {
   await page.clock.setFixedTime(new Date(now));
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '' }));
@@ -96,7 +104,10 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
     if (social && path === '/api/activity') return json(activity);
     if (social && path === '/api/find/games') return json(openGames);
     if (social && path === '/api/find/ads') return json(wanted);
-    if (social && path === '/api/find/teams') return json({ city: 'Усть-Каменогорск', teams: [{ ...stranger, players: 999, following: false }] });
+    if (social && path === '/api/league') return json(league);
+    if (social && path === '/api/team-matches') return json(teamMatchList);
+    if (social && /^\/api\/teams\/\d+\/league$/.test(path)) return json({ rating: 1016, place: 1, city: 'Усть-Каменогорск', played: 99, won: 99, drawn: 99, lost: 99, recent: teamMatchList.played });
+    if (social && /^\/api\/events\/\d+\/rival$/.test(path)) return json({ rival: { teamMatchId: 1, rival: { id: 50, title: stranger.title }, score: [99, 99], side: 'home' } });
     if (social && /^\/api\/events\/\d+\/requests$/.test(path)) return json(requests);
     if (social && /^\/api\/users\/\d+\/posts$/.test(path)) return json({ posts: userPosts });
     if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });

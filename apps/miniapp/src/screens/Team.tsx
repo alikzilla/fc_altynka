@@ -10,6 +10,7 @@ import { EmptyState, ErrorNote, Screen, useReveal } from '../components/ui';
 import { PlayersSkeleton } from '../components/skeletons';
 import { Composer } from '../components/Composer';
 import { useMe } from '../state/me';
+import { TeamLeagueCard } from '../components/TeamMatches';
 
 /** Страница открытой команды: игроки с открытым профилем, результаты и посты. Участник группы видит её всегда. */
 export function Team({ id }: { id: number }) {
@@ -42,6 +43,8 @@ export function Team({ id }: { id: number }) {
         {!data.member && <FollowButton kind="community" id={data.community.id} following={data.following} className="btn primary wide"
           onChange={next => setFollowers(n => Math.max(0, (n ?? data.followers) + (next ? 1 : -1)))} />}
       </section>
+
+      {me.social && <TeamLeagueCard id={id} title={data.community.title} canChallenge={!data.member && (me.find?.teams.length ?? 0) > 0} />}
 
       <h2 className="section">Игроки</h2>
       {data.players.length ? <ul className="card list player-directory">{data.players.map(person => <li key={person.userId}>

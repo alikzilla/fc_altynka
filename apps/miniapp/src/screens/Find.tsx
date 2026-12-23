@@ -1,6 +1,6 @@
 import {
   CITIES, formatDateRu, isCity, PLAYING_POSITIONS, playingPositionLabel, plural, WANTED_TEXT_MAX,
-  type City, type DiscoverDto, type OpenGameDto, type OpenGamesDto, type PlayingPosition, type WantedAdDto, type WantedAdsDto, type WantedKind,
+  type City, type LeagueDto, type OpenGameDto, type OpenGamesDto, type PlayingPosition, type WantedAdDto, type WantedAdsDto, type WantedKind,
 } from '@altynka/core';
 import { useId, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
@@ -14,7 +14,6 @@ import { ago } from '../lib/feedPosts';
 import { timeRange } from '../lib/labels';
 import { haptic } from '../lib/tg';
 import { useMe, useReloadMe } from '../state/me';
-import { TeamRow } from './Discover';
 import { PlayerProfileSheet } from './PlayerProfile';
 
 type Tab = 'games' | 'ads' | 'teams';
@@ -208,13 +207,29 @@ function Ads({ city, kind, setKind }: { city: City | 'all'; kind: KindFilter; se
 }
 
 function Teams({ city }: { city: City | 'all' }) {
-  const { data, error, loading, reload } = useResource<{ city: City | null; teams: DiscoverDto['teams'] }>(city === 'all' ? null : `/api/find/teams?city=${encodeURIComponent(city)}`, { alwaysRefresh: true });
+  const me = useMe();
+  const { data, error, loading, reload } = useResource<LeagueDto>(city === 'all' ? null : `/api/league?city=${encodeURIComponent(city)}`, { alwaysRefresh: true });
   const reveal = useReveal(loading && !data);
-  if (city === 'all') return <EmptyState icon="shield" title="Выбери город" text="Команды показываем по городам. Найти команду по названию можно в поиске." action={<Link className="btn" href="/discover?show=teams">Поиск по названию</Link>} />;
+  if (city === 'all') return <EmptyState icon="shield" title="Выбери город" text="Таблицу команд показываем по городам. Найти команду по названию можно в поиске." action={<Link className="btn" href="/discover?show=teams">Поиск по названию</Link>} />;
   if (loading && !data) return <PlayersSkeleton />;
   if (error) return <ErrorNote text="Не получилось загрузить команды" retry={reload} />;
-  if (!data?.teams.length) return <EmptyState className={reveal} icon="shield" title="Открытых команд пока нет" text={`В городе ${city} никто ещё не открыл свою команду. Организатор может указать город и открыть команду в профиле, раздел «Соцсеть».`} />;
-  return <ul className={`card list player-directory discover-list ${reveal}`}>{data.teams.map(t => <TeamRow key={t.id} team={t} />)}</ul>;
+  if (!data?.rows.length) return <EmptyState className={reveal} icon="shield" title="Открытых команд пока нет" text={`В городе ${city} никто ещё не открыл свою команду. Организатор может указать город и открыть команду в профиле, раздел «Соцсеть».`} />;
+  const organizer = (me.find?.teams.length ?? 0) > 0;
+  return <div className={`league ${reveal}`}>
+    <p className="muted find-hint">Рейтинг по матчам команд: вызови соперника на его странице, результат подтверждают обе стороны.{organizer ? '' : ' Вызывают организаторы.'}</p>
+    <table className="card league-table">
+      <caption className="sr-only">Таблица команд, {city}</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">Команда</th><th scope="col"><abbr title="Игры">И</abbr></th><th scope="col"><abbr title="Победы, ничьи, поражения">В-Н-П</abbr></th><th scope="col">Рейтинг</th></tr></thead>
+      <tbody>{data.rows.map(r => <tr key={r.team.id}>
+        <td>{r.played ? r.place : '–'}</td>
+        <th scope="row"><Link href={`/team/${r.team.id}`}>{r.team.title}</Link><small className="muted">{r.team.players} {plural(r.team.players, 'игрок', 'игрока', 'игроков')}</small></th>
+        <td>{r.played}</td>
+        <td>{r.played ? `${r.won}-${r.drawn}-${r.lost}` : '–'}</td>
+        <td><b>{r.rating}</b></td>
+      </tr>)}</tbody>
+    </table>
+    {organizer && <Link className="btn wide" href="/team-matches"><Icon name="shield" />Мои матчи команд</Link>}
+  </div>;
 }
 
 /**

@@ -190,6 +190,8 @@ export interface EventDetailDto extends EventSummaryDto {
   gameProtocol?: GameProtocolDto;
   review?: MatchReviewSummaryDto;
   comment: string | null;
+  /** Матч команд, частью которого стал этот матч (openspec/changes/team-matches). */
+  teamMatchId?: number | null;
   main: SignupDto[];
   reserve: SignupDto[];
   teams: TeamsDto | null;

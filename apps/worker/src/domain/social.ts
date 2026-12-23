@@ -150,14 +150,6 @@ export async function discover(d: Deps, viewerId: number, query: string): Promis
  * Подсказки на экране «Поиск» до ввода: открытые команды, где человека нет, и открытые профили игроков открытых
  * команд вне его групп. Уже подписанное не повторяется (оно в «Мои подписки»). Сначала самые популярные.
  */
-/** Открытые команды города для вкладки «Команды и игроки» (find-games); свои и подписки тоже, с пометкой. */
-export async function teamsInCity(d: Deps, viewerId: number, city: string): Promise<DiscoverDto['teams']> {
-  const teams = await d.db.all<FoundTeam>(sql`SELECT ${teamColumns(viewerId)} FROM communities c
-    WHERE ${openTeamSql('c')} AND c.city = ${city}
-    ORDER BY (SELECT max(e.date) FROM events e WHERE e.community_id = c.id) DESC, c.title LIMIT 30`);
-  return (await toDiscover(d, [], teams)).teams;
-}
-
 export async function suggestions(d: Deps, viewerId: number): Promise<SuggestionsDto> {
   const teams = await d.db.all<FoundTeam>(sql`SELECT ${teamColumns(viewerId)} FROM communities c
     WHERE ${openTeamSql('c')} AND NOT ${followingSql(viewerId, 'community', 'c.id')}

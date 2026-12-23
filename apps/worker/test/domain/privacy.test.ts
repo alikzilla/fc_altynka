@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { activity, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
+import { activity, teamMatches, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, communities, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { claimInvite, createInvite } from '../../src/domain/invites';
@@ -240,4 +240,13 @@ test('find: city cleared, ads closed without the author, responses and match req
   expect(ads.find(a => a.id === theirs.id)).toMatchObject({ authorUserId: other.id, closedAt: null });
   expect(await db().select().from(wantedResponses)).toEqual([]);
   expect(await db().select().from(matchRequests)).toEqual([]);
+});
+
+test('team matches stay with the teams; the organizer who created, decided or reported is forgotten', async () => {
+  const u = await player('Тимур', 801);
+  const [rival] = await db().insert(communities).values({ tgChatId: -100801, title: 'Соперник' }).returning();
+  await db().insert(teamMatches).values({ homeCommunityId: communityId, awayCommunityId: rival.id, status: 'confirmed', date: '2026-11-20', createdBy: u.id, createdAt: 1,
+    decidedBy: u.id, reportedBy: u.id, homeReportHome: 2, homeReportAway: 1 });
+  await deleteMyData(deps(), u.id);
+  expect((await db().select().from(teamMatches))[0]).toMatchObject({ createdBy: null, decidedBy: null, reportedBy: null, status: 'confirmed', homeReportHome: 2 });
 });

@@ -59,7 +59,7 @@ export interface PostPageDto {
 
 export interface NewPostInput { text: string; mediaIds: number[]; audience: PostAudience; communityId?: number }
 
-export const ACTIVITY_KINDS = ['comment', 'reply', 'reaction', 'follow', 'response', 'request'] as const;
+export const ACTIVITY_KINDS = ['comment', 'reply', 'reaction', 'follow', 'response', 'request', 'challenge'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 export interface ActivityItemDto {
   id: number;
@@ -68,7 +68,7 @@ export interface ActivityItemDto {
   /** Для реакций: сколько ещё людей, кроме `actor`. */
   others: number;
   /** Куда ведёт строка: пост (свой или о матче) или профиль. */
-  target: { kind: 'user_post' | 'feed'; id: number } | { kind: 'user'; id: number } | { kind: 'event'; id: number };
+  target: { kind: 'user_post' | 'feed'; id: number } | { kind: 'user'; id: number } | { kind: 'event'; id: number } | { kind: 'team_match'; id: number };
   /** Начало комментария или текста поста. */
   preview: string;
   createdAt: number;

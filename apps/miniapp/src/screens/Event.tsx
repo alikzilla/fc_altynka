@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'wouter';
 import { useScreenSearch } from '../state/screenSearch';
 import { canManageEvent, useMe } from '../state/me';
 import { OpenSpotsCard } from '../components/OpenSpots';
+import { RivalCard } from '../components/TeamMatches';
 import { isOpen, timeRange } from '../lib/labels';
 import { api } from '../lib/api';
 import { matchLink } from '../lib/bot';
@@ -117,6 +118,7 @@ export function Event() {
       </section>
       <MatchRatings key={`ratings-${ev.id}`} ev={ev} reload={reload} />
       <GuestJoinCard ev={ev} reload={reload} />
+      {social && ev.teamMatchId && <RivalCard key={`rival-${ev.id}`} eventId={ev.id} manage={!!manage} />}
       {manage && social && ev.status !== 'cancelled' && <OpenSpotsCard key={`open-${ev.id}`} ev={ev} />}
       <div className={`tabs ${reveal}`} role="tablist" aria-label="Детали матча">{TABS.map(([k, label]) => <button key={k} id={`tab-${k}`} role="tab" aria-controls={tab === k ? `panel-${k}` : undefined} tabIndex={tab === k ? 0 : -1} aria-selected={tab === k} className={tab === k ? 'on' : ''} onPointerDown={() => PRELOAD[k]?.()} onClick={() => openTab(k)} onKeyDown={e => {
         const index = TABS.findIndex(([key]) => key === k);

@@ -106,6 +106,15 @@ test('find a game, ads and open spots never scroll sideways at 320px', async ({ 
   await sheet(page, page.getByRole('button', { name: 'Разместить объявление' }), 'Новое объявление');
   await close(page);
   await visit(page, '/find?tab=teams');
+  await expect(page.getByRole('table')).toBeVisible();
+  await visit(page, '/team-matches');
+  await expect(page.getByRole('button', { name: 'Принять' })).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Счёт' }), 'Счёт матча');
+  await close(page);
+  await visit(page, '/team/50');
+  await expect(page.getByText('1016')).toBeVisible();
+  await sheet(page, page.getByRole('button', { name: 'Вызвать на матч' }), 'Вызвать на матч');
+  await close(page);
   await visit(page, '/event/1');
   await expect(page.getByRole('button', { name: 'Принять' })).toBeVisible();
   await sheet(page, page.getByRole('button', { name: 'Изменить набор' }), 'Ищем игроков');
