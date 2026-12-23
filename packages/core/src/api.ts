@@ -35,6 +35,8 @@ export interface MeDto {
   notifications?: { enabled: boolean; available: boolean };
   /** Confirmed groups, sorted by title; empty for a person without groups. */
   communities: MyCommunityDto[];
+  /** Итоги года в окне декабрь–январь, если они видны человеку (до публикации — только владельцу приложения). */
+  rewind?: { year: number; published: boolean; canPublish: boolean } | null;
   /** Матчи чужих групп, куда человек пришёл по приглашению: предстоящие и за последние 14 дней. */
   guestMatches?: GuestMatchDto[];
   telegram?: {

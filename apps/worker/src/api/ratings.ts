@@ -1,4 +1,4 @@
-import { MVP_PLACES, rewindYearAllowed, SKILLS, type ChemistryDto, type RewindDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, rewindYearAllowed, SKILLS, type ChemistryDto, type RewindDto, type RewindReleaseDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -11,6 +11,8 @@ import { closeReview, finishMatch, matchReview, playerProfile, playerRatings, su
 import { leaderboard } from '../domain/leaderboard';
 import { chemistry } from '../domain/chemistry';
 import { rewind } from '../domain/rewind';
+import { deliverRewindRelease, isAppOwner, publishRewind, rewindRelease, rewindVisible } from '../domain/rewindRelease';
+import { makeTgClient } from '../telegram/client';
 import { body, idParam } from './validate';
 
 export const ratingsApi = new Hono<AppEnv>();
@@ -60,13 +62,31 @@ ratingsApi.get('/statistics/chemistry', async c => {
   const groups = await activeMemberships(c.get('deps').db, c.env, c.get('user'));
   return c.json<ChemistryDto>(await chemistry(c.get('deps').db, groups.map(g => g.community)));
 });
-/** Итоги года — только свои: чужой ревайнд не открывается. */
+const rewindYear = (raw: string, now: number) => /^\d{4}$/.test(raw) && rewindYearAllowed(Number(raw), now) ? Number(raw) : null;
+/** Итоги года — только свои: чужой ревайнд не открывается. До публикации их видит только владелец приложения. */
 ratingsApi.get('/rewind/:year', async c => {
   const { db, now } = c.get('deps');
-  const year = Number(c.req.param('year'));
-  if (!/^\d{4}$/.test(c.req.param('year')) || !rewindYearAllowed(year, now)) return c.json({ error: 'not_found' }, 404);
+  const year = rewindYear(c.req.param('year'), now);
+  if (year === null || !await rewindVisible(db, c.env, c.get('user'), year)) return c.json({ error: 'not_found' }, 404);
   const groups = await activeMemberships(db, c.env, c.get('user'));
   return c.json<RewindDto>(await rewind(db, c.get('user').id, year, groups.map(g => g.community), now));
+});
+/** Выпуск итогов: состояние и число получателей — только владельцу приложения, остальным как будто нет. */
+ratingsApi.get('/rewind/:year/release', async c => {
+  const { db, now } = c.get('deps');
+  const year = rewindYear(c.req.param('year'), now);
+  if (year === null || !isAppOwner(c.env, c.get('user'))) return c.json({ error: 'not_found' }, 404);
+  return c.json<RewindReleaseDto>(await rewindRelease(db, year));
+});
+/** «Опубликовать рекап»: открывает итоги всем и запускает рассылку. Второй раз — 409, без повторной рассылки. */
+ratingsApi.post('/rewind/:year/release', body(z.object({ confirm: z.literal('publish') }).strict()), async c => {
+  const { db, now } = c.get('deps');
+  const year = rewindYear(c.req.param('year'), now);
+  if (year === null || !isAppOwner(c.env, c.get('user'))) return c.json({ error: 'not_found' }, 404);
+  if (!await publishRewind(db, year, now)) return c.json({ error: 'already_published' }, 409);
+  // Первая порция сразу, остальное — крон раз в 5 минут.
+  await deliverRewindRelease({ db, tg: makeTgClient(c.env), env: c.env }, year);
+  return c.json<RewindReleaseDto>(await rewindRelease(db, year));
 });
 ratingsApi.get('/players/:userId', async c => {
   const userId = idParam(c.req.param('userId'));

@@ -65,6 +65,17 @@ export interface RewindGroup {
   topScorer: { person: RewindPerson; goals: number } | null;
 }
 
+/** Выпуск итогов года — видит только владелец приложения. */
+export interface RewindReleaseDto {
+  year: number;
+  /** Когда нажата «Опубликовать рекап»; null — итоги пока видит только владелец. */
+  publishedAt: number | null;
+  /** Сколько игроков получат (или получили) сообщение бота. */
+  recipients: number;
+  sent: number;
+  done: boolean;
+}
+
 export interface RewindDto {
   year: number;
   meetings: number; games: number; goals: number; assists: number; assistsTracked: boolean;

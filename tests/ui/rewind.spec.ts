@@ -24,12 +24,12 @@ const empty = { ...rewindFixture, meetings: 0, games: 0, goals: 0, assists: 0, w
   awards: { mvp: 0, forward: 0, midfielder: 0, defender: 0, goalkeeper: 0 }, teammates: [], assistedBy: null, assistedTo: null, rival: null,
   aheadOfPercent: null, goalsPlace: null, archetype: 'heart', achievements: [], groups: [] };
 
-async function mockApi(page: Page, rewind: object, theme = 'dark') {
+async function mockApi(page: Page, rewind: object, theme = 'dark', release: { year: number; published: boolean; canPublish: boolean } | null = { year: 2026, published: true, canPublish: false }) {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00+05:00'));
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '' }));
   await page.route('**/api/**', r => {
     const path = new URL(r.request().url()).pathname;
-    if (path === '/api/me') return r.fulfill({ json: { userId: 1, displayName: 'Алихан', profileCompleted: true, kaspiPhone: null, communities: [{ id: 1, title: 'Футбол по субботам', role: 'player' }], notifications: { enabled: false, available: true }, theme } });
+    if (path === '/api/me') return r.fulfill({ json: { userId: 1, displayName: 'Алихан', profileCompleted: true, kaspiPhone: null, communities: [{ id: 1, title: 'Футбол по субботам', role: 'player' }], notifications: { enabled: false, available: true }, theme, rewind: release } });
     if (path === '/api/events') return r.fulfill({ json: { active: [], past: [] } });
     if (path === '/api/notifications') return r.fulfill({ json: { tasks: [] } });
     if (path === '/api/rewind/2026') return r.fulfill({ json: rewind });
@@ -148,4 +148,33 @@ test('the month wheel keeps bars off the labels whichever month is the busiest',
     await expect(page.getByRole('img', { name: /Встречи по месяцам/ })).toBeVisible();
     expect.soft(await rewindOverlaps(page), `самый футбольный месяц №${month + 1}`).toEqual([]);
   }
+});
+
+test('the recap stays hidden without me.rewind; the app owner publishes it after a confirmation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await mockApi(page, rewindFixture, 'dark', null);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toHaveCount(0);
+
+  await page.unrouteAll();
+  await mockApi(page, rewindFixture, 'dark', { year: 2026, published: false, canPublish: true });
+  const posts: unknown[] = [];
+  await page.route('**/api/rewind/2026/release', r => {
+    if (r.request().method() === 'POST') { posts.push(r.request().postDataJSON()); return r.fulfill({ json: { year: 2026, publishedAt: 1, recipients: 23, sent: 10, done: false } }); }
+    return r.fulfill({ json: { year: 2026, publishedAt: null, recipients: 23, sent: 0, done: false } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Публикация итогов года' });
+  await expect(panel).toContainText('Итоги 2026 пока видишь только ты.');
+  await expect(panel).toContainText('бот напишет 23 игрокам');
+  await axe(page);
+  await panel.getByRole('button', { name: 'Опубликовать рекап' }).click();
+  expect(posts).toEqual([]);
+  await panel.getByRole('button', { name: 'Отправить 23 игрокам?' }).click();
+  await expect(page.getByText('Рекап опубликован. Бот пишет 23 игрокам')).toBeVisible();
+  expect(posts).toEqual([{ confirm: 'publish' }]);
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Твой 2026 в футболе/ })).toBeVisible();
 });
