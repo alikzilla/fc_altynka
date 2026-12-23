@@ -2,6 +2,8 @@ import { expireDueInvites } from './domain/invites';
 import { cleanupActivity } from './domain/activity';
 import { flushCommentNotices } from './domain/comments';
 import { confirmStaleResults } from './domain/teamMatches';
+import { expiredStories } from './domain/engage';
+import { removePosts } from './domain/posts';
 import { cleanupOrphanMedia, loadMedia, verifySignature } from './domain/media';
 import { webhookCallback } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
@@ -98,6 +100,7 @@ export default {
     await task('media_cleanup', () => cleanupOrphanMedia(db, now));
     await task('activity_cleanup', () => cleanupActivity(db, now));
     await task('comment_notices', async () => { await flushCommentNotices({ db, now, sync: doSyncPort(env) }, makeTgClient(env), env); });
+    await task('story_cleanup', async () => { await removePosts(db, await expiredStories(db, now), now); });
     await task('team_results', async () => { await confirmStaleResults({ db, now, sync: doSyncPort(env) }); });
     await task('cron_heartbeat', () => markCronRan(db, now));
     // Последней: сбои задач выше попадают в эту же сводку.

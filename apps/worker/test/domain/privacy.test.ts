@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
-import { activity, teamMatches, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, communities, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
+import { activity, pollVotes, postPolls, postSaves, storyViews, teamMatches, matchRequests, wantedAds, wantedResponses, availabilityDays, billLines, bills, communities, blocks, comments, media, userPostReactions, userPosts, events, feedPosts, feedReactions, follows, joinRequests, matchParticipants, memberships, playerVotes, reports, signups, skillAssessments, users } from '../../src/db/schema';
 import { addMembers, createEvent, joinEvent } from '../../src/domain/events';
 import { DELETED_NAME, deleteMyData } from '../../src/domain/privacy';
 import { claimInvite, createInvite } from '../../src/domain/invites';
@@ -249,4 +249,21 @@ test('team matches stay with the teams; the organizer who created, decided or re
     decidedBy: u.id, reportedBy: u.id, homeReportHome: 2, homeReportAway: 1 });
   await deleteMyData(deps(), u.id);
   expect((await db().select().from(teamMatches))[0]).toMatchObject({ createdBy: null, decidedBy: null, reportedBy: null, status: 'confirmed', homeReportHome: 2 });
+});
+
+test('social mechanics: own story goes with its views; poll votes, saves and story views of the person go; their poll stays counted without them', async () => {
+  const u = await player('Тимур', 611);
+  const other = await player('Ерлан', 612);
+  const [story] = await db().insert(userPosts).values({ authorUserId: u.id, audience: 'groups', text: 'История', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  const [poll] = await db().insert(userPosts).values({ authorUserId: other.id, audience: 'groups', text: 'Во сколько?', createdAt: 1 }).returning();
+  const [theirStory] = await db().insert(userPosts).values({ authorUserId: other.id, audience: 'groups', text: 'Их история', createdAt: 1, expiresAt: NOW + 1000 }).returning();
+  await db().insert(postPolls).values({ postId: poll.id, optionsJson: '["19:00","20:00"]' });
+  await db().insert(pollVotes).values([{ postId: poll.id, userId: u.id, option: 0, createdAt: 1 }, { postId: poll.id, userId: other.id, option: 1, createdAt: 1 }]);
+  await db().insert(postSaves).values({ userId: u.id, postId: poll.id, createdAt: 1 });
+  await db().insert(storyViews).values([{ postId: theirStory.id, userId: u.id, viewedAt: 1 }, { postId: story.id, userId: other.id, viewedAt: 1 }]);
+  await deleteMyData(deps(), u.id);
+  expect((await db().select().from(userPosts)).find(p => p.id === story.id)).toMatchObject({ deletedAt: NOW, text: '' });
+  expect(await db().select().from(storyViews)).toEqual([]);
+  expect(await db().select().from(postSaves)).toEqual([]);
+  expect((await db().select().from(pollVotes)).map(v => v.userId)).toEqual([other.id]);
 });

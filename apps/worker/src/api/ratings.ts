@@ -13,6 +13,7 @@ import { chemistry } from '../domain/chemistry';
 import { body, idParam } from './validate';
 import { playerSocial } from '../domain/social';
 import { profileAccess, socialEnabled } from '../domain/visibility';
+import { playerStreak } from '../domain/engage';
 
 export const ratingsApi = new Hono<AppEnv>();
 const score = z.number().int().min(1).max(10);
@@ -69,7 +70,8 @@ ratingsApi.get('/players/:userId', async c => {
   const profile = userId === null ? null : await playerProfile(db, userId, viewerId, now, social);
   if (!profile || userId === null) return c.json({ error: 'not_found' }, 404);
   const access = social && userId !== viewerId ? await profileAccess(db, viewerId, userId, social) : null;
-  return c.json<PlayerProfileDto>(access ? { ...profile, social: await playerSocial(db, viewerId, userId, access) } : profile);
+  const streakWeeks = await playerStreak(db, userId, now);
+  return c.json<PlayerProfileDto>(access ? { ...profile, streakWeeks, social: await playerSocial(db, viewerId, userId, access) } : { ...profile, streakWeeks });
 });
 
 ratingsApi.post('/events/:id/finish', requireRole('organizer'), body(z.object({ participantSignupIds: z.array(z.number().int().positive()).min(1).max(100) }).strict()), async c => {

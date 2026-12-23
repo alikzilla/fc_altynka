@@ -396,8 +396,36 @@ export const userPosts = sqliteTable('user_posts', {
   editedAt: integer('edited_at'),
   deletedAt: integer('deleted_at'),
   moderationHidden: integer('moderation_hidden', { mode: 'boolean' }).notNull().default(false),
-}, t => [index('user_posts_author_time').on(t.authorUserId, t.createdAt), index('user_posts_community_time').on(t.communityId, t.createdAt)]);
+  /** История: пропадает в это время; у обычного поста — null (openspec/changes/social-mechanics). */
+  expiresAt: integer('expires_at'),
+  /** Закреплён на странице команды. */
+  pinnedAt: integer('pinned_at'),
+}, t => [index('user_posts_expires').on(t.expiresAt), index('user_posts_author_time').on(t.authorUserId, t.createdAt), index('user_posts_community_time').on(t.communityId, t.createdAt)]);
 export type UserPostRow = typeof userPosts.$inferSelect;
+
+/** Кто посмотрел историю. */
+export const storyViews = sqliteTable('story_views', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  viewedAt: integer('viewed_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+/** Опрос в посте: варианты по порядку, текст поста — вопрос. */
+export const postPolls = sqliteTable('post_polls', {
+  postId: integer('post_id').primaryKey().references(() => userPosts.id),
+  optionsJson: text('options_json').notNull(),
+});
+export const pollVotes = sqliteTable('poll_votes', {
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  userId: integer('user_id').notNull().references(() => users.id),
+  option: integer('option').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.postId, t.userId] })]);
+/** «Сохранённое»: закладки человека; автор о них не знает. */
+export const postSaves = sqliteTable('post_saves', {
+  userId: integer('user_id').notNull().references(() => users.id),
+  postId: integer('post_id').notNull().references(() => userPosts.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId] })]);
 
 /** Фото: JPEG в base64 (пока в D1, см. design.md «Фото»); `post_id` пуст, пока фото не прикреплено к посту. */
 export const media = sqliteTable('media', {

@@ -65,7 +65,14 @@ const teamPage = { community: stranger, member: false, matches: 9999, followers:
 const userPost = (id: number, patch: object = {}) => ({ id, author: person(2), team: null, audience: 'public', text: `${LONG} ${LONG}\n${LONG}`.repeat(3),
   media: [1, 2, 3, 4].map(m => ({ id: m, url: `/media/k${m}?e=1&s=x`, width: 1600, height: 900 })), createdAt: now - 3600000, editedAt: now, comments: 999,
   canEdit: true, canDelete: true, hidden: false, reactions: { fire: 999, good: 999, bad: 999 }, myReaction: 'fire', ...patch });
-const userPosts = [userPost(77), userPost(78, { team: { id: group.id, title: group.title }, author: person(3), media: [], hidden: true })];
+const poll = { options: [1, 2, 3, 4, 5, 6].map(i => ({ text: `${LONG}${i}`.slice(0, 60), votes: 99_999 })), total: 599_994, myVote: 1, showResults: true };
+const userPosts = [userPost(77, { saved: true, poll }), userPost(78, { team: { id: group.id, title: group.title }, author: person(3), media: [], hidden: true, pinned: true, canPin: true, saved: false })];
+/** Истории: длинные имена и текст без пробелов. */
+const storyItem = (id: number, patch: object = {}) => ({ id, text: `${LONG}${LONG}`, media: null, createdAt: now - 3600000, expiresAt: now + 3600000, viewed: false, views: null, canDelete: false, myReaction: null, ...patch });
+const stories = { authors: [
+  { key: 'u1', name: name(1), photoUrl: null, team: null, userId: 1, mine: true, seen: true, stories: [storyItem(1, { viewed: true, views: 99_999, canDelete: true })] },
+  ...[2, 3, 4, 5, 6, 7].map(i => ({ key: `u${i}`, name: name(i), photoUrl: null, team: null, userId: i, mine: false, seen: i > 4, stories: [storyItem(i), storyItem(i + 10)] })),
+] };
 const comments = { more: true, comments: [2, 3, 4].map(i => ({ id: i, author: person(i), text: `${name(i === 2 ? 3 : 2)}, ${LONG}${LONG}`, createdAt: now - i * 60000, deleted: false, canDelete: true }))
   .concat([{ id: 9, author: null as never, text: '', createdAt: now, deleted: true, canDelete: false }]) };
 const activity = { unread: 99, items: (['comment', 'reply', 'reaction', 'follow'] as const).map((kind, i) => ({ id: i + 1, kind, actor: person(i + 2), others: kind === 'reaction' ? 999 : 0,
@@ -110,6 +117,10 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
     if (social && /^\/api\/events\/\d+\/rival$/.test(path)) return json({ rival: { teamMatchId: 1, rival: { id: 50, title: stranger.title }, score: [99, 99], side: 'home' } });
     if (social && /^\/api\/events\/\d+\/requests$/.test(path)) return json(requests);
     if (social && /^\/api\/users\/\d+\/posts$/.test(path)) return json({ posts: userPosts });
+    if (social && path === '/api/stories') return json(stories);
+    if (social && /^\/api\/stories\/\d+\/viewers$/.test(path)) return json({ viewers: [2, 3, 4].map(i => ({ userId: i, name: name(i), photoUrl: null, viewedAt: now - i * 60000 })) });
+    if (social && path === '/api/saved') return json({ posts: userPosts.slice(0, 1) });
+    if (social && path === '/api/feed' && url.searchParams.get('tab') === 'popular') return json({ posts: [], userPosts });
     if (social && path === '/api/blocks') return json({ blocked: [6, 7].map(i => ({ userId: i, name: name(i), photoUrl: null })) });
     if (path === '/api/events') return json({ active: [summary(1), summary(2), summary(3)], past: [summary(4)] });
     if (path === '/api/matches') return json({ events: [summary(4), { ...summary(4), id: 5, community: other }], nextCursor: null });
@@ -130,7 +141,7 @@ export async function longWorld(page: Page, role: 'admin' | 'player', { theme = 
       ] }),
     ] });
     if (path === '/api/players') return json({ groups: [{ community: group, role, players: [1, 2, 3, 4].map(player) }, { community: other, role: 'player', players: [1, 5].map(player) }] });
-    if (/^\/api\/players\/\d+$/.test(path)) return json({ ...profile(Number(path.split('/').at(-1))), ...(social ? { social: socialProfile } : {}) });
+    if (/^\/api\/players\/\d+$/.test(path)) return json({ ...profile(Number(path.split('/').at(-1))), ...(social ? { social: socialProfile, streakWeeks: 999 } : {}) });
     if (/^\/api\/events\/\d+\/members$/.test(path)) return json([1, 2, 3, 4].map(i => ({ userId: i + 10, displayName: name(i), photoUrl: null })));
     if (path === '/api/members') return json([1, 2, 3, 4].map(i => ({ userId: i, displayName: name(i), role: i === 1 ? 'admin' : 'player', level: 5, injured: i === 3 })));
     if (path === '/api/venues') return json({ venues: [{ id: 1, name: place, address: 'УлицаДлиннаяулицаБезПробелов150КорпусДлинный', mapUrl: 'https://go.2gis.com/abc', hourlyRate: 10_000_000 }, { id: 2, name: `${LONG}Арена`, address: null, mapUrl: null, hourlyRate: null }] });

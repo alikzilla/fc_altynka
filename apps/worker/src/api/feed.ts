@@ -6,6 +6,7 @@ import { hideFeedPost, listFeed, listFollowingFeed, setFeedReaction } from '../d
 import { socialEnabled } from '../domain/visibility';
 import { activeMemberships } from '../domain/members';
 import { followingFeedRows, groupFeedRows, postsEnabled, renderUserPosts, viewerOf } from '../domain/posts';
+import { popularRows } from '../domain/engage';
 import { body, idParam } from './validate';
 
 export const feedApi = new Hono<AppEnv>();
@@ -17,6 +18,12 @@ feedApi.get('/feed', async c => {
   const following = c.req.query('tab') === 'following';
   if (following && !socialEnabled(c.env)) return c.json({ error: 'not_found' }, 404);
   const groups = await activeMemberships(d.db, c.env, c.get('user'));
+  // «Популярное»: только свои посты, по реакциям, комментариям и свежести (openspec/changes/social-mechanics).
+  if (c.req.query('tab') === 'popular') {
+    if (!postsEnabled(c.env)) return c.json({ error: 'not_found' }, 404);
+    const v = viewerOf(c.get('user').id, groups, socialEnabled(c.env));
+    return c.json<FeedDto>({ posts: [], userPosts: await renderUserPosts(d, c.env, await popularRows(d.db, v, d.now), v) });
+  }
   const feed = following ? await listFollowingFeed(d, c.get('user').id)
     : await listFeed(d, groups.map(m => ({ id: m.community.id, title: m.community.title })), c.get('user').id);
   // Свои посты идут отдельным списком; мини-апп сливает его с постами о матчах по времени.

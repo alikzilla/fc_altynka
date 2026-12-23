@@ -1,4 +1,8 @@
--- Удаляет тестовые данные из seed.sql, posts.sql и find.sql.
+-- Удаляет тестовые данные из seed.sql, posts.sql, find.sql и engage.sql.
+DELETE FROM story_views WHERE user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR post_id IN (SELECT id FROM user_posts WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR community_id IN (SELECT id FROM communities WHERE tg_chat_id BETWEEN -910100 AND -910001));
+DELETE FROM poll_votes WHERE user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR post_id IN (SELECT id FROM user_posts WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001));
+DELETE FROM post_polls WHERE post_id IN (SELECT id FROM user_posts WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001));
+DELETE FROM post_saves WHERE user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR post_id IN (SELECT id FROM user_posts WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR community_id IN (SELECT id FROM communities WHERE tg_chat_id BETWEEN -910100 AND -910001));
 DELETE FROM team_matches WHERE home_community_id IN (SELECT id FROM communities WHERE tg_chat_id BETWEEN -910100 AND -910001) OR away_community_id IN (SELECT id FROM communities WHERE tg_chat_id BETWEEN -910100 AND -910001);
 DELETE FROM wanted_responses WHERE user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR ad_id IN (SELECT id FROM wanted_ads WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001));
 DELETE FROM wanted_ads WHERE author_user_id IN (SELECT id FROM users WHERE tg_id BETWEEN -910100 AND -910001) OR community_id IN (SELECT id FROM communities WHERE tg_chat_id BETWEEN -910100 AND -910001);

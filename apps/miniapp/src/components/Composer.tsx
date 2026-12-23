@@ -5,6 +5,7 @@ import { preparePhoto, uploadPhoto } from '../lib/photos';
 import { haptic } from '../lib/tg';
 import { useMe } from '../state/me';
 import { ActionSheet } from './ActionSheet';
+import { PollEditor } from './Engage';
 import { Avatar, Icon } from './Icon';
 import { useToast } from './ui';
 
@@ -20,6 +21,7 @@ const ERRORS: Record<string, string> = {
   too_long: `Слишком длинно: не больше ${POST_TEXT_MAX} символов.`,
   empty: 'Напиши текст или добавь фото.',
   forbidden: 'От имени команды пишут организаторы.',
+  bad_poll: 'В опросе нужен вопрос в тексте и от двух разных вариантов.',
 };
 
 /**
@@ -35,6 +37,7 @@ export function Composer({ onClose, onPosted, edit, communityId }: { onClose: ()
   const [text, setText] = useState(edit ? edit.text : communityId ? '' : readDraft());
   const [audience, setAudience] = useState<PostAudience>(edit?.audience ?? 'groups');
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [poll, setPoll] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -48,7 +51,8 @@ export function Composer({ onClose, onPosted, edit, communityId }: { onClose: ()
   const length = [...text].length;
   const uploading = photos.some(p => p.id === undefined && !p.failed);
   const ready = photos.filter(p => p.id !== undefined);
-  const canPublish = !busy && !uploading && length <= POST_TEXT_MAX && (!!text.trim() || ready.length > 0 || !!edit);
+  const pollReady = !poll || (!!text.trim() && new Set(poll.map(o => o.trim().toLocaleLowerCase('ru')).filter(Boolean)).size >= 2);
+  const canPublish = !busy && !uploading && length <= POST_TEXT_MAX && (!!text.trim() || ready.length > 0 || !!edit) && pollReady;
   // «Все» доступно, когда соцсеть включена; закрытый профиль — подсказка вместо выбора.
   const team = author === null ? null : me.social?.teams.find(t => t.id === author);
   const publicBlocked = !me.social ? 'Соцсеть пока выключена'
@@ -85,7 +89,7 @@ export function Composer({ onClose, onPosted, edit, communityId }: { onClose: ()
     try {
       const saved = edit
         ? await api.send<{ post: UserPostDto }>('PATCH', `/api/posts/${edit.id}`, { text })
-        : await api.send<{ post: UserPostDto }>('POST', '/api/posts', { text, audience, mediaIds: ready.map(p => p.id!), ...(author !== null ? { communityId: author } : {}) });
+        : await api.send<{ post: UserPostDto }>('POST', '/api/posts', { text, audience, mediaIds: ready.map(p => p.id!), ...(author !== null ? { communityId: author } : {}), ...(poll ? { poll: poll.filter(o => o.trim()) } : {}) });
       if (!edit && author === null) saveDraft('');
       haptic('success');
       toast(edit ? 'Сохранено' : 'Опубликовано');
@@ -121,6 +125,8 @@ export function Composer({ onClose, onPosted, edit, communityId }: { onClose: ()
         <input ref={picker} type="file" accept="image/*" multiple hidden onChange={e => void pick(e.target.files)} />
         <button type="button" className="btn-text composer-photo" disabled={photos.length >= POST_MEDIA_MAX || busy} onClick={() => picker.current?.click()}>
           <Icon name="plus" />Фото{photos.length ? ` ${photos.length}/${POST_MEDIA_MAX}` : ''}</button>
+        <button type="button" className="btn-text composer-photo" aria-pressed={!!poll} disabled={busy} onClick={() => setPoll(p => p ? null : ['', ''])}>
+          <Icon name="chart" />{poll ? 'Без опроса' : 'Опрос'}</button>
       </>}
       <span id={hintId} className={`composer-count${length > POST_TEXT_MAX ? ' over' : ''}`} aria-live="polite">{length > POST_TEXT_MAX * 0.8 ? `${length}/${POST_TEXT_MAX}` : ''}</span>
     </div>
@@ -131,6 +137,7 @@ export function Composer({ onClose, onPosted, edit, communityId }: { onClose: ()
         <button type="button" className="composer-photo-remove" aria-label={`Убрать фото ${i + 1}`} onClick={() => setPhotos(list => list.filter(x => x.key !== p.key))}><Icon name="close" /></button>
       </li>)}
     </ul>}
+    {poll && <PollEditor options={poll} onChange={setPoll} />}
     {!edit && <fieldset className="composer-audience">
       <legend>Кто увидит</legend>
       <div className="composer-chips" role="radiogroup" aria-label="Кто увидит">

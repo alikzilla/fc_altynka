@@ -1,4 +1,4 @@
-import { COMMENT_TEXT_MAX, FEED_REACTIONS, POST_AUDIENCES, POST_MEDIA_MAX, POST_TEXT_MAX, type ActivityDto, type PostPageDto, type UserPostDto } from '@altynka/core';
+import { COMMENT_TEXT_MAX, FEED_REACTIONS, POLL_OPTION_MAX, POLL_OPTIONS_MAX, POST_AUDIENCES, POST_MEDIA_MAX, POST_TEXT_MAX, type ActivityDto, type PostPageDto, type UserPostDto } from '@altynka/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/middleware';
@@ -47,9 +47,11 @@ const newPost = z.object({
   mediaIds: z.array(z.number().int().positive()).max(POST_MEDIA_MAX),
   audience: z.enum(POST_AUDIENCES),
   communityId: z.number().int().positive().optional(),
+  story: z.boolean().optional(),
+  poll: z.array(z.string().max(POLL_OPTION_MAX * 2)).max(POLL_OPTIONS_MAX * 2).optional(),
 }).strict();
 
-const ERROR_STATUS = { empty: 400, too_long: 400, forbidden: 403, audience: 409, too_many: 429, not_found: 404, blocked: 403 } as const;
+const ERROR_STATUS = { empty: 400, too_long: 400, bad_poll: 400, forbidden: 403, audience: 409, too_many: 429, not_found: 404, blocked: 403 } as const;
 const fail = (c: C, error: keyof typeof ERROR_STATUS) => c.json({ error }, ERROR_STATUS[error]);
 
 postsApi.post('/posts', body(newPost), async c => {

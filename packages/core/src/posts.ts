@@ -1,4 +1,5 @@
 import type { CommunityDto } from './api';
+import type { PollDto } from './engage';
 import type { FeedPostDto, FeedReactionsDto } from './feed';
 
 /** Свои посты, комментарии и активность (openspec/changes/user-posts). */
@@ -36,6 +37,13 @@ export interface UserPostDto extends FeedReactionsDto {
   canDelete: boolean;
   /** Скрыт модерацией: такой пост видит только автор. */
   hidden: boolean;
+  /** Опрос в посте (openspec/changes/social-mechanics). */
+  poll?: PollDto | null;
+  /** В «Сохранённом» у смотрящего. */
+  saved?: boolean;
+  /** Закреплён на странице команды; закреплять может организатор команды. */
+  pinned?: boolean;
+  canPin?: boolean;
 }
 
 /** Что можно комментировать: свой пост или пост о матче (по `id` строки ленты). */
@@ -57,7 +65,7 @@ export interface PostPageDto {
   canComment: boolean;
 }
 
-export interface NewPostInput { text: string; mediaIds: number[]; audience: PostAudience; communityId?: number }
+export interface NewPostInput { text: string; mediaIds: number[]; audience: PostAudience; communityId?: number; /** История на сутки. */ story?: boolean; /** Варианты опроса; текст поста — вопрос. */ poll?: string[] }
 
 export const ACTIVITY_KINDS = ['comment', 'reply', 'reaction', 'follow', 'response', 'request', 'challenge'] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];

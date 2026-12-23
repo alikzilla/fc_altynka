@@ -14,6 +14,7 @@ import { HomeFeedSkeleton } from './skeletons';
 import { SocialMenu } from './Social';
 import { Composer } from './Composer';
 import { CommentsLink, UserPostCard } from './UserPost';
+import { StoriesRow } from './Engage';
 import { ConfirmButton, useReveal, useToast } from './ui';
 
 const PREVIEW = 5;
@@ -48,7 +49,7 @@ function emphasise(text: string, names: readonly string[]): ReactNode {
   return parts.map((part, i) => typeof part === 'string' ? <Fragment key={i}>{part}</Fragment> : <b key={i}>{part.name}</b>);
 }
 
-type FeedTab = 'groups' | 'following';
+type FeedTab = 'groups' | 'following' | 'popular';
 
 /**
  * Short stories about played and upcoming matches of the person's groups. Silent when there is nothing to tell.
@@ -57,33 +58,39 @@ type FeedTab = 'groups' | 'following';
 export function NewsFeed() {
   const me = useMe();
   const social = !!me.social;
+  const canWrite = !!me.posts;
   const [tab, setTab] = useState<FeedTab>('groups');
-  const { data, loading, replace, reload } = useResource<FeedDto>(social && tab === 'following' ? '/api/feed?tab=following' : '/api/feed');
+  // «Популярное» — свои посты за неделю по реакциям и обсуждениям (как вкладки «Рекомендации» в TikTok и YouTube, но без бесконечной ленты).
+  const tabs = ([['groups', 'Мои группы'], ...(social ? [['following', 'Подписки']] : []), ...(canWrite ? [['popular', 'Популярное']] : [])] as [FeedTab, string][]);
+  const current = tabs.some(([value]) => value === tab) ? tab : 'groups';
+  const { data, loading, replace, reload } = useResource<FeedDto>(current === 'groups' ? '/api/feed' : `/api/feed?tab=${current}`);
   const reveal = useReveal(loading && !data);
   const posts = Array.isArray(data?.posts) ? data.posts : [];
   const userPosts = Array.isArray(data?.userPosts) ? data.userPosts : [];
-  const canWrite = !!me.posts;
   const [writing, setWriting] = useState(false);
   const any = posts.length + userPosts.length > 0;
   // The first load holds the place of the cards; a group with nothing to tell shows no section at all.
   if (!social && !canWrite && !any) return loading && !data ? <HomeFeedSkeleton /> : null;
-  if ((social || canWrite) && tab === 'groups' && !any && loading && !data) return <HomeFeedSkeleton />;
+  if ((social || canWrite) && current === 'groups' && !any && loading && !data) return <HomeFeedSkeleton />;
   return <section className={`home-section ${reveal}`} aria-labelledby="home-feed">
     <div className="section-heading"><h2 id="home-feed">Лента</h2>
       {canWrite && <button type="button" className="btn-text feed-write" onClick={() => setWriting(true)}><Icon name="plus" />Написать</button>}</div>
     {writing && <Composer onClose={() => setWriting(false)} onPosted={post => {
-      if (tab !== 'groups') setTab('groups');
+      if (current !== 'groups') setTab('groups');
       replace(feed => ({ ...feed, userPosts: [post, ...(feed.userPosts ?? []).filter(p => p.id !== post.id)] }));
     }} />}
-    {social && <div className="tabs feed-tabs" role="tablist" aria-label="Лента">
-      {([['groups', 'Мои группы'], ['following', 'Подписки']] as const).map(([value, label]) => <button key={value} type="button" role="tab" id={`feed-${value}`}
-        aria-selected={tab === value} aria-controls="feed-panel" tabIndex={tab === value ? 0 : -1} className={tab === value ? 'on' : ''} onClick={() => setTab(value)}
-        onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const next = tab === 'groups' ? 'following' : 'groups'; setTab(next); document.getElementById(`feed-${next}`)?.focus(); } }}>{label}</button>)}
+    <StoriesRow />
+    {tabs.length > 1 && <div className="tabs feed-tabs" role="tablist" aria-label="Лента">
+      {tabs.map(([value, label], i) => <button key={value} type="button" role="tab" id={`feed-${value}`}
+        aria-selected={current === value} aria-controls="feed-panel" tabIndex={current === value ? 0 : -1} className={current === value ? 'on' : ''} onClick={() => setTab(value)}
+        onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0]; setTab(next); document.getElementById(`feed-${next}`)?.focus(); } }}>{label}</button>)}
     </div>}
-    <div id="feed-panel" role={social ? 'tabpanel' : undefined} aria-labelledby={social ? `feed-${tab}` : undefined}>
-      {any ? <FeedPosts posts={posts} userPosts={userPosts} replace={replace} reload={reload} />
+    <div id="feed-panel" role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? `feed-${current}` : undefined}>
+      {any ? <FeedPosts posts={posts} userPosts={userPosts} replace={replace} reload={reload} ranked={current === 'popular'} />
         : loading && !data ? null
-        : tab === 'following' ? <div className="card material-graphite feed-empty"><b>Пока ни на кого не подписан</b>
+        : current === 'popular' ? <div className="card material-graphite feed-empty"><b>За неделю пока ничего не зажгло</b>
+          <p className="muted">Здесь собираются посты соигроков, которые чаще всего обсуждают и отмечают 🔥.</p></div>
+        : current === 'following' ? <div className="card material-graphite feed-empty"><b>Пока ни на кого не подписан</b>
           <p className="muted">Подпишись на игроков и открытые команды: их новости появятся здесь.</p>
           <Link className="btn primary" href="/discover">Найти команды и игроков</Link></div>
         : canWrite ? <div className="card material-graphite feed-empty"><b>Пока тихо</b>
@@ -95,7 +102,7 @@ export function NewsFeed() {
 }
 
 /** A list of feed posts with reactions, the player sheet, the admin's delete and, with the social network on, a report. */
-export function FeedPosts({ posts, userPosts = [], replace, reload, preview = PREVIEW }: { posts: FeedPostDto[]; userPosts?: UserPostDto[]; replace: (update: (feed: FeedDto) => FeedDto) => void; reload: () => void; preview?: number }) {
+export function FeedPosts({ posts, userPosts = [], replace, reload, preview = PREVIEW, ranked = false }: { posts: FeedPostDto[]; userPosts?: UserPostDto[]; replace: (update: (feed: FeedDto) => FeedDto) => void; reload: () => void; preview?: number; ranked?: boolean }) {
   const me = useMe();
   const [all, setAll] = useState(false);
   // Posts whose reaction row the person unfolded themselves; those animate, loaded rows do not.
@@ -106,8 +113,9 @@ export function FeedPosts({ posts, userPosts = [], replace, reload, preview = PR
   const toast = useToast();
   const now = Date.now();
   // Свои посты и посты о матчах — одна лента по времени.
-  const items: ({ user: UserPostDto } | { match: FeedPostDto })[] = [...userPosts.map(user => ({ user })), ...posts.map(match => ({ match }))]
-    .sort((a, b) => ('user' in b ? b.user.createdAt : b.match.createdAt) - ('user' in a ? a.user.createdAt : a.match.createdAt));
+  const merged: ({ user: UserPostDto } | { match: FeedPostDto })[] = [...userPosts.map(user => ({ user })), ...posts.map(match => ({ match }))];
+  // «Популярное» приходит уже в порядке веса.
+  const items = ranked ? merged : merged.sort((a, b) => ('user' in b ? b.user.createdAt : b.match.createdAt) - ('user' in a ? a.user.createdAt : a.match.createdAt));
   const shown = all ? items : items.slice(0, preview);
   const changeUser = (next: UserPostDto) => replace(feed => ({ ...feed, userPosts: (feed.userPosts ?? []).map(p => p.id === next.id ? next : p) }));
   const removeUser = (id: number) => replace(feed => ({ ...feed, userPosts: (feed.userPosts ?? []).filter(p => p.id !== id) }));

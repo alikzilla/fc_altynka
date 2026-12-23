@@ -6,6 +6,7 @@ import { PlayerSportsCard } from '../components/PlayerSports';
 import { PlayerAchievements } from '../components/PlayerAchievements';
 import { PlayerGameHistory } from '../components/PlayerGameHistory';
 import { PlayerPosts } from '../components/MyPosts';
+import { StreakBadge } from '../components/Engage';
 import { PlayerFollowRow, SocialMenu } from '../components/Social';
 import { ErrorNote, useReveal } from '../components/ui';
 import { PlayerProfileSkeleton } from '../components/skeletons';
@@ -23,6 +24,7 @@ export function PlayerProfileSheet({ userId, onClose }: { userId: number; onClos
     {error && <ErrorNote text={error.status === 404 ? 'Профиль скрыт или игрок не найден' : 'Не получилось загрузить профиль'} retry={reload} />}
     {data && <div className={`player-profile-content ${reveal}`}>
       <PlayerSportsCard name={data.displayName} username={data.telegramUsername} photoUrl={data.photoUrl} role={data.role??'player'} playingPosition={data.playingPosition} dominantFoot={data.dominantFoot} rating={data.rating} statistics={data.statistics} injured={data.injured} reigningMvp={data.reigningMvp}/>
+      <StreakBadge weeks={data.streakWeeks} />
       {social && <PlayerFollowRow userId={userId} social={social} onChanged={reload} />}
       {data.statistics && <PlayerAchievements statistics={data.statistics} pinned={data.pinnedAchievement ?? null}/>}
       <PlayerPosts userId={userId} />

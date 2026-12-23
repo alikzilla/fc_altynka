@@ -92,6 +92,31 @@ test('own posts, the composer, the discussion and activity never scroll sideways
   await expect(page.getByText(/ещё 999 человек/)).toBeVisible();
   await visit(page, '/profile');
   await expect(page.getByRole('heading', { name: 'Мои посты' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сохранённое' })).toBeVisible();
+});
+
+test('stories, polls and popular never scroll sideways at 320px', async ({ page }) => {
+  // Истории не листаются сами, пока шаг открывает листы.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await longWorld(page, 'admin', { social: true });
+  await page.route('**/media/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#365"/></svg>' }));
+  await visit(page, '/');
+  await expect(page.locator('.poll-option').first()).toBeVisible();
+  await expect(page.locator('.post-pinned-note')).toBeVisible();
+  await page.getByRole('tab', { name: 'Популярное' }).click();
+  await expect(page.locator('.poll-option').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Мои группы' }).click();
+  const viewer = await sheet(page, page.getByRole('button', { name: /^История: / }).first(), new RegExp(LONG));
+  await expect(viewer.locator('.story-text')).toBeVisible();
+  await close(page);
+  const own = await sheet(page, page.getByRole('button', { name: 'Моя история' }), new RegExp(LONG));
+  await sheet(page, own.getByRole('button', { name: /просмотров/ }), 'Просмотры');
+  await close(page);
+  await close(page);
+  const composer = await sheet(page, page.getByRole('button', { name: 'Написать' }), 'Новый пост');
+  await composer.getByRole('button', { name: 'Опрос' }).click();
+  await composer.getByRole('textbox', { name: 'Вариант 1' }).fill(`${'Ж'.repeat(60)}`);
+  await close(page);
 });
 
 test('find a game, ads and open spots never scroll sideways at 320px', async ({ page }) => {
