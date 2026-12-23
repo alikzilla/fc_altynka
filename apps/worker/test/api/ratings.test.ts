@@ -356,3 +356,11 @@ test('the reigning MVP is flagged in the players list, the profile and a match l
   const detail = await (await request(`/api/events/${next}`)).json() as EventDetailDto;
   expect(detail.main.map(s => [s.userId, s.reigningMvp ?? false])).toEqual([[w.playerUserId, true], [w.orgUserId, false]]);
 });
+
+test('the year recap is personal and only for this or past years', async () => {
+  expect((await request('/api/rewind/2027')).status).toBe(404);
+  expect((await request('/api/rewind/20x6')).status).toBe(404);
+  const res = await request('/api/rewind/2026');
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ year: 2026, meetings: 0, archetype: 'heart', groups: [{ community: { id: w.communityId } }] });
+});

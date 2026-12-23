@@ -21,6 +21,7 @@ const InviteAccept = lazy(() => import('./screens/InviteAccept').then(m => ({ de
 const SkillAssessment = lazy(() => import('./screens/SkillAssessment').then(m => ({ default: m.SkillAssessment })));
 const MatchReview = lazy(() => import('./screens/MatchReview').then(m => ({ default: m.MatchReview })));
 const Schedule = lazy(() => import('./screens/Schedule').then(m => ({ default: m.Schedule })));
+const Rewind = lazy(() => import('./screens/Rewind').then(m => ({ default: m.Rewind })));
 const GameScreen = lazy(() => import('./screens/GameScreen').then(m => ({ default: m.GameScreen })));
 import { contextForStartParam } from './lib/startParam';
 import { api } from './lib/api';
@@ -103,6 +104,7 @@ function TeamApp() {
                   <Route path="/players/:userId">{params => <Players selectedUserId={Number(params.userId)} />}</Route>
                   <Route path="/players"><Players /></Route>
                   <Route path="/stats"><Statistics /></Route>
+                  <Route path="/rewind/:year">{params => <Rewind key={params.year} year={Number(params.year)} />}</Route>
                   <Route path="/venues"><Venues /></Route>
                   <Route path="/profile/skills"><SkillAssessment /></Route>
                   <Route path="/profile/availability"><Profile availability /></Route>

@@ -1,4 +1,4 @@
-import { MVP_PLACES, SKILLS, type ChemistryDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
+import { MVP_PLACES, rewindYearAllowed, SKILLS, type ChemistryDto, type RewindDto, type LeaderboardDto, type PlayersDto, type SkillAnswers } from '@altynka/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { canManage, getEvent } from '../domain/events';
 import { closeReview, finishMatch, matchReview, playerProfile, playerRatings, submitReview, submitReviewAwards } from '../domain/ratings';
 import { leaderboard } from '../domain/leaderboard';
 import { chemistry } from '../domain/chemistry';
+import { rewind } from '../domain/rewind';
 import { body, idParam } from './validate';
 
 export const ratingsApi = new Hono<AppEnv>();
@@ -58,6 +59,14 @@ ratingsApi.get('/statistics', async c => {
 ratingsApi.get('/statistics/chemistry', async c => {
   const groups = await activeMemberships(c.get('deps').db, c.env, c.get('user'));
   return c.json<ChemistryDto>(await chemistry(c.get('deps').db, groups.map(g => g.community)));
+});
+/** Итоги года — только свои: чужой ревайнд не открывается. */
+ratingsApi.get('/rewind/:year', async c => {
+  const { db, now } = c.get('deps');
+  const year = Number(c.req.param('year'));
+  if (!/^\d{4}$/.test(c.req.param('year')) || !rewindYearAllowed(year, now)) return c.json({ error: 'not_found' }, 404);
+  const groups = await activeMemberships(db, c.env, c.get('user'));
+  return c.json<RewindDto>(await rewind(db, c.get('user').id, year, groups.map(g => g.community), now));
 });
 ratingsApi.get('/players/:userId', async c => {
   const userId = idParam(c.req.param('userId'));

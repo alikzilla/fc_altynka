@@ -1,3 +1,5 @@
+import { rewindYearAt } from '@altynka/core';
+
 /** startapp из ссылки в группе → маршрут мини-аппа. */
 export function routeForStartParam(p: string | undefined): string {
   const team = /^c([1-9]\d*)_(matches|payments|settings|newmatch)$/.exec(p ?? '');
@@ -11,6 +13,7 @@ export function routeForStartParam(p: string | undefined): string {
     case 'settings': return '/profile';
     case 'newmatch': return '/new';
     case 'availability': return '/profile/availability';
+    case 'rewind': return `/rewind/${rewindYearAt(Date.now()) ?? new Date().getFullYear() - 1}`;
   }
   const invite = /^i([A-Za-z0-9_-]{22})$/.exec(p ?? '');
   if (invite) return `/invite/${invite[1]}`;

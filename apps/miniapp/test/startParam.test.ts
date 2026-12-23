@@ -31,3 +31,7 @@ test.each([
 test.each(['e0', 'g0', 'b0', 't0', 'r0', 'r-1', 'r1.5', 'r9007199254740992', 'r12/more', 'e-1', 't1.5', 'e9007199254740992', 'e12?tab=bill', 't12/more'])('rejects invalid event link %s', param => {
   expect(routeForStartParam(param)).toBe('/');
 });
+
+test('rewind opens the year recap that is on show now', () => {
+  expect(routeForStartParam('rewind')).toMatch(/^\/rewind\/\d{4}$/);
+});

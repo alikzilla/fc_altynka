@@ -9,6 +9,7 @@ import { ConnectGroupButton, CONNECT_BOT_TEXT } from '../components/ConnectGroup
 import { TaskCard } from '../components/TaskCard';
 import { ResultCard } from '../components/ResultCard';
 import { NewsFeed } from '../components/NewsFeed';
+import { RewindBanner } from '../components/RewindBanner';
 import { formatDateRu, todayAlmaty } from '@altynka/core';
 import { GroupTag } from '../components/GroupTag';
 import { Screen, EmptyState, ErrorNote, useReveal } from '../components/ui';
@@ -53,6 +54,7 @@ export function Home() {
       }}>{upcoming.map((event, i) => <MatchCard key={event.id} event={event} index={i} />)}{recent && <ResultCard event={recent} result={recent.myResult!} tasks={tasks} />}</div>
       {slides > 1 && <div className={`carousel-controls ${reveal}`}><button className="carousel-arrow" onClick={() => go(-1)} disabled={index === 0} aria-label="Предыдущий матч"><Icon name="back" /></button><span aria-live="polite">{index + 1} из {slides}</span><button className="carousel-arrow" onClick={() => go(1)} disabled={index === slides - 1} aria-label="Следующий матч"><Icon name="back" className="chevron-right" /></button></div>}
     </> : guestOnly ? null : <EmptyState className={reveal} title="Нет ближайших матчей" text={me.communities.length === 0 ? CONNECT_BOT_TEXT : canCreate ? 'Открой запись на следующий матч.' : 'Организатор ещё не открыл сбор.'} action={me.communities.length === 0 ? <ConnectGroupButton /> : canCreate && <Link className="btn primary" href="/new">Создать матч</Link>} />)}
+    {me.communities.length > 0 && <RewindBanner />}
     {guestMatches.length > 0 && <section className={`home-section ${reveal}`} aria-labelledby="home-guest"><div className="section-heading"><h2 id="home-guest">Ты гость</h2></div>
       <div className="card list material-graphite guest-matches">{guestMatches.map(g => <Link key={g.eventId} className="guest-match-row" href={`/event/${g.eventId}`}>
         <span className="guest-match-copy"><GroupTag community={g.community} always /><span>{formatDateRu(g.date)}{g.startTime ? `, ${g.startTime}` : ''}</span></span><Icon name="back" className="chevron-right" />

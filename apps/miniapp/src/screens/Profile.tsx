@@ -10,6 +10,7 @@ import { ProfileStatisticsSkeleton } from '../components/skeletons';
 import { PlayerSportsCard } from '../components/PlayerSports';
 import { PlayerAchievements } from '../components/PlayerAchievements';
 import { PlayerGameHistory } from '../components/PlayerGameHistory';
+import { RewindBanner } from '../components/RewindBanner';
 import { useResource } from '../hooks/useResource';
 import { SystemSettings } from './SystemSettings';
 import { ProfileHelp } from '../components/ProfileHelp';
@@ -72,6 +73,7 @@ export function Profile({ settings, availability }: { settings?: string; availab
       <PlayerSportsCard name={telegramName || me.displayName} username={me.telegram?.username} photoUrl={me.telegram?.photoUrl}
         role={roleLine(me)} playingPosition={me.playingPosition} dominantFoot={me.dominantFoot} rating={me.rating} statistics={sportingProfile.data?.statistics} statisticsPending={statisticsPending} editPositionHref="/profile/settings/football" injured={sportingProfile.data?.injured} reigningMvp={sportingProfile.data?.reigningMvp}/>
       {me.rating && !me.rating.selfAssessment && <Link className="btn primary wide" href="/profile/skills">Оценить свои навыки</Link>}
+      <RewindBanner from="profile" />
       {sportingProfile.error && <ErrorNote text="Не получилось загрузить статистику" retry={sportingProfile.reload}/>}
       {statisticsPending && <ProfileStatisticsSkeleton />}
       {sportingProfile.data?.statistics && <PlayerAchievements className={reveal} statistics={sportingProfile.data.statistics} pinned={sportingProfile.data.pinnedAchievement ?? null} onPin={async id => { await api.send('PATCH', '/api/me', { pinnedAchievement: id }); }}/>}

@@ -1,0 +1,109 @@
+/* «Итоги года»: сторис на весь экран. Цветные материалы те же, что у карточек, но во весь экран; текст светлый
+   во всех темах, как на plum/blue/coral карточках. */
+
+.rewind-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; color: #fbf4fc; text-decoration: none;
+  background: radial-gradient(ellipse 80% 120% at 0% 0%, #cf65aa 0%, transparent 60%), radial-gradient(ellipse 70% 110% at 100% 100%, #e87048 0%, transparent 62%), radial-gradient(ellipse 60% 90% at 70% -20%, #5a62c8 0%, transparent 70%), #240b24;
+  box-shadow: var(--rim), inset 0 -2px 9px #ad5c9d60; } /* taste-skill-ignore */
+.rewind-banner-year { font-size: 30px; line-height: 1; font-weight: 650; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.rewind-banner-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rewind-banner-copy b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.rewind-banner-copy small { font-size: 13px; color: #f1dcef; }
+.rewind-banner:active { transform: scale(.98); }
+
+.rewind { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; background: #08090b; color: #fbf4fc; overflow: hidden; }
+.rewind-stage, .rewind-state { position: relative; width: 100%; max-width: 440px; height: 100%; display: flex; flex-direction: column;
+  padding: calc(10px + var(--safe-top) + var(--tg-content-safe-area-inset-top, 0px)) calc(16px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  transition: background-color 400ms var(--ease-out); }
+.rewind-state { justify-content: center; gap: 16px; }
+.rewind-loading .rewind-year { animation: rewind-breathe 1.6s ease-in-out infinite alternate; }
+
+.rewind-plum { background: radial-gradient(ellipse 120% 45% at 40% -5%, #cf65aa 0%, #803766 50%, transparent 100%), radial-gradient(ellipse 70% 50% at 100% 105%, #993b91 0%, transparent 100%), #240b24; } /* taste-skill-ignore */
+.rewind-blue { background: radial-gradient(ellipse 120% 55% at 15% -10%, #8d83d5 0%, #333e88 47%, transparent 100%), radial-gradient(ellipse 70% 55% at 100% 110%, #344cac 0%, transparent 100%), #0a1230; } /* taste-skill-ignore */
+.rewind-coral { background: radial-gradient(ellipse 110% 60% at 25% 110%, #e87048 0%, #973d2a 45%, transparent 100%), radial-gradient(ellipse 85% 50% at 110% -10%, #a34d39 0%, transparent 100%), #2d1111; } /* taste-skill-ignore */
+.rewind-graphite { background: radial-gradient(ellipse 110% 45% at 20% -12%, #505057 0%, transparent 100%), #131317; } /* taste-skill-ignore */
+.rewind-gold { background: radial-gradient(ellipse 110% 50% at 30% -8%, #f6dc8a 0%, #a97a1d 48%, transparent 100%), radial-gradient(ellipse 70% 50% at 100% 110%, #8a5a12 0%, transparent 100%), #2a1d06; } /* taste-skill-ignore */
+
+.rewind-top { display: flex; flex-direction: column; gap: 10px; z-index: 1; }
+.rewind-progress { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rewind-progress li { flex: 1; height: 3px; border-radius: 3px; background: #ffffff40; overflow: hidden; }
+.rewind-progress li.done { background: #fffffff0; }
+.rewind-progress li i { display: block; height: 100%; width: 0; background: #fffffff0; border-radius: inherit; animation: rewind-fill linear forwards; }
+.rewind-controls { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.rewind-kicker { flex: 1; min-width: 0; font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: #ffffffd0; overflow-wrap: anywhere; }
+.rewind-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: #00000033; color: inherit; cursor: pointer; }
+.rewind-icon:disabled { opacity: .35; cursor: default; }
+.rewind-icon:focus-visible, .rewind .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.rewind-slide { flex: 1; min-height: 0; display: flex; align-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; overflow-y: auto; }
+.rewind-body { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 8px 4px; }
+.rewind-body > * { margin: 0; animation: rewind-rise 520ms var(--ease-out) both; }
+.rewind-body > :nth-child(2) { animation-delay: 90ms; }
+.rewind-body > :nth-child(3) { animation-delay: 180ms; }
+.rewind-body > :nth-child(4) { animation-delay: 270ms; }
+.rewind-body > :nth-child(n+5) { animation-delay: 340ms; }
+
+.rewind-year { margin: 0; font-size: clamp(88px, 30vw, 132px); line-height: .9; font-weight: 700; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+.rewind-big { font-size: clamp(96px, 34vw, 148px); line-height: .88; font-weight: 700; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+.rewind-title { font-size: 28px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rewind-line { font-size: 17px; line-height: 1.4; color: #fbeefbe0; overflow-wrap: anywhere; }
+.rewind-line svg { width: 17px; height: 17px; vertical-align: -3px; }
+.rewind-pill { display: inline-flex; padding: 9px 14px; border-radius: 99px; background: #ffffff26; box-shadow: inset 0 1px 0 #ffffff2e; font-size: 15px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
+.rewind-body > .rewind-big, .rewind-body > .rewind-archetype { animation-name: rewind-pop; }
+.rewind-kicker-small { font-size: 15px; color: #ffffffc0; }
+.rewind-archetype { font-size: clamp(44px, 15vw, 64px); line-height: .98; font-weight: 700; letter-spacing: -.045em; overflow-wrap: anywhere; }
+
+.rewind-stats, .rewind-record, .rewind-summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+.rewind-stats span, .rewind-record span, .rewind-summary span { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; border-radius: 22px; background: #00000030; box-shadow: inset 0 1px 0 #ffffff1f; font-size: 13px; color: #ffffffcc; min-width: 0; }
+.rewind-stats b, .rewind-record b, .rewind-summary b { font-size: 32px; line-height: 1.05; font-weight: 650; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rewind-record b { font-size: clamp(30px, 11vw, 48px); white-space: nowrap; overflow-wrap: normal; }
+.rewind-summary { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+
+.rewind-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; width: 100%; height: 150px; margin: 4px 0 0; padding: 0; list-style: none; }
+.rewind-months li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.rewind-months i { display: block; width: 100%; border-radius: 6px; background: #ffffff38; transform-origin: bottom; animation: rewind-grow 640ms var(--ease-out) both; }
+.rewind-months li.on i { background: #f6dc8a; }
+.rewind-months span { font-size: 12px; color: #ffffffb0; text-transform: uppercase; }
+
+.rewind-people, .rewind-groups, .rewind-achievements { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.rewind-people li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px 10px 10px; border-radius: 24px; background: #ffffff14; }
+.rewind-place { width: 22px; text-align: center; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rewind-person, .rewind-duo span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rewind-person b, .rewind-duo b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.rewind-person small, .rewind-duo small { font-size: 13px; color: #ffffffbb; }
+.rewind-duo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 24px; background: #00000030; font-size: 15px; }
+.rewind .avatar-large { width: 96px; height: 96px; font-size: 32px; box-shadow: 0 0 0 3px #ffffffb0; }
+
+.rewind-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rewind-chips li { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 99px; background: #1f1503b0; color: #f6e2a4; font-size: 15px; font-weight: 600; }
+.rewind-chips svg { width: 16px; height: 16px; }
+
+.rewind-groups li, .rewind-achievements li { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-radius: 22px; background: #00000030; min-width: 0; }
+.rewind-groups b, .rewind-achievements b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.rewind-groups span, .rewind-achievements span { font-size: 14px; color: #ffffffc8; overflow-wrap: anywhere; }
+.rewind-achievements .tier-wood span { color: #e2b98f; } .rewind-achievements .tier-bronze span { color: #f0b68a; }
+.rewind-achievements .tier-silver span { color: #dfe5ec; } .rewind-achievements .tier-gold span { color: #f0dc98; }
+.rewind-achievements .tier-platinum span { color: #a9e6df; } .rewind-achievements .tier-diamond span { color: #bcd6ff; }
+.rewind-achievements .tier-legend span { color: #e5b8f5; }
+
+.rewind-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; z-index: 1; }
+.rewind-count { font-size: 13px; color: #ffffffb8; font-variant-numeric: tabular-nums; }
+.rewind-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; min-width: 0; }
+.rewind-actions .btn { min-width: 0; gap: 8px; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
+.rewind-actions .btn:not(.primary) { background: #00000040; color: #fff; }
+.rewind-actions .btn svg { width: 18px; height: 18px; flex: none; }
+
+@keyframes rewind-fill { from { width: 0; } to { width: 100%; } }
+@keyframes rewind-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rewind-pop { 0% { opacity: 0; transform: scale(.82); } 70% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
+@keyframes rewind-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes rewind-breathe { from { opacity: .55; } to { opacity: 1; } }
+
+/* Без движения карточки не листаются сами: полоска текущей карточки сразу полная, листает человек. */
+@media (prefers-reduced-motion: reduce) {
+  .rewind-progress li i { width: 100%; }
+  .rewind-stage { transition: none; }
+}
+@media (max-width: 359px) {
+  .rewind-title { font-size: 25px; }
+  .rewind-stats b, .rewind-summary b { font-size: 26px; }
+}

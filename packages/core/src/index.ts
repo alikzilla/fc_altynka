@@ -16,3 +16,4 @@ export * from './availability';
 export * from './gameTimer';
 export * from './goalRuns';
 export * from './chemistry';
+export * from './rewind';
