@@ -1,5 +1,5 @@
 import { ACHIEVEMENT_TIER_LABEL, AWARD_SHORT_LABEL, formatDateRu, plural, REWIND_ARCHETYPE, REWIND_MONTHS, REWIND_WEEKDAYS_ON, type AwardKey, type RewindDto } from '@altynka/core';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { Avatar, Icon } from '../components/Icon';
 import { MonthWheel, NumberStripes, RewindPlayer } from '../components/RewindArt';
@@ -9,6 +9,7 @@ import { REWIND_SHAPES, RewindShapes } from '../components/RewindShapes';
 import { ErrorNote } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { appLink } from '../lib/bot';
+import { duckRewindMusic, pauseRewindMusicWhileHidden, rewindMusicPlaying, rewindMusicScene, rewindSoundOff, setRewindScene, setRewindSoundOff, startRewindMusic, stopRewindMusic, subscribeRewindMusic, type RewindScene } from '../lib/rewindMusic';
 import { haptic, shareLink, useBackButton } from '../lib/tg';
 import { useMe } from '../state/me';
 
@@ -166,12 +167,20 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       <span><b>{r.winPercentage === null ? '—' : `${r.winPercentage}%`}</b>побед</span>
     </div>
     {r.meetings > 0 && <p className="rewind-pill">{REWIND_ARCHETYPE[r.archetype].title}</p>}
+    <p className="rewind-credit">Музыка: F_Fact «The Beach», snowflake «Come Inside», SackJo22 «Let's Sing» (ccMixter, CC&nbsp;BY&nbsp;3.0) и бит ФК&nbsp;Алтынка</p>
   </> });
   return slides;
 }
 
 /** Поза футболиста для типа игрока. */
 const ARCHETYPE_POSE: Record<RewindDto['archetype'], RewindPose> = { star: 'bicycle', sniper: 'strike', playmaker: 'dribble', winner: 'leap', ironman: 'run', wall: 'dive', heart: 'juggle' };
+
+/** Настроение музыки по карточкам: открытие, сильная статистика, люди, финал. */
+const SCENE: Record<string, RewindScene> = {
+  intro: 'open', empty: 'open', meetings: 'hype', calendar: 'hype', goals: 'hype', best: 'hype', wins: 'hype',
+  teammates: 'warm', passes: 'warm', rival: 'warm', awards: 'hype', achievements: 'hype', groups: 'warm',
+  archetype: 'finale', soundtrack: 'finale', summary: 'finale',
+};
 
 /** Число «набегает» от нуля, как в Wrapped; без движения сразу итог. Читалке экрана — только итог. */
 function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
@@ -261,8 +270,19 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
   // Клип играет только на своей карточке: ушли с неё — плеер исчез, автолистание вернулось.
   useEffect(() => { if (slide.key !== 'soundtrack') setSongOn(false); }, [slide.key]);
   const onSongPlay = useCallback(() => setSongOn(true), []);
+  const sound = useRewindSound();
+  // Музыка: если итоги открыли кнопкой «Смотреть», она уже играет; иначе начнётся с первого касания итогов.
+  useEffect(() => {
+    startRewindMusic('open');
+    const onVisibility = () => pauseRewindMusicWhileHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { document.removeEventListener('visibilitychange', onVisibility); stopRewindMusic(); };
+  }, []);
+  useEffect(() => { setRewindScene(SCENE[slide.key] ?? 'finale'); }, [slide.key]);
+  useEffect(() => { duckRewindMusic(songOn); }, [songOn]);
   const running = !still && !paused && !held && !songOn && index < last;
-  return <RewindSongContext.Provider value={onSongPlay}><div className={`rewind-stage rewind-${slide.tone}`}>
+  return <RewindSongContext.Provider value={onSongPlay}><div className={`rewind-stage rewind-${slide.tone}`}
+    data-music={sound.playing ? sound.scene : 'off'} onPointerDownCapture={() => startRewindMusic(SCENE[slide.key])}>
     {slide.scene === 'stripes'
       ? <NumberStripes key={`stripes-${index}`} value={data.goals} colors={[...slide.colors, '#0b0b0f']} />
       : <RewindShapes key={`shapes-${index}`} kind={REWIND_SHAPES[index % REWIND_SHAPES.length]} edge={TONE_BG[slide.tone]} colors={slide.colors} />}
@@ -273,6 +293,8 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         </li>)}</ol>
       <div className="rewind-controls">
         <span className="rewind-kicker">{slide.kicker}</span>
+        <button type="button" className="rewind-icon" aria-label={sound.off ? 'Включить музыку' : 'Выключить музыку'} aria-pressed={!sound.off}
+          onClick={() => setRewindSoundOff(!sound.off)}><Icon name={sound.off ? 'soundOff' : 'sound'} /></button>
         {!still && index < last && <button type="button" className="rewind-icon" aria-label={paused ? 'Продолжить' : 'Пауза'} onClick={() => setPaused(p => !p)}><Icon name={paused ? 'play' : 'pause'} /></button>}
         <button type="button" className="rewind-icon" aria-label="Закрыть итоги" onClick={onClose}><Icon name="close" /></button>
       </div>
@@ -304,6 +326,14 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
       {index < last && <button type="button" className="rewind-icon" aria-label="Следующая карточка" onClick={() => go(1)}><Icon name="back" className="chevron-right" /></button>}
     </div>
   </div></RewindSongContext.Provider>;
+}
+
+/** Играет ли музыка, какой трек и не выключил ли её игрок — для кнопки звука. */
+function useRewindSound() {
+  const playing = useSyncExternalStore(subscribeRewindMusic, rewindMusicPlaying, () => false);
+  const scene = useSyncExternalStore(subscribeRewindMusic, rewindMusicScene, () => 'open' as RewindScene);
+  const off = useSyncExternalStore(subscribeRewindMusic, rewindSoundOff, () => false);
+  return { playing, scene, off };
 }
 
 /** Текст для пересылки: без чужих имён — только свои цифры. */
