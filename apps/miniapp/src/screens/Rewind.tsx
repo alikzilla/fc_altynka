@@ -1,5 +1,5 @@
 import { ACHIEVEMENT_TIER_LABEL, AWARD_SHORT_LABEL, formatDateRu, plural, REWIND_ARCHETYPE, REWIND_MONTHS, REWIND_WEEKDAYS_ON, type AwardKey, type RewindDto } from '@altynka/core';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { Avatar, Icon } from '../components/Icon';
 import { MonthWheel, NumberStripes, RewindPlayer } from '../components/RewindArt';
@@ -152,6 +152,11 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       </div>
     </> }));
   }
+  if (r.meetings) add({ key: 'soundtrack', tone: 'black', kicker: 'Саундтрек года', art: null, body: <>
+    <SongPlayer song={REWIND_SOUNDTRACK} />
+    <h2 className="rewind-title">{REWIND_SOUNDTRACK.artist} — {REWIND_SOUNDTRACK.title}</h2>
+    <p className="rewind-line">Из {REWIND_SOUNDTRACK.game}: та самая песня из меню. Клип начнётся сразу с припева.</p>
+  </> });
   add({ key: 'summary', tone: 'black', kicker: `Итоги ${r.year}`, art: 'strike', body: <>
     <h2 className="rewind-title">{name}</h2>
     <div className="rewind-summary">
@@ -186,25 +191,27 @@ function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
   return <><span aria-hidden="true">{shown}</span><span className="sr-only">{value}</span></>;
 }
 
-const MUSIC_PREF = 'rewind:music';
-const musicOff = () => { try { return localStorage.getItem(MUSIC_PREF) === 'off'; } catch { return false; } };
-const saveMusicOff = (off: boolean) => { try { if (off) localStorage.setItem(MUSIC_PREF, 'off'); else localStorage.removeItem(MUSIC_PREF); } catch { /* приватный режим */ } };
+/** Карточка «Саундтрек года» говорит историям, что клип играет: листать дальше само не надо. */
+const RewindSongContext = createContext<() => void>(() => {});
 
 /**
- * Песня FIFA на весь рекап: плеер YouTube закреплён под карточками и остаётся на экране, пока их листают. Правила
- * YouTube разрешают только видимый плеер не меньше 200×200, без наложений и без игры в фоне, поэтому он не прячется.
- * До нажатия — только обложка без cookies; по нажатию на её месте встаёт обычный плеер с секунды припева.
+ * Клип YouTube с секунды припева. До нажатия — только обложка, без cookies и чужих скриптов; по нажатию на её месте
+ * встаёт обычный плеер YouTube (не меньше 200×200, как требуют правила встраивания).
  */
-function SongDock({ song }: { song: RewindSong }) {
+function SongPlayer({ song }: { song: RewindSong }) {
   const [on, setOn] = useState(false);
-  return <div className="rewind-song" role="region" aria-label={`Музыка: ${song.artist} — ${song.title}`}>
+  const onPlay = useContext(RewindSongContext);
+  // Касание обложки не должно листать карточку.
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
+  return <div className="rewind-song" onPointerDown={stop} onPointerUp={stop}>
     {on
       ? <iframe src={songEmbedUrl(song)} title={`${song.artist} — ${song.title}, клип на YouTube`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-      : <button type="button" className="rewind-song-cover" aria-label={`Включить «${song.title}» с припева`} onClick={() => { haptic('light'); setOn(true); }}>
-          <img src={songThumbUrl(song)} alt="" decoding="async" referrerPolicy="no-referrer" />
+      : <button type="button" className="rewind-song-cover" aria-label={`Включить клип «${song.title}» с припева`}
+          onClick={() => { haptic('light'); setOn(true); onPlay(); }}>
+          <img src={songThumbUrl(song)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
           <span className="rewind-song-play"><Icon name="play" /></span>
-          <span className="rewind-song-label"><b>{song.title}</b><small>{song.artist} · {song.game}</small></span>
+          <small>YouTube</small>
         </button>}
   </div>;
 }
@@ -236,7 +243,7 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
   const still = reducedMotion();
-  const [music, setMusic] = useState(() => !musicOff());
+  const [songOn, setSongOn] = useState(false);
   const press = useRef<{ at: number; x: number } | null>(null);
   const last = slides.length - 1;
   const go = useCallback((step: number) => setIndex(i => Math.max(0, Math.min(last, i + step))), [last]);
@@ -251,8 +258,11 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
     return () => window.removeEventListener('keydown', onKey);
   }, [go, onClose]);
   const slide = slides[index];
-  const running = !still && !paused && !held && index < last;
-  return <div className={`rewind-stage rewind-${slide.tone}${music ? ' with-song' : ''}`}>
+  // Клип играет только на своей карточке: ушли с неё — плеер исчез, автолистание вернулось.
+  useEffect(() => { if (slide.key !== 'soundtrack') setSongOn(false); }, [slide.key]);
+  const onSongPlay = useCallback(() => setSongOn(true), []);
+  const running = !still && !paused && !held && !songOn && index < last;
+  return <RewindSongContext.Provider value={onSongPlay}><div className={`rewind-stage rewind-${slide.tone}`}>
     {slide.scene === 'stripes'
       ? <NumberStripes key={`stripes-${index}`} value={data.goals} colors={[...slide.colors, '#0b0b0f']} />
       : <RewindShapes key={`shapes-${index}`} kind={REWIND_SHAPES[index % REWIND_SHAPES.length]} edge={TONE_BG[slide.tone]} colors={slide.colors} />}
@@ -263,8 +273,6 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         </li>)}</ol>
       <div className="rewind-controls">
         <span className="rewind-kicker">{slide.kicker}</span>
-        <button type="button" className="rewind-icon" aria-label={music ? 'Убрать музыку' : 'Показать музыку'} aria-pressed={music}
-          onClick={() => setMusic(m => { saveMusicOff(m); return !m; })}><Icon name={music ? 'sound' : 'soundOff'} /></button>
         {!still && index < last && <button type="button" className="rewind-icon" aria-label={paused ? 'Продолжить' : 'Пауза'} onClick={() => setPaused(p => !p)}><Icon name={paused ? 'play' : 'pause'} /></button>}
         <button type="button" className="rewind-icon" aria-label="Закрыть итоги" onClick={onClose}><Icon name="close" /></button>
       </div>
@@ -285,7 +293,6 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         {slide.body}
       </div>
     </section>
-    {music && <SongDock song={REWIND_SOUNDTRACK} />}
     <div className="rewind-nav">
       {index < last && <button type="button" className="rewind-icon" aria-label="Предыдущая карточка" disabled={index === 0} onClick={() => go(-1)}><Icon name="back" /></button>}
       {index === last
@@ -296,7 +303,7 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
         : <span className="rewind-count">{index + 1} из {slides.length}</span>}
       {index < last && <button type="button" className="rewind-icon" aria-label="Следующая карточка" onClick={() => go(1)}><Icon name="back" className="chevron-right" /></button>}
     </div>
-  </div>;
+  </div></RewindSongContext.Provider>;
 }
 
 /** Текст для пересылки: без чужих имён — только свои цифры. */

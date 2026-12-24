@@ -67,11 +67,11 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light']] as const) test(`the
     if (!await next.count()) break;
     await next.click();
   }
-  expect(titles.length).toBe(14);
+  expect(titles.length).toBe(15);
   await axe(page);
   await expect(page.getByRole('button', { name: 'Поделиться' })).toBeVisible();
   await page.getByRole('button', { name: 'Смотреть заново' }).click();
-  await expect(stories.locator('[aria-roledescription="карточка"]')).toHaveAttribute('aria-label', /^1 из 14/);
+  await expect(stories.locator('[aria-roledescription="карточка"]')).toHaveAttribute('aria-label', /^1 из 15/);
   await page.getByRole('button', { name: 'Закрыть итоги' }).click();
   await expect(page).toHaveURL('/');
 });
@@ -81,52 +81,43 @@ test('taps move between cards, a hold pauses and Escape closes', async ({ page }
   await mockApi(page, rewindFixture);
   await page.goto('/rewind/2026');
   const card = page.locator('[aria-roledescription="карточка"]');
-  await expect(card).toHaveAttribute('aria-label', '1 из 14');
+  await expect(card).toHaveAttribute('aria-label', '1 из 15');
   const box = (await card.boundingBox())!;
   await page.mouse.click(box.x + box.width * .8, box.y + box.height / 2);
-  await expect(card).toHaveAttribute('aria-label', '2 из 14');
+  await expect(card).toHaveAttribute('aria-label', '2 из 15');
   await page.mouse.click(box.x + box.width * .1, box.y + box.height / 2);
-  await expect(card).toHaveAttribute('aria-label', '1 из 14');
+  await expect(card).toHaveAttribute('aria-label', '1 из 15');
   await page.keyboard.press('ArrowRight');
-  await expect(card).toHaveAttribute('aria-label', '2 из 14');
+  await expect(card).toHaveAttribute('aria-label', '2 из 15');
   await page.getByRole('button', { name: 'Пауза' }).click();
   await expect(page.getByRole('button', { name: 'Продолжить' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/');
 });
 
-test('Love Me Again stays on screen in the YouTube player while the cards turn; it can be removed', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
+test('the soundtrack card plays Love Me Again from the chorus and stops the stories', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await mockApi(page, rewindFixture);
   await page.goto('/rewind/2026');
   const card = page.locator('[aria-roledescription="карточка"]');
-  const dock = page.getByRole('region', { name: 'Музыка: John Newman — Love Me Again' });
-  await dock.getByRole('button', { name: 'Включить «Love Me Again» с припева' }).click();
-  // Касание плеера не листает карточки.
-  await expect(card).toHaveAttribute('aria-label', '1 из 14');
-  const frame = dock.locator('iframe');
+  await expect(card).toHaveAttribute('aria-label', '1 из 15');
+  for (let i = 1; i < 14; i++) await page.keyboard.press('ArrowRight');
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  await expect(card.getByRole('heading', { name: 'John Newman — Love Me Again' })).toBeVisible();
+  await card.getByRole('button', { name: 'Включить клип «Love Me Again» с припева' }).click();
+  // Касание обложки не листает, а сам клип останавливает автолистание.
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  const frame = card.locator('iframe');
   await expect(frame).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/CfihYWRWRTQ\?start=45&autoplay=1/);
+  const box = (await frame.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(200);
+  expect(box.height).toBeGreaterThanOrEqual(200);
   await expect(page.frameLocator('.rewind-song iframe').getByText('YouTube')).toBeVisible();
-  for (let i = 1; i <= 14; i++) {
-    await expect(card).toHaveAttribute('aria-label', `${i} из 14`);
-    // Правила YouTube: плеер не меньше 200×200, целиком на экране и ничем не закрыт.
-    const box = (await frame.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(200);
-    expect(box.height).toBeGreaterThanOrEqual(200);
-    expect(box.y + box.height).toBeLessThanOrEqual(568);
-    const covered = await page.evaluate(() => {
-      const r = document.querySelector('.rewind-song iframe')!.getBoundingClientRect();
-      return [[.1, .1], [.5, .5], [.9, .9], [.1, .9], [.9, .1]].some(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.tagName !== 'IFRAME');
-    });
-    expect(covered).toBe(false);
-    await expect(frame).toHaveCount(1);
-    if (i < 14) await page.keyboard.press('ArrowRight');
-  }
-  await page.getByRole('button', { name: 'Убрать музыку' }).click();
-  await expect(dock).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Показать музыку' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(dock).toHaveCount(0);
+  await page.waitForTimeout(7000);
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  await page.keyboard.press('ArrowRight');
+  await expect(card).toHaveAttribute('aria-label', '15 из 15');
+  await expect(page.locator('.rewind-song iframe')).toHaveCount(0);
 });
 
 test('a year without recorded games still has an intro and an ending', async ({ page }) => {
