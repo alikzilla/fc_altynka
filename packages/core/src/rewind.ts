@@ -72,6 +72,8 @@ export interface RewindReleaseDto {
   publishedAt: number | null;
   /** Сколько игроков получат (или получили) сообщение бота. */
   recipients: number;
+  /** В чаты скольких групп уйдёт пост о выходе итогов. */
+  groups: number;
   sent: number;
   done: boolean;
 }

@@ -369,11 +369,13 @@ test('the year recap is personal and only for this or past years', async () => {
 
 test('the year recap stays with the app owner until «Опубликовать рекап», then reaches every player once', async () => {
   w.clock.now = Date.parse('2026-12-23T07:00:00Z');
-  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
+  await db().update(users).set({ pmAvailable: true });
   const extra = await Promise.all(Array.from({ length: REWIND_RELEASE_BATCH + 2 }, (_, i) => seedUser(`Игрок ${i}`, { tgId: 3000 + i, communityId: w.communityId })));
-  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
-  // Кто запретил личные сообщения или удалил данные, сообщения не получает.
-  await db().update(users).set({ notificationsEnabled: false }).where(eq(users.id, extra[0].id));
+  await db().update(users).set({ pmAvailable: true });
+  // Переключатель уведомлений не мешает: сообщение раз в год. Не получает только тот, кому бот написать не может.
+  await db().update(users).set({ notificationsEnabled: false }).where(eq(users.id, extra[1].id));
+  await db().update(users).set({ pmAvailable: false }).where(eq(users.id, extra[0].id));
+  const [group] = await db().select().from(communities).where(eq(communities.id, w.communityId));
   const recipients = 3 + extra.length - 1;
 
   // До публикации: ни баннера, ни итогов, ни кнопки — у всех, кроме владельца (ADMIN_TG_ID).
@@ -383,19 +385,23 @@ test('the year recap stays with the app owner until «Опубликовать �
   expect((await request('/api/rewind/2026/release', w.player, { confirm: 'publish' })).status).toBe(404);
   expect((await (await request('/api/me', w.admin)).json() as MeDto).rewind).toEqual({ year: 2026, published: false, canPublish: true });
   expect((await request('/api/rewind/2026', w.admin)).status).toBe(200);
-  expect(await (await request('/api/rewind/2026/release', w.admin)).json()).toEqual({ year: 2026, publishedAt: null, recipients, sent: 0, done: false });
+  expect(await (await request('/api/rewind/2026/release', w.admin)).json()).toEqual({ year: 2026, publishedAt: null, recipients, groups: 1, sent: 0, done: false });
   expect((await request('/api/rewind/2026/release', w.admin, {})).status).toBe(400);
   expect(w.tg.sent).toEqual([]);
 
   // Публикация: первая порция сразу, остальное — крон.
   const published = await (await request('/api/rewind/2026/release', w.admin, { confirm: 'publish' })).json() as RewindReleaseDto;
   expect(published).toMatchObject({ publishedAt: w.clock.now, recipients, sent: REWIND_RELEASE_BATCH, done: false });
-  expect(w.tg.sent[0].html).toContain('Вышел рекап 2026 года');
-  expect(w.tg.sent[0].keyboard?.inline_keyboard[0][0]).toMatchObject({ text: 'Смотреть итоги года' });
+  // Первым — пост в чат группы, потом личные сообщения.
+  expect(w.tg.sent[0]).toMatchObject({ chatId: group.tgChatId });
+  expect(w.tg.sent[0].html).toContain('У каждого свои итоги');
+  expect(w.tg.sent[1].html).toContain('Вышел рекап 2026 года');
+  expect(w.tg.sent[1].keyboard?.inline_keyboard[0][0]).toMatchObject({ text: 'Смотреть итоги года' });
   expect((await request('/api/rewind/2026/release', w.admin, { confirm: 'publish' })).status).toBe(409);
   await continueRewindReleases({ db: db(), tg: w.tg, env: { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' } });
   await continueRewindReleases({ db: db(), tg: w.tg, env: { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' } });
-  const chats = w.tg.sent.map(m => m.chatId);
+  const chats = w.tg.sent.map(m => m.chatId).filter(id => id !== group.tgChatId);
+  expect(w.tg.sent.filter(m => m.chatId === group.tgChatId).length).toBe(1);
   expect(chats.length).toBe(recipients);
   expect(new Set(chats).size).toBe(recipients);
   expect(chats).not.toContain(3000);
@@ -409,14 +415,15 @@ test('the year recap stays with the app owner until «Опубликовать �
 
 test('a failed Telegram send stops the batch and the next cron run resumes without repeats', async () => {
   w.clock.now = Date.parse('2026-12-23T07:00:00Z');
-  await db().update(users).set({ notificationsEnabled: true, pmAvailable: true });
+  await db().update(users).set({ pmAvailable: true });
   await publishRewind(db(), 2026, w.clock.now);
+  const [group] = await db().select().from(communities).where(eq(communities.id, w.communityId));
   const env = { BOT_USERNAME: 'bot', MINIAPP_SHORT_NAME: 'app' };
   const send = w.tg.sendMessage.bind(w.tg);
   let calls = 0;
-  w.tg.sendMessage = async (chatId, html, o) => { if (++calls === 2) throw new Error('network'); return send(chatId, html, o); };
+  w.tg.sendMessage = async (chatId, html, o) => { if (++calls === 3) throw new Error('network'); return send(chatId, html, o); };
   await continueRewindReleases({ db: db(), tg: w.tg, env });
-  expect(w.tg.sent.length).toBe(1);
+  expect(w.tg.sent.length).toBe(2);
   await continueRewindReleases({ db: db(), tg: w.tg, env });
-  expect(w.tg.sent.map(m => m.chatId).sort()).toEqual([1, 2001, 2002]);
+  expect(w.tg.sent.map(m => m.chatId).sort((a, b) => a - b)).toEqual([group.tgChatId, 1, 2001, 2002].sort((a, b) => a - b));
 });

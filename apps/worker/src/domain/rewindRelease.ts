@@ -3,7 +3,7 @@ import { and, asc, count, eq, exists, gt, isNull, like, sql } from 'drizzle-orm'
 import type { Db } from '../db/client';
 import { communities, memberships, opsState, users, type UserRow } from '../db/schema';
 import type { Env } from '../env';
-import { rewindReleased } from '../render/personal';
+import { rewindReleased, rewindReleasedInGroup } from '../render/personal';
 import { TgForbidden, TgRejected, type TgClient } from '../telegram/client';
 import type { LinkEnv } from '../telegram/links';
 
@@ -14,7 +14,7 @@ import type { LinkEnv } from '../telegram/links';
  */
 export const REWIND_RELEASE_BATCH = 10;
 
-const key = (year: number, part: 'published' | 'cursor' | 'sent' | 'done') => `rewind:${year}:${part}`;
+const key = (year: number, part: 'published' | 'cursor' | 'sent' | 'done' | 'groups') => `rewind:${year}:${part}`;
 
 export const isAppOwner = (env: Pick<Env, 'ADMIN_TG_ID'>, user: Pick<UserRow, 'tgId'>) =>
   !!env.ADMIN_TG_ID && String(user.tgId) === String(env.ADMIN_TG_ID);
@@ -27,6 +27,8 @@ async function read(db: Db, year: number) {
     cursor: Number(value('cursor') ?? 0),
     sent: Number(value('sent') ?? 0),
     done: value('done') !== undefined,
+    /** Группы, в чат которых пост о выходе итогов уже ушёл. */
+    groups: new Set((value('groups') ?? '').split(',').filter(Boolean).map(Number)),
   };
 }
 
@@ -34,20 +36,25 @@ const put = (db: Db, entries: Record<string, string>) => db.insert(opsState)
   .values(Object.entries(entries).map(([k, value]) => ({ key: k, value })))
   .onConflictDoUpdate({ target: opsState.key, set: { value: sql`excluded.value` } });
 
-/** Кому бот пишет о выходе итогов: игроки активных групп, разрешившие личные сообщения. */
+/**
+ * Кому бот пишет о выходе итогов: все игроки активных групп, которым бот может написать (открывали с ним чат).
+ * Переключатель уведомлений здесь не учитывается: это одно сообщение в год, решение Алихана. Остальные узнают
+ * из поста в чате группы.
+ */
 const recipientsWhere = (db: Db) => and(
-  eq(users.notificationsEnabled, true), eq(users.pmAvailable, true), isNull(users.deletedAt),
+  eq(users.pmAvailable, true), isNull(users.deletedAt),
   exists(db.select({ id: memberships.userId }).from(memberships)
     .innerJoin(communities, and(eq(communities.id, memberships.communityId), eq(communities.active, true)))
     .where(and(eq(memberships.userId, users.id), eq(memberships.active, true)))),
 );
 
-export interface RewindRelease { year: number; publishedAt: number | null; recipients: number; sent: number; done: boolean }
+export interface RewindRelease { year: number; publishedAt: number | null; recipients: number; groups: number; sent: number; done: boolean }
 
 export async function rewindRelease(db: Db, year: number): Promise<RewindRelease> {
   const state = await read(db, year);
   const [{ total }] = await db.select({ total: count() }).from(users).where(recipientsWhere(db));
-  return { year, publishedAt: state.publishedAt, recipients: total, sent: state.sent, done: state.done };
+  const [{ chats }] = await db.select({ chats: count() }).from(communities).where(eq(communities.active, true));
+  return { year, publishedAt: state.publishedAt, recipients: total, groups: chats, sent: state.sent, done: state.done };
 }
 
 /** Итоги видны: после публикации — всем, до неё — только владельцу приложения. */
@@ -71,6 +78,18 @@ export async function deliverRewindRelease(d: { db: Db; tg: TgClient; env: LinkE
   const result = { sent: 0, failed: 0 };
   const state = await read(d.db, year);
   if (state.publishedAt === null || state.done) return result;
+  // Сначала по посту в чат каждой группы: так узнают и те, кому бот в личку написать не может.
+  for (const group of await d.db.select({ id: communities.id, chatId: communities.tgChatId }).from(communities).where(eq(communities.active, true)).orderBy(asc(communities.id))) {
+    if (state.groups.has(group.id)) continue;
+    try {
+      const post = rewindReleasedInGroup(d.env, year);
+      await d.tg.sendMessage(group.chatId, post.html, { keyboard: post.keyboard });
+    } catch (e) {
+      if (!(e instanceof TgForbidden) && !(e instanceof TgRejected)) { result.failed++; return result; }
+    }
+    state.groups.add(group.id);
+    await put(d.db, { [key(year, 'groups')]: [...state.groups].join(',') });
+  }
   const people = await d.db.select({ id: users.id, tgId: users.tgId }).from(users)
     .where(and(gt(users.id, state.cursor), recipientsWhere(d.db)))
     .orderBy(asc(users.id)).limit(REWIND_RELEASE_BATCH);

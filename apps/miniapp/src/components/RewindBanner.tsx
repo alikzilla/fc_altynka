@@ -32,6 +32,7 @@ export function RewindPublishSheet({ year, onClose }: { year: number; onClose: (
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const people = data ? `${data.recipients} ${plural(data.recipients, 'игроку', 'игрокам', 'игрокам')}` : '';
+  const groups = data ? `${data.groups} ${plural(data.groups, 'группу', 'группы', 'групп')}` : '';
   async function publish() {
     setBusy(true);
     try {
@@ -45,10 +46,10 @@ export function RewindPublishSheet({ year, onClose }: { year: number; onClose: (
     } finally { setBusy(false); }
   }
   return <ActionSheet title={`Рекап ${year}`} onClose={onClose} busy={busy}
-    footer={<ConfirmButton className="btn primary wide" label="Опубликовать рекап" confirmLabel={people ? `Отправить ${people}?` : 'Опубликовать для всех?'} disabled={busy || !data} onConfirm={publish} />}>
+    footer={<ConfirmButton className="btn primary wide" label="Опубликовать рекап" confirmLabel={people ? `Отправить ${people} и в ${groups}?` : 'Опубликовать для всех?'} disabled={busy || !data} onConfirm={publish} />}>
     <div className="rewind-publish">
       <p><b>Итоги {year} пока видишь только ты.</b></p>
-      <p>После публикации они появятся у всех игроков на главной и в профиле{people ? `, а бот напишет ${people} «Вышел рекап ${year} года»` : ''}.</p>
+      <p>После публикации они появятся у всех игроков на главной и в профиле{people ? `, а бот напишет «Вышел рекап ${year} года» в личку ${people} и пост в ${groups}` : ''}.</p>
       <p>Публикация одна и не отменяется. Кнопка срабатывает со второго нажатия.</p>
     </div>
   </ActionSheet>;

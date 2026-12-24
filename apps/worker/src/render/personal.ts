@@ -136,6 +136,15 @@ export function rewindReleased(env: LinkEnv, year: number): Rendered {
   };
 }
 
+/** Итоги года опубликованы: пост в чат группы — для тех, кому бот не может написать лично. */
+export function rewindReleasedInGroup(env: LinkEnv, year: number): Rendered {
+  return {
+    html: [`<b>Вышел рекап ${year} года</b>`,
+      'У каждого свои итоги: встречи, голы, партнёры и награды за год. Открывай свои!'].join('\n'),
+    keyboard: { inline_keyboard: [[{ text: 'Смотреть итоги года', url: miniAppLink(env, 'rewind') }]] },
+  };
+}
+
 /** Карточка матча в личном чате: записаться можно прямо из сообщения. */
 export function matchCard(env: LinkEnv, view: EventView, place: MyPlace | null, title = 'Футбол', note?: string): Rendered {
   const open = { text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) };

@@ -162,8 +162,8 @@ test('the recap stays hidden without me.rewind; the app owner publishes it from 
   await mockApi(page, rewindFixture, 'dark', { year: 2026, published: false, canPublish: true });
   const posts: unknown[] = [];
   await page.route('**/api/rewind/2026/release', r => {
-    if (r.request().method() === 'POST') { posts.push(r.request().postDataJSON()); return r.fulfill({ json: { year: 2026, publishedAt: 1, recipients: 23, sent: 10, done: false } }); }
-    return r.fulfill({ json: { year: 2026, publishedAt: null, recipients: 23, sent: 0, done: false } });
+    if (r.request().method() === 'POST') { posts.push(r.request().postDataJSON()); return r.fulfill({ json: { year: 2026, publishedAt: 1, recipients: 23, groups: 2, sent: 10, done: false } }); }
+    return r.fulfill({ json: { year: 2026, publishedAt: null, recipients: 23, groups: 2, sent: 0, done: false } });
   });
   // На главной и под баннером кнопки нет: её не нажать случайно.
   await page.goto('/');
@@ -175,11 +175,11 @@ test('the recap stays hidden without me.rewind; the app owner publishes it from 
   await expect(page).toHaveURL('/profile/settings/rewind');
   const sheet = page.getByRole('dialog', { name: 'Рекап 2026' });
   await expect(sheet).toContainText('Итоги 2026 пока видишь только ты.');
-  await expect(sheet).toContainText('бот напишет 23 игрокам');
+  await expect(sheet).toContainText('в личку 23 игрокам и пост в 2 группы');
   await axe(page);
   await sheet.getByRole('button', { name: 'Опубликовать рекап' }).click();
   expect(posts).toEqual([]);
-  await sheet.getByRole('button', { name: 'Отправить 23 игрокам?' }).click();
+  await sheet.getByRole('button', { name: 'Отправить 23 игрокам и в 2 группы?' }).click();
   await expect(page.getByText('Рекап опубликован. Бот пишет 23 игрокам')).toBeVisible();
   expect(posts).toEqual([{ confirm: 'publish' }]);
   await expect(page).toHaveURL('/profile');
