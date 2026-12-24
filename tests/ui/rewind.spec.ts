@@ -27,6 +27,10 @@ const empty = { ...rewindFixture, meetings: 0, games: 0, goals: 0, assists: 0, w
 async function mockApi(page: Page, rewind: object, theme = 'dark', release: { year: number; published: boolean; canPublish: boolean } | null = { year: 2026, published: true, canPublish: false }) {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00+05:00'));
   await page.route('https://telegram.org/**', r => r.fulfill({ body: '' }));
+  // Обложка и плеер YouTube на карточке «Саундтрек года»: без сети, но через тот же CSP.
+  await page.route('https://i.ytimg.com/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>' }));
+  await page.route('https://www.youtube-nocookie.com/**', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>player</title><p>YouTube</p>' }));
+  await page.route('**/audio/rewind-theme.mp3', r => r.fulfill({ status: 404, body: '' }));
   await page.route('**/api/**', r => {
     const path = new URL(r.request().url()).pathname;
     if (path === '/api/me') return r.fulfill({ json: { userId: 1, displayName: 'Алихан', profileCompleted: true, kaspiPhone: null, communities: [{ id: 1, title: 'Футбол по субботам', role: 'player' }], notifications: { enabled: false, available: true }, theme, rewind: release } });
@@ -64,11 +68,11 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light']] as const) test(`the
     if (!await next.count()) break;
     await next.click();
   }
-  expect(titles.length).toBe(14);
+  expect(titles.length).toBe(15);
   await axe(page);
   await expect(page.getByRole('button', { name: 'Поделиться' })).toBeVisible();
   await page.getByRole('button', { name: 'Смотреть заново' }).click();
-  await expect(stories.locator('[aria-roledescription="карточка"]')).toHaveAttribute('aria-label', /^1 из 14/);
+  await expect(stories.locator('[aria-roledescription="карточка"]')).toHaveAttribute('aria-label', /^1 из 15/);
   await page.getByRole('button', { name: 'Закрыть итоги' }).click();
   await expect(page).toHaveURL('/');
 });
@@ -78,18 +82,45 @@ test('taps move between cards, a hold pauses and Escape closes', async ({ page }
   await mockApi(page, rewindFixture);
   await page.goto('/rewind/2026');
   const card = page.locator('[aria-roledescription="карточка"]');
-  await expect(card).toHaveAttribute('aria-label', '1 из 14');
+  await expect(card).toHaveAttribute('aria-label', '1 из 15');
   const box = (await card.boundingBox())!;
   await page.mouse.click(box.x + box.width * .8, box.y + box.height / 2);
-  await expect(card).toHaveAttribute('aria-label', '2 из 14');
+  await expect(card).toHaveAttribute('aria-label', '2 из 15');
   await page.mouse.click(box.x + box.width * .1, box.y + box.height / 2);
-  await expect(card).toHaveAttribute('aria-label', '1 из 14');
+  await expect(card).toHaveAttribute('aria-label', '1 из 15');
   await page.keyboard.press('ArrowRight');
-  await expect(card).toHaveAttribute('aria-label', '2 из 14');
+  await expect(card).toHaveAttribute('aria-label', '2 из 15');
   await page.getByRole('button', { name: 'Пауза' }).click();
   await expect(page.getByRole('button', { name: 'Продолжить' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/');
+});
+
+test('the soundtrack card plays the FIFA clip from the chorus and stops the stories; the music can be muted', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await mockApi(page, rewindFixture);
+  await page.goto('/rewind/2026');
+  const card = page.locator('[aria-roledescription="карточка"]');
+  await page.getByRole('button', { name: 'Выключить музыку' }).click();
+  await expect(page.getByRole('button', { name: 'Включить музыку' })).toHaveAttribute('aria-pressed', 'false');
+  for (let i = 1; i < 14; i++) await page.keyboard.press('ArrowRight');
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  await expect(card.getByRole('heading', { name: /Avicii — The Nights/ })).toBeVisible();
+  await card.getByRole('button', { name: 'Включить клип «The Nights» с припева' }).click();
+  // Касание обложки не листает, а сам клип останавливает автолистание.
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  const frame = card.locator('iframe');
+  await expect(frame).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/UtF6Jej8yb4\?start=44&autoplay=1/);
+  const box = (await frame.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(200);
+  expect(box.height).toBeGreaterThanOrEqual(200);
+  await expect(page.frameLocator('.rewind-song iframe').getByText('YouTube')).toBeVisible();
+  await page.waitForTimeout(7000);
+  await expect(card).toHaveAttribute('aria-label', '14 из 15');
+  await page.keyboard.press('ArrowRight');
+  await expect(card).toHaveAttribute('aria-label', '15 из 15');
+  await expect(page.locator('.rewind-song iframe')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Включить музыку' })).toBeVisible();
 });
 
 test('a year without recorded games still has an intro and an ending', async ({ page }) => {

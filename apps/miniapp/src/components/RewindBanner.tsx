@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useResource } from '../hooks/useResource';
 import { api } from '../lib/api';
+import { startRewindMusic } from '../lib/rewindMusic';
 import { haptic } from '../lib/tg';
 import { useMe, useUpdateMe } from '../state/me';
 import { ActionSheet } from './ActionSheet';
@@ -19,7 +20,8 @@ export function RewindBanner({ from, className = '' }: { from?: 'profile'; class
   const rewind = useMe().rewind;
   if (!rewind) return null;
   const { year } = rewind;
-  return <Link className={`card rewind-banner ${className}`} href={`/rewind/${year}${from ? `?from=${from}` : ''}`}>
+  return <Link className={`card rewind-banner ${className}`} href={`/rewind/${year}${from ? `?from=${from}` : ''}`}
+    onClick={() => startRewindMusic(true)}>
     <BannerFan />
     <span className="rewind-banner-copy">
       <span className="rewind-banner-kicker">Итоги года</span>
