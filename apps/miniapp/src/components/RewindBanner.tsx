@@ -7,6 +7,7 @@ import { haptic } from '../lib/tg';
 import { useMe, useUpdateMe } from '../state/me';
 import { ActionSheet } from './ActionSheet';
 import { Icon } from './Icon';
+import { RewindPlayer } from './RewindArt';
 import { ConfirmButton, useToast } from './ui';
 
 /**
@@ -19,10 +20,26 @@ export function RewindBanner({ from, className = '' }: { from?: 'profile'; class
   if (!rewind) return null;
   const { year } = rewind;
   return <Link className={`card rewind-banner ${className}`} href={`/rewind/${year}${from ? `?from=${from}` : ''}`}>
-    <span className="rewind-banner-year" aria-hidden="true">{year}</span>
-    <span className="rewind-banner-copy"><b>Твой {year} в футболе</b><small>Итоги года: голы, партнёры, награды</small></span>
-    <Icon name="arrow" />
+    <BannerFan />
+    <span className="rewind-banner-copy">
+      <span className="rewind-banner-kicker">Итоги года</span>
+      <b>Твой {year} в&nbsp;футболе</b>
+      <small>Голы, партнёры, награды</small>
+      <span className="rewind-banner-cta">Смотреть<Icon name="arrow" /></span>
+    </span>
+    <RewindPlayer pose="bicycle" colors={BANNER_COLORS} className="rewind-banner-player" />
   </Link>;
+}
+
+const BANNER_COLORS = ['#ff2d87', '#ff6a3d', '#ffd23f'] as const;
+
+/** Веер из повторов одной полосы в углу, как фигуры в самих итогах. */
+function BannerFan() {
+  const stops = ['#3d5afe', '#22d3ee', '#c6f432'];
+  return <svg className="rewind-banner-fan" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+    {Array.from({ length: 9 }, (_, i) => <rect key={i} x={-20} y={170} width={210 - i * 14} height={22} rx={11}
+      fill={stops[Math.min(2, Math.floor(i / 3))]} opacity={1 - i * .06} transform={`rotate(${-i * 10} 0 200)`} />)}
+  </svg>;
 }
 
 /** «Опубликовать рекап»: второе нажатие подтверждает, на кнопке — сколько игроков получат сообщение бота. */

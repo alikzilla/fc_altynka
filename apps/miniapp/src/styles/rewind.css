@@ -2,16 +2,17 @@
    жирный шрифт, крупная геометрия, силуэты футболистов и значки одной графикой. Палитра своя; во всех темах
    приложения сторис выглядят одинаково. Каждый цвет задаёт фон (--bg), текст (--ink) и цвета фигур (--pop, --pop2). */
 
-.rewind-banner { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; overflow: hidden;
-  background: #c6f432; color: #0b0b0f; text-decoration: none; box-shadow: none; }
-.rewind-banner::before { content: ''; position: absolute; right: -36px; top: -46px; width: 130px; height: 130px; border-radius: 50%; background: #ff4fa3; }
-.rewind-banner::after { content: ''; position: absolute; right: 54px; bottom: -40px; width: 70px; height: 70px; border-radius: 50%; background: #3d5afe; }
+.rewind-banner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 148px; padding: 16px 0 16px 18px; overflow: hidden;
+  background: #0b0b0f; color: #fff; text-decoration: none; box-shadow: none; }
 .rewind-banner > * { position: relative; z-index: 1; }
-.rewind-banner-year { font-size: 34px; line-height: .9; font-weight: 850; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.rewind-banner-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rewind-banner-copy b { font-size: 17px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.rewind-banner-copy small { font-size: 13px; font-weight: 500; color: #24260f; }
-.rewind-banner > svg { color: #0b0b0f; }
+.rewind-banner .rewind-banner-fan { position: absolute; z-index: 0; right: -26px; bottom: -30px; width: 160px; height: 160px; transform: scaleX(-1); }
+.rewind-banner-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.rewind-banner-kicker { padding: 4px 10px; border-radius: 99px; background: #c6f432; color: #0b0b0f; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rewind-banner-copy b { font-size: clamp(20px, 6.6vw, 26px); line-height: 1; font-weight: 900; letter-spacing: -.04em; overflow-wrap: break-word; hyphens: manual; }
+.rewind-banner-copy small { font-size: 13px; font-weight: 600; color: #d8d8e0; }
+.rewind-banner-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 7px 12px; border-radius: 99px; background: #fff; color: #0b0b0f; font-size: 13px; font-weight: 800; }
+.rewind-banner-cta svg { width: 14px; height: 14px; }
+.rewind-banner .rewind-banner-player { --ink: #fff; width: clamp(104px, 34vw, 136px); height: auto; aspect-ratio: 1; margin: -8px -6px -8px 0; }
 .rewind-banner:active { transform: scale(.98); }
 /* Видит только владелец приложения, пока итоги не опубликованы. */
 .rewind-publish { display: flex; flex-direction: column; gap: 10px; }
