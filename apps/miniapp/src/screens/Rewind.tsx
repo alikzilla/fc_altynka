@@ -167,7 +167,7 @@ export function rewindSlides(r: RewindDto, name: string): Slide[] {
       <span><b>{r.winPercentage === null ? '—' : `${r.winPercentage}%`}</b>побед</span>
     </div>
     {r.meetings > 0 && <p className="rewind-pill">{REWIND_ARCHETYPE[r.archetype].title}</p>}
-    <p className="rewind-credit">Музыка: F_Fact «The Beach», snowflake «Come Inside», SackJo22 «Let's Sing» (ccMixter, CC&nbsp;BY&nbsp;3.0) и бит ФК&nbsp;Алтынка</p>
+    <p className="rewind-credit">Музыка: Kevin MacLeod «Movement Proposition» и «Cipher» (incompetech, CC&nbsp;BY&nbsp;4.0), Zutsuri «Altar» и fluffy «Again, Once Again» (ccMixter, CC&nbsp;BY&nbsp;3.0)</p>
   </> });
   return slides;
 }
@@ -300,6 +300,8 @@ export function RewindStories({ data, name: me, onClose }: { data: RewindDto; na
       </div>
     </div>
     <section key={slide.key} className={`rewind-slide${slide.scene ? ` scene-${slide.scene}` : ''}`} aria-roledescription="карточка" aria-label={`${index + 1} из ${slides.length}`} aria-live="polite"
+      // Длинная карточка прокручивается: с клавиатуры до неё тоже можно добраться.
+      tabIndex={0}
       onPointerDown={e => { press.current = { at: e.timeStamp, x: e.clientX }; setHeld(true); }}
       onPointerCancel={() => { press.current = null; setHeld(false); }}
       onPointerUp={e => {

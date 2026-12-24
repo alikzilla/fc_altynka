@@ -117,7 +117,7 @@ test('music starts from «Смотреть», follows the mood of the cards and 
   expect(playing).toBe(0); // элементы не в DOM: их держит модуль, а не разметка
   for (let i = 0; i < 20; i++) await go(1);
   await expect(stage).toHaveAttribute('data-music', 'finale');
-  await expect(page.getByText(/Музыка: F_Fact «The Beach»/)).toBeVisible();
+  await expect(page.getByText(/Музыка: Kevin MacLeod «Movement Proposition»/)).toBeVisible();
   await page.getByRole('button', { name: 'Выключить музыку' }).click();
   await expect(stage).toHaveAttribute('data-music', 'off');
   await page.getByRole('button', { name: 'Включить музыку' }).click();

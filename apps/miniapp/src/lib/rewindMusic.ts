@@ -1,9 +1,9 @@
 /**
  * Музыка «Итогов года»: четыре трека под настроение карточек, переходы плавные.
- * - open — первая карточка: нарастание, которое уходит в дроп первой цифры;
- * - hype — карточки с сильной статистикой: свой бит в духе бразильского фонка, дроп через 0,6 с после появления
- *   карточки, то есть на появлении цифры;
- * - warm — люди и группы; finale — тип игрока и итог.
+ * - open — первая карточка: Kevin MacLeod «Movement Proposition» с нарастания, которое уходит в дроп первой цифры;
+ * - hype — карточки с сильной статистикой: Kevin MacLeod «Cipher», дроп через 0,6 с после появления карточки,
+ *   то есть на появлении цифры;
+ * - warm — люди и группы: Zutsuri «Altar»; finale — тип игрока и итог: fluffy «Again, Once Again», тоже с дропа.
  *
  * Все четыре трека запускаются разом в обработчике нажатия («Смотреть» или первое касание итогов) и играют по кругу,
  * а слышен только текущий: так Telegram на iPhone не блокирует смену трека без нового нажатия. Громкость ведёт Web Audio
@@ -14,9 +14,9 @@ export type RewindScene = 'open' | 'hype' | 'warm' | 'finale';
 interface Track { src: string; /** С какой секунды входить в трек при каждом переходе на него. */ enter?: number }
 export const REWIND_TRACKS: Record<RewindScene, Track> = {
   open: { src: '/audio/rewind-open.mp3' },
-  hype: { src: '/audio/rewind-hype.mp3', enter: 3.1 },
+  hype: { src: '/audio/rewind-hype.mp3', enter: 5.15 },
   warm: { src: '/audio/rewind-warm.mp3' },
-  finale: { src: '/audio/rewind-finale.mp3' },
+  finale: { src: '/audio/rewind-finale.mp3', enter: 4.4 },
 };
 const SCENES = Object.keys(REWIND_TRACKS) as RewindScene[];
 const FADE_IN = 0.6;
