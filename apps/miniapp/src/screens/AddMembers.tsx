@@ -6,11 +6,12 @@ import { useToast } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { api, ApiError } from '../lib/api';
 
-/** «Добавить» над списком: участника группы под его профилем или друга. */
-export function AddChoiceSheet({ onMembers, onFriend, onClose }: { onMembers: () => void; onFriend: () => void; onClose: () => void }) {
+/** «Добавить» над списком: участника группы под его профилем, друга по ссылке или гостя без Telegram по имени. */
+export function AddChoiceSheet({ onMembers, onFriend, onGuest, onClose }: { onMembers: () => void; onFriend: () => void; onGuest: () => void; onClose: () => void }) {
   return <ActionSheet title="Кого добавить" onClose={onClose}>
     <button type="button" className="sheet-action" onClick={onMembers}>Участника группы<Icon name="arrow" /></button>
     <button type="button" className="sheet-action" onClick={onFriend}>Друга по ссылке<Icon name="arrow" /></button>
+    <button type="button" className="sheet-action" onClick={onGuest}>Гостя по имени<Icon name="arrow" /></button>
   </ActionSheet>;
 }
 

@@ -34,6 +34,10 @@ test('player screens and their sheets never scroll sideways with long names at 3
   await expect(page.getByRole('dialog', { name: 'Привести друга' })).toBeVisible();
   await close(page);
   await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');
+  await page.getByRole('button', { name: 'Гостя по имени', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Записать гостя' })).toBeVisible();
+  await close(page);
+  await sheet(page, page.getByRole('button', { name: 'Добавить', exact: true }), 'Кого добавить');
   await page.getByRole('button', { name: 'Участника группы', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Записать участников' });
   await expect(picker).toBeVisible();

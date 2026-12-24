@@ -10,6 +10,7 @@ import { canManageEvent, useMe } from '../state/me';
 import { PlayerProfileSheet } from './PlayerProfile';
 import { InviteSheet, minutesLeft, resendInvite } from './InviteFriend';
 import { AddChoiceSheet, AddMembersSheet } from './AddMembers';
+import { AddGuestSheet } from './AddGuest';
 import { ConfirmButton, useToast } from '../components/ui';
 
 export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => void }) {
@@ -22,7 +23,7 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
   const [busy, setBusy] = useState(false);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [selected, setSelected] = useState<SignupDto | null>(null);
-  const [adding, setAdding] = useState<'choice' | 'members' | 'friend' | null>(null);
+  const [adding, setAdding] = useState<'choice' | 'members' | 'friend' | 'guest' | null>(null);
   // Once teams are published every row ends with its team's colour: a dot only, the name is for screen readers.
   const teamOf = new Map(ev.teams?.publishedAt ? ev.teams.teams.flatMap((ids, team) => ids.map(id => [id, team] as const)) : []);
   const teamMark = (signupId: number) => {
@@ -63,9 +64,10 @@ export function EventList({ ev, reload }: { ev: EventDetailDto; reload: () => vo
       <ul className="card list material-graphite">{ev.main.length ? ev.main.map(row) : <li className="match-empty-row muted">Пока никого</li>}</ul>
     </section>
     {ev.reserve.length > 0 && <section><div className="section-heading"><h2>Резерв <span className="match-count">{ev.reserve.length}</span></h2></div><ul className="card list material-graphite">{ev.reserve.map(row)}</ul>{/* The queue rule matters to whoever waits in it; everyone else already reads the order from the numbers. */}{ev.my === 'reserve' && <p className="muted list-note">Освободится место в основе — его займёт первый в резерве.</p>}</section>}
-    {adding === 'choice' && open && <AddChoiceSheet onMembers={() => setAdding('members')} onFriend={() => setAdding('friend')} onClose={() => setAdding(null)} />}
+    {adding === 'choice' && open && <AddChoiceSheet onMembers={() => setAdding('members')} onFriend={() => setAdding('friend')} onGuest={() => setAdding('guest')} onClose={() => setAdding(null)} />}
     {adding === 'members' && open && <AddMembersSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
     {adding === 'friend' && open && <InviteSheet eventId={ev.id} onClose={() => setAdding(null)} onInvited={reload} />}
+    {adding === 'guest' && open && <AddGuestSheet eventId={ev.id} onClose={() => setAdding(null)} onAdded={reload} />}
     {profileId !== null && <PlayerProfileSheet userId={profileId} onClose={() => setProfileId(null)} />}
     {selected && canRemove(selected) && selected.invite && <ActionSheet title={selected.name} onClose={() => setSelected(null)} busy={busy}>
       <p className="muted">Ждём, пока друг откроет ссылку. Осталось {minutesLeft(selected.invite.expiresAt)} мин.</p>

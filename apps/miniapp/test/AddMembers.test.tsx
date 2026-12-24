@@ -24,13 +24,16 @@ beforeEach(() => { (api.get as Mock).mockResolvedValue(members); });
 test('choosing «Участника группы» opens the picker', async () => {
   const onMembers = vi.fn();
   const onFriend = vi.fn();
-  renderWithApp(<AddChoiceSheet onMembers={onMembers} onFriend={onFriend} onClose={() => {}} />, { me: player });
+  const onGuest = vi.fn();
+  renderWithApp(<AddChoiceSheet onMembers={onMembers} onFriend={onFriend} onGuest={onGuest} onClose={() => {}} />, { me: player });
   const sheet = screen.getByRole('dialog', { name: 'Кого добавить' });
-  expect(within(sheet).getAllByRole('button').map(b => b.textContent)).toEqual(expect.arrayContaining(['Участника группы', 'Друга по ссылке']));
+  expect(within(sheet).getAllByRole('button').map(b => b.textContent)).toEqual(expect.arrayContaining(['Участника группы', 'Друга по ссылке', 'Гостя по имени']));
   await userEvent.click(within(sheet).getByRole('button', { name: 'Участника группы' }));
   expect(onMembers).toHaveBeenCalledTimes(1);
   await userEvent.click(within(sheet).getByRole('button', { name: 'Друга по ссылке' }));
   expect(onFriend).toHaveBeenCalledTimes(1);
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Гостя по имени' }));
+  expect(onGuest).toHaveBeenCalledTimes(1);
 });
 
 test('the add button appears after the first pick and counts people', async () => {

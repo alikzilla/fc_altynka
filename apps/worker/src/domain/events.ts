@@ -183,7 +183,7 @@ async function leaveEventUnsafe(
   return { kind: 'left' };
 }
 
-/** Гость по имени. Через API больше не создаётся (только приглашение по ссылке); осталась для старых данных и тестов. */
+/** Гость по имени — без Telegram: место сразу его, долю в счёте платит пригласивший. */
 async function addGuestUnsafe(
   d: Deps,
   eventId: number,

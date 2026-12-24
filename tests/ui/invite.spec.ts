@@ -22,6 +22,7 @@ async function setup(page: Page, theme: string, communities: unknown[]) {
     if (path === '/api/me') return r.fulfill({ json: { userId: 2, displayName: 'Игрок', role: 'player', profileCompleted: true, theme, communities, guestMatches: [], notifications: { enabled: false, available: false } } });
     if (path === '/api/notifications') return r.fulfill({ json: { tasks: [] } });
     if (path === '/api/events/7/invites') return r.fulfill({ json: { kind: 'main', position: 2, signupId: 9, expiresAt: Date.now() + 600_000, link: `https://t.me/bot/app?startapp=i${TOKEN}`, text: 'Пошли играть', preparedMessageId: 'prep-1' } });
+    if (path === '/api/events/7/guests') return r.fulfill({ json: { kind: 'main', position: 3, signupId: 10 } });
     if (path === `/api/invites/${TOKEN}`) return r.fulfill({ json: { eventId: 7, date: today, startTime: '21:00', place: long('Арена'), communityId: 1, communityTitle: long('Группа'), inviterName: long('Алихан'), expiresAt: Date.now() + 8 * 60_000, state: 'open' } });
     if (path === `/api/invites/${TOKEN}/claim`) return r.fulfill({ json: { eventId: 7 } });
     if (path === '/api/events') return r.fulfill({ json: { active: [match([me])], past: [] } });
@@ -47,6 +48,22 @@ for (const theme of ['dark', 'light']) for (const width of [320, 390]) {
     await expect(sheet).toBeHidden();
     expect(posts).toEqual([{ path: '/api/events/7/invites', body: { name: long('Данияр').slice(0, 24) } }]);
     expect(await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared)).toEqual(['prep-1']);
+  });
+
+  test(`a player adds a guest without Telegram by name at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const posts = await setup(page, theme, [{ id: 1, title: long('Группа'), role: 'player' }]);
+    await page.goto('/event/7');
+    await page.getByRole('button', { name: 'Добавить', exact: true }).click();
+    await page.getByRole('button', { name: 'Гостя по имени' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Записать гостя' });
+    await sheet.getByLabel('Имя гостя').fill(long('Ержан').slice(0, 24));
+    await axe(page);
+    await sheet.getByRole('button', { name: 'Записать' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText('Гость в основе, №3')).toBeVisible();
+    expect(posts).toEqual([{ path: '/api/events/7/guests', body: { name: long('Ержан').slice(0, 24) } }]);
+    expect(await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared)).toEqual([]);
   });
 
   test(`a guest without groups accepts the invite at ${width}px in ${theme}`, async ({ page }) => {
