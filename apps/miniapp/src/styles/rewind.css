@@ -227,17 +227,19 @@
   .rewind-stats b, .rewind-summary b { font-size: min(26px, 100cqi / (var(--len, 2) * .7)); }
 }
 
-/* «Саундтрек года»: обложка клипа, по нажатию — плеер YouTube. Не меньше 200×200 по правилам встраивания. */
-.rewind-song { position: relative; width: 100%; max-width: 420px; margin: 0 auto 18px; aspect-ratio: 16 / 10; min-height: 200px;
-  border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 0 0 3px var(--rewind-accent, #c6f432), 10px 10px 0 #ff2d87; }
+/* Песня на весь рекап: плеер YouTube закреплён между карточкой и кнопками. Правила YouTube: не меньше 200×200,
+   ничего поверх, не прятать. Карточка над ним становится ниже и при нужде прокручивается. */
+.rewind-song { position: relative; z-index: 2; flex: none; width: 100%; height: 200px; margin-top: 8px; border-radius: 20px; overflow: hidden;
+  background: #000; box-shadow: 0 0 0 2px var(--ink); }
 .rewind-song iframe, .rewind-song-cover { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.rewind-song-cover { padding: 0; background: #000; cursor: pointer; color: #fff; }
-.rewind-song-cover img { width: 100%; height: 100%; object-fit: cover; opacity: .82; }
-.rewind-song-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 72px; height: 72px; border-radius: 50%;
+.rewind-song-cover { padding: 0; background: #000; cursor: pointer; color: #fff; text-align: left; }
+.rewind-song-cover img { width: 100%; height: 100%; object-fit: cover; opacity: .7; }
+.rewind-song-play { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: 64px; height: 64px; border-radius: 50%;
   display: grid; place-items: center; background: #c6f432; color: #0b0b0f; box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
-.rewind-song-play svg { width: 34px; height: 34px; margin-left: 4px; }
-.rewind-song-cover small { position: absolute; left: 12px; bottom: 10px; font-size: 12px; font-weight: 800; letter-spacing: .04em;
-  padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / .65); }
+.rewind-song-play svg { width: 30px; height: 30px; margin-left: 4px; }
+.rewind-song-label { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rewind-song-label b { font-size: 17px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
+.rewind-song-label small { font-size: 12px; font-weight: 700; opacity: .85; overflow-wrap: anywhere; }
 .rewind-song-cover:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
-@media (max-height: 640px) { .rewind-song { margin-bottom: 10px; } }
-.rewind-credit { margin-top: 10px; font-size: 11px; opacity: .7; }
+/* С плеером на маленьком экране картинки карточек убираются: место нужно цифрам и тексту. */
+@media (max-height: 760px) { .with-song .rewind-art { display: none; } }
