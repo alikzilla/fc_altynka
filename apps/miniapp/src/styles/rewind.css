@@ -2,16 +2,17 @@
    жирный шрифт, крупная геометрия, силуэты футболистов и значки одной графикой. Палитра своя; во всех темах
    приложения сторис выглядят одинаково. Каждый цвет задаёт фон (--bg), текст (--ink) и цвета фигур (--pop, --pop2). */
 
-.rewind-banner { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; overflow: hidden;
-  background: #c6f432; color: #0b0b0f; text-decoration: none; box-shadow: none; }
-.rewind-banner::before { content: ''; position: absolute; right: -36px; top: -46px; width: 130px; height: 130px; border-radius: 50%; background: #ff4fa3; }
-.rewind-banner::after { content: ''; position: absolute; right: 54px; bottom: -40px; width: 70px; height: 70px; border-radius: 50%; background: #3d5afe; }
+.rewind-banner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 148px; padding: 16px 0 16px 18px; overflow: hidden;
+  background: #0b0b0f; color: #fff; text-decoration: none; box-shadow: none; }
 .rewind-banner > * { position: relative; z-index: 1; }
-.rewind-banner-year { font-size: 34px; line-height: .9; font-weight: 850; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.rewind-banner-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rewind-banner-copy b { font-size: 17px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.rewind-banner-copy small { font-size: 13px; font-weight: 500; color: #24260f; }
-.rewind-banner > svg { color: #0b0b0f; }
+.rewind-banner .rewind-banner-fan { position: absolute; z-index: 0; right: -26px; bottom: -30px; width: 160px; height: 160px; transform: scaleX(-1); }
+.rewind-banner-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.rewind-banner-kicker { padding: 4px 10px; border-radius: 99px; background: #c6f432; color: #0b0b0f; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rewind-banner-copy b { font-size: clamp(20px, 6.6vw, 26px); line-height: 1; font-weight: 900; letter-spacing: -.04em; overflow-wrap: break-word; hyphens: manual; }
+.rewind-banner-copy small { font-size: 13px; font-weight: 600; color: #d8d8e0; }
+.rewind-banner-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 7px 12px; border-radius: 99px; background: #fff; color: #0b0b0f; font-size: 13px; font-weight: 800; }
+.rewind-banner-cta svg { width: 14px; height: 14px; }
+.rewind-banner .rewind-banner-player { --ink: #fff; width: clamp(104px, 34vw, 136px); height: auto; aspect-ratio: 1; margin: -8px -6px -8px 0; }
 .rewind-banner:active { transform: scale(.98); }
 /* Видит только владелец приложения, пока итоги не опубликованы. */
 .rewind-publish { display: flex; flex-direction: column; gap: 10px; }
@@ -225,3 +226,19 @@
   .rewind-title { font-size: 27px; }
   .rewind-stats b, .rewind-summary b { font-size: min(26px, 100cqi / (var(--len, 2) * .7)); }
 }
+
+/* «Саундтрек года»: обложка клипа, по нажатию — плеер YouTube. Не меньше 200×200 по правилам встраивания. */
+.rewind-song { position: relative; width: 100%; max-width: 420px; margin: 0 auto 18px; aspect-ratio: 16 / 10; min-height: 200px;
+  border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 0 0 3px #c6f432, 10px 10px 0 #ff2d87; }
+.rewind-song iframe, .rewind-song-cover { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rewind-song-cover { padding: 0; background: #000; cursor: pointer; color: #fff; }
+.rewind-song-cover img { width: 100%; height: 100%; object-fit: cover; opacity: .82; }
+.rewind-song-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 72px; height: 72px; border-radius: 50%;
+  display: grid; place-items: center; background: #c6f432; color: #0b0b0f; box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
+.rewind-song-play svg { width: 34px; height: 34px; margin-left: 4px; }
+.rewind-song-cover small { position: absolute; left: 12px; bottom: 10px; font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / .65); }
+.rewind-song-cover:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+@media (max-height: 640px) { .rewind-song { margin-bottom: 10px; } }
+.rewind-credit { margin-top: 4px; font-size: 11px; line-height: 1.35; opacity: .7; }
+.rewind-slide:focus { outline: none; } .rewind-slide:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 12px; }
