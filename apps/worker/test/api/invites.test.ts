@@ -42,9 +42,32 @@ test('a player invites a friend, the friend previews and claims the link', async
   expect([again.status, await again.json()]).toEqual([404, { error: 'not_found' }]);
 });
 
-test('the old guest route is gone', async () => {
+const guest = (id: number, name: string, as = w.player) => apiRequest(`/api/events/${id}/guests`, { method: 'POST', as, body: { name } });
+
+test('a guest without Telegram takes the place at once, by name, and cannot be added twice', async () => {
   const id = await newEvent();
-  expect((await apiRequest(`/api/events/${id}/guests`, { method: 'POST', as: w.player, body: { name: 'Друг' } })).status).toBe(404);
+  const r = await guest(id, '  Ержан ');
+  expect(r.status).toBe(200);
+  expect(await r.json()).toMatchObject({ kind: 'main', position: 1 });
+  const detail = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
+  expect(detail.main[0]).toMatchObject({ name: 'Ержан', userId: null, guestOfName: 'Игрок' });
+  expect(detail.main[0].invite).toBeUndefined();
+  expect(w.tg.prepared).toEqual([]);
+  const again = await guest(id, 'Ержан');
+  expect([again.status, await again.json()]).toEqual([409, { error: 'guest_exists' }]);
+  expect((await guest(id, '   ')).status).toBe(400);
+  expect((await guest(id, 'x'.repeat(25))).status).toBe(400);
+});
+
+test('guests by name and invites by link share one per-player limit, an organizer has none', async () => {
+  const id = await newEvent();
+  expect((await invite(id)).status).toBe(200);
+  expect((await guest(id, 'Друг2')).status).toBe(200);
+  expect((await guest(id, 'Друг3')).status).toBe(200);
+  const over = await guest(id, 'Лишний');
+  expect([over.status, await over.json()]).toEqual([409, { error: 'guest_limit' }]);
+  expect((await invite(id, w.player, 'Лишний')).status).toBe(409);
+  for (let i = 1; i <= 4; i++) expect((await guest(id, `Гость${i}`, w.org)).status).toBe(200);
 });
 
 test('a failed Telegram preparation still returns the link', async () => {

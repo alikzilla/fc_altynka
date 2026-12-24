@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import { signups } from '../db/schema';
 import { requireRole, type AppEnv } from '../auth/middleware';
 import {
-  addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
+  addGuest, addMembers, canManage, cancelEvent, groupmatesToAdd, createEvent, getEvent, joinEvent, leaveEvent, moveEvent, removeSignup, scheduleEvent,
 } from '../domain/events';
 import { activeMemberships, confirmedMembership, effectiveRole, getCommunity } from '../domain/members';
 import { makeTgClient } from '../telegram/client';
@@ -89,6 +89,17 @@ eventsApi.post('/events/:id/leave', async c => {
   const id = await ownEvent(c);
   if (id === null) return c.json({ error: 'not_found' }, 404);
   const r = await leaveEvent(c.get('deps'), id, c.get('user').id);
+  return c.json(r, statusFor(r.kind));
+});
+
+// Гость по имени — для того, кто не может открыть ссылку в Telegram: место сразу его, долю платит пригласивший.
+eventsApi.post('/events/:id/guests', body(z.object({ name: trimmed(1, 24) })), async c => {
+  const id = await ownEvent(c);
+  if (id === null) return c.json({ error: 'not_found' }, 404);
+  // Организатор записывает гостей без лимита, игрок — не больше MAX_GUESTS_PER_PLAYER вместе с приглашёнными по ссылке.
+  const r = await addGuest(c.get('deps'), id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
+  if (r.kind === 'duplicate') return c.json({ error: 'guest_exists' }, 409);
+  if (r.kind === 'guest_limit') return c.json({ error: 'guest_limit' }, 409);
   return c.json(r, statusFor(r.kind));
 });
 
