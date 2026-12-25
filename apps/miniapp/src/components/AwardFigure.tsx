@@ -4,7 +4,7 @@
  */
 export const AWARD_FIGURES = {
   courtois: { w: 200, h: 138.8, who: 'Тибо Куртуа в прыжке' },
-  twigt: { w: 200, h: 168.8, who: 'Подкат' },
+  twigt: { w: 200, h: 169.2, who: 'Подкат' },
   iniesta: { w: 200, h: 127.8, who: 'Андрес Иньеста с футболкой в руке', cut: true },
   mbappe: { w: 200, h: 135.8, who: 'Килиан Мбаппе празднует гол', cut: true },
   neymar: { w: 97.5, h: 200, who: 'Неймар празднует гол' },
