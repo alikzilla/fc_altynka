@@ -338,6 +338,8 @@ export function RouteSkeleton({ path, search = '' }: { path: string; search?: st
   if (path === '/notifications') return <SkFrame title="Задачи"><TaskListSkeleton groups={false} /></SkFrame>;
   const review = /^\/event\/(\d+)\/review$/.exec(path);
   if (review) return <SkFrame title="Оценка матча" back={`/event/${review[1]}`}><ReviewSkeleton /></SkFrame>;
+  const awardsShow = /^\/event\/(\d+)\/awards$/.exec(path);
+  if (awardsShow) return <SkFrame title="Награды матча" back={`/event/${awardsShow[1]}/review`} className="awards-show"><div className="award-show"><div className="award-stage" data-award="intro" /></div></SkFrame>;
   const game = /^\/event\/(\d+)\/game$/.exec(path);
   if (game) return <SkFrame title="Игра" back={`/event/${game[1]}?tab=games`} subtitle className="match-screen game-screen"><GameScreenSkeleton /></SkFrame>;
   if (/^\/event\/\d+/.test(path)) return <SkFrame title="Матч" back={matchOrigin()} subtitle className="match-screen"><EventSkeleton /></SkFrame>;

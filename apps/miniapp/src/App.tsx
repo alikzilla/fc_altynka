@@ -21,6 +21,7 @@ const InviteAccept = lazy(() => import('./screens/InviteAccept').then(m => ({ de
 const SkillAssessment = lazy(() => import('./screens/SkillAssessment').then(m => ({ default: m.SkillAssessment })));
 const MatchReview = lazy(() => import('./screens/MatchReview').then(m => ({ default: m.MatchReview })));
 const Schedule = lazy(() => import('./screens/Schedule').then(m => ({ default: m.Schedule })));
+const AwardsShow = lazy(() => import('./screens/AwardsShow').then(m => ({ default: m.AwardsShow })));
 const Rewind = lazy(() => import('./screens/Rewind').then(m => ({ default: m.Rewind })));
 const GameScreen = lazy(() => import('./screens/GameScreen').then(m => ({ default: m.GameScreen })));
 import { contextForStartParam } from './lib/startParam';
@@ -98,6 +99,7 @@ function TeamApp() {
                   <Route path="/notifications" component={Notifications} />
                   <Route path="/event/:id/schedule"><Schedule /></Route>
                   <Route path="/event/:id/review"><MatchReview /></Route>
+                  <Route path="/event/:id/awards"><AwardsShow /></Route>
                   <Route path="/event/:id/game"><GameScreen /></Route>
                   <Route path="/event/:id" component={Event} />
                   <Route path="/invite/:token">{params => <InviteAccept token={params.token} />}</Route>

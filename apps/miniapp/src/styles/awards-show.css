@@ -1,0 +1,109 @@
+/*
+ * Объявление лучших матча: истории внутри обычного экрана приложения (заголовок, «Назад», жест с края).
+ * Одна большая карточка на всю высоту, в цветах наград как карточки церемонии в ленте: MVP и тройка — непрозрачное
+ * золото, позиции — графит с кольцом и подписью в цвете награды, вступление — сливовый материал матча.
+ * Сверху полоски шагов, снизу «‹ Открыть ›». Награда всегда подписана словами.
+ */
+.awards-show { min-height: 100svh; }
+.award-show { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.award-show-progress { display: flex; gap: 4px; margin: -6px 0 0; padding: 0; list-style: none; }
+.award-show-progress li { flex: 1; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 16%, transparent); transition: background-color 220ms var(--ease-out); }
+.award-show-progress li.done { background: var(--accent); }
+
+.award-stage { --award-ink: var(--accent); position: relative; flex: 1; min-height: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 20px 20px 24px; border-radius: 37px; background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--award-ink) 28%, transparent);
+  text-align: center; overflow-wrap: anywhere; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.award-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.award-stage[data-award=forward] { --award-ink: #ff9b7d; }
+.award-stage[data-award=midfielder] { --award-ink: #8fcfff; }
+.award-stage[data-award=defender] { --award-ink: #94dea0; }
+.award-stage[data-award=goalkeeper] { --award-ink: #c9a8ff; }
+.award-stage[data-award=mvp] { --award-ink: #f6e3a1; color: #fbf7ef; background: radial-gradient(ellipse 110% 40% at 45% -8%, #e9c257 0%, #8b6519 55%, transparent 100%), radial-gradient(ellipse 60% 45% at 100% 112%, #a37a22 0%, transparent 100%), #231a07; box-shadow: var(--rim), inset 0 -2px 9px #d2a43a66, inset 1px 0 7px #d2a43a40; }
+.award-stage[data-award=intro] { --award-ink: #f2b6dc; color: #fff; background: radial-gradient(ellipse 105% 33% at 42% -7%, #cf65aa 0%, #803766 53%, transparent 100%), radial-gradient(ellipse 30% 85% at -8% 60%, #7d3278 0%, transparent 100%), radial-gradient(ellipse 55% 45% at 100% 110%, #993b91 0%, transparent 100%), #240b24; box-shadow: var(--rim), inset 0 -2px 9px #ad5c9d60, inset 1px 0 7px #b662a34d; }
+/* До касания категория стоит на нейтральном графите: цвет награды приходит вместе с именем. */
+.award-stage.teaser:not([data-award=mvp]) { box-shadow: var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--award-ink) 45%, transparent); }
+
+.award-stage-label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: color-mix(in srgb, var(--award-ink) 16%, transparent);
+  color: var(--award-ink); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.award-stage-label svg, .award-stage-name svg { fill: currentColor; stroke-width: 1.4; }
+.award-stage-label svg { width: 15px; height: 15px; }
+.award-stage-body { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.award-stage-body > * { margin: 0; }
+.award-figure { display: block; background: currentColor; -webkit-mask: var(--figure) center / contain no-repeat; mask: var(--figure) center / contain no-repeat; }
+.award-figure[data-cut] { -webkit-mask: var(--figure) center / contain no-repeat, linear-gradient(#000 62%, transparent 96%); -webkit-mask-composite: source-in;
+  mask: var(--figure) center / contain no-repeat, linear-gradient(#000 62%, transparent 96%); mask-composite: intersect; }
+.award-stage-figure { width: min(78%, 280px); max-height: 34vh; max-width: calc(34vh * 2); margin-bottom: 8px; color: var(--award-ink); filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--award-ink) 30%, transparent)); }
+/* Высокая фигура не шире своей высоты: ширину задаёт пропорция фото. */
+.award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=neymar] { width: auto; height: min(34vh, 260px); }
+.award-stage-icon { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%; background: #ffffff1f; color: var(--award-ink); box-shadow: var(--rim); }
+.award-stage-icon svg { width: 44px; height: 44px; fill: currentColor; stroke-width: 1.4; }
+.award-stage-credit { margin-top: auto; padding-top: 6px; font-size: 11px; line-height: 1.35; color: var(--hint); }
+/* После касания силуэт остаётся бледным следом в углу за лицом победителя. */
+.award-stage-ghost { position: absolute; right: -8px; bottom: 14px; width: 52%; max-height: 46%; color: var(--award-ink); opacity: .1; pointer-events: none; }
+.award-stage-ghost[data-figure=messi], .award-stage-ghost[data-figure=ronaldo], .award-stage-ghost[data-figure=neymar] { width: auto; height: 46%; }
+.award-stage > :not(.award-stage-ghost) { position: relative; }
+.award-stage-faces { display: flex; justify-content: center; margin-bottom: 8px; }
+.award-stage-faces .avatar-large { width: 112px; height: 112px; font-size: 34px; box-shadow: 0 0 0 3px var(--award-ink), 0 0 0 9px color-mix(in srgb, var(--award-ink) 22%, transparent); }
+.award-stage-faces .avatar-large + .avatar-large { margin-left: -26px; }
+.award-stage[data-award=mvp] .avatar-large { background: #ffffff1a; color: #fbf7ef; }
+.award-stage-name { max-width: 100%; font-size: 32px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
+.award-stage-name svg { width: 26px; height: 26px; margin-right: 6px; vertical-align: -2px; color: var(--award-ink); }
+.award-stage-title { color: var(--award-ink); font-size: 16px; font-weight: 550; }
+.award-stage-text { max-width: 30ch; font-size: 16px; line-height: 1.4; color: var(--hint); text-wrap: pretty; }
+.award-stage[data-award=intro] .award-stage-text { color: #f1dcea; }
+.award-stage-stats { font-size: 14px; color: var(--hint); font-variant-numeric: tabular-nums; }
+.award-stage[data-award=mvp] .award-stage-stats { color: #eadfc4; }
+.award-stage[data-award=mvp] .award-stage-text { color: #eadfc4; }
+.award-stage-chip { margin-top: 4px; padding: 6px 14px; border-radius: 99px; background: color-mix(in srgb, var(--award-ink) 16%, transparent); font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; }
+
+.award-stage-list { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 6px 0 0; padding: 0; list-style: none; text-align: left; }
+.award-stage-list li { --award-ink: var(--accent); display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 14px 8px 8px; border-radius: 22px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--award-ink) 28%, transparent); }
+.award-stage-list li[data-award=forward] { --award-ink: #ff9b7d; }
+.award-stage-list li[data-award=midfielder] { --award-ink: #8fcfff; }
+.award-stage-list li[data-award=defender] { --award-ink: #94dea0; }
+.award-stage-list li[data-award=goalkeeper] { --award-ink: #c9a8ff; }
+.award-stage-list li[data-award=mvp] { --award-ink: #e9c257; }
+.award-stage-list li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.award-stage-list small { color: var(--award-ink); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.award-stage-list b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+
+.award-show-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.award-show-nav > .btn { flex: 1; }
+.award-show-nav > .award-show-arrow + .btn { max-width: 220px; }
+.award-show-arrow { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: #27252f; color: var(--text); box-shadow: var(--rim); cursor: pointer; }
+.award-show-arrow:disabled { opacity: .35; cursor: default; }
+.award-show-arrow svg { width: 20px; height: 20px; }
+.award-show-count { font-size: 14px; color: var(--hint); font-variant-numeric: tabular-nums; }
+
+/* Открытие имени: лицо проявляется с лёгким увеличением, строки поднимаются по очереди. */
+.award-stage.revealed .award-stage-body > * { animation: award-rise 340ms var(--ease-out) both; }
+.award-stage.revealed .award-stage-body > :nth-child(2) { animation-delay: 60ms; }
+.award-stage.revealed .award-stage-body > :nth-child(3) { animation-delay: 110ms; }
+.award-stage.revealed .award-stage-body > :nth-child(n+4) { animation-delay: 160ms; }
+.award-stage.revealed .award-stage-faces { animation-name: award-face; animation-duration: 420ms; }
+.award-stage.teaser .award-stage-figure, .award-stage[data-award=intro] .award-stage-figure { animation: award-figure 420ms var(--ease-out) both; }
+@keyframes award-figure { from { opacity: 0; transform: translateX(-18px) rotate(-6deg); } }
+.award-stage.teaser .award-stage-body > :not(.award-stage-figure) { animation: award-fade 220ms var(--ease-out) both; }
+@keyframes award-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes award-face { from { opacity: 0; transform: scale(.86); } }
+@keyframes award-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .award-stage .award-stage-body > * { animation: none !important; } .award-show-progress li { transition: none; } }
+@media (max-height: 640px) {
+  .award-stage { min-height: 360px; }
+  .award-stage-figure { max-height: 26vh; }
+  .award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=neymar] { height: 26vh; }
+  .award-stage-faces .avatar-large { width: 92px; height: 92px; }
+}
+@media (max-width: 359px) { .award-stage-name { font-size: 28px; } .award-stage { padding-inline: 14px; } }
+/* Сводка: список ниже карточки-вступления, заголовок скромнее. */
+.award-stage[data-award=finale] .award-stage-body { justify-content: flex-start; gap: 6px; }
+.award-stage[data-award=finale] .award-stage-name { font-size: 26px; }
+
+/* Вход на экране итогов опроса: золотая карточка, как MVP в «Наградах матча». */
+.awards-show-banner { --award-ink: #f6e3a1; color: #fbf7ef; background: radial-gradient(ellipse 110% 40% at 45% -8%, #e9c257 0%, #8b6519 55%, transparent 100%), radial-gradient(ellipse 60% 45% at 100% 112%, #a37a22 0%, transparent 100%), #231a07; box-shadow: var(--rim), inset 0 -2px 9px #d2a43a66, inset 1px 0 7px #d2a43a40; }
+.awards-show-banner h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.awards-show-banner h2 svg { width: 20px; height: 20px; fill: #f6e3a1; color: #f6e3a1; stroke-width: 1.4; }
+.awards-show-banner p { margin: 0; color: #eadfc4; }
+
+.award-stage-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
