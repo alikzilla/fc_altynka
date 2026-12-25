@@ -12,6 +12,7 @@
   https://commons.wikimedia.org/wiki/File:Go_Ahead_Eagles_-_FC_Volendam_-_52914205532_(cropped).jpg
 - `mbappe.svg` — Килиан Мбаппе празднует гол, март 2018. Фото: Кирилл Венедиктов, soccer.ru.
   CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Kylian_Mbappe_celebrating_-_March_2018.jpg
+  Кисти рук, которые на фото выходят за край кадра, дорисованы.
 - `messi.svg` — Лионель Месси, пальцы в небо, Эквадор — Аргентина, 2017. Фото: ANDES / Micaela Ayala V.
   CC BY-SA 2.0. https://commons.wikimedia.org/wiki/File:ECUADOR_VS_ARGENTINA_(36956136633).jpg
 
