@@ -49,15 +49,15 @@ const votes = (count: number) => n(count, 'голос', 'голоса', 'гол�
 const placeName = (place: number) => `${place}-е место`;
 
 /** Позиции объявляются от вратаря к нападающему, потом тройка MVP с конца, MVP — последним. */
-/** У каждой номинации силуэт игрока этой позиции, вырезанный из настоящего фото: Куртуа в прыжке, подкат, Зидан с мячом, Мбаппе. */
+/** У каждой номинации силуэт игрока, вырезанный из настоящего фото: Куртуа в прыжке, подкат, Иньеста с футболкой, Мбаппе. */
 const POSITIONS = [
   { key: 'goalkeeper', pose: 'courtois', line: 'Кто лучше всех сыграл в воротах?' },
   { key: 'defender', pose: 'twigt', line: 'Кто лучше всех сыграл в обороне?' },
-  { key: 'midfielder', pose: 'zidane', line: 'Кто лучше всех вёл игру в центре?' },
+  { key: 'midfielder', pose: 'iniesta', line: 'Кто лучше всех вёл игру в центре?' },
   { key: 'forward', pose: 'mbappe', line: 'Кто опаснее всех играл в атаке?' },
 ] as const;
-/** Тройка MVP: третье место — Роналдиньо, второе — «сиу» Роналду, MVP — Месси с пальцами в небо: намёк, кто лучший. */
-const PLACE_POSE: Record<number, AwardFigureKey> = { 2: 'ronaldo', 3: 'ronaldinho' };
+/** Тройка MVP: третье место — Неймар, второе — Роналду после «сиу», MVP — Месси с пальцами в небо: намёк, кто лучший. */
+const PLACE_POSE: Record<number, AwardFigureKey> = { 2: 'ronaldo', 3: 'neymar' };
 
 /**
  * Ступени объявления лучших матча: вратарь, защитник, полузащитник, нападающий, третий и второй в тройке MVP, MVP.
@@ -83,7 +83,7 @@ export function awardsShowSteps(awards: MatchAwardsDto, participants: MatchRevie
     const places = [...new Set((mvp.contenders ?? []).map(c => c.place))].sort((a, b) => b - a);
     for (const place of places) {
       const people = mvp.contenders!.filter(c => c.place === place);
-      steps.push({ key: `place-${place}`, label: `Тройка MVP · ${placeName(place)}`, award: 'mvp', pose: PLACE_POSE[place] ?? 'ronaldinho',
+      steps.push({ key: `place-${place}`, label: `Тройка MVP · ${placeName(place)}`, award: 'mvp', pose: PLACE_POSE[place] ?? 'neymar',
         teaser: { title: placeName(place), line: place === 2 ? 'Совсем рядом с MVP. Второе место в голосовании.' : 'Открываем тройку лучших игроков матча.' },
         body: <Winners people={people} stats={stats} title={`${placeName(place)} в голосовании за MVP`} chip={pointsWord(people[0].points)} /> });
     }

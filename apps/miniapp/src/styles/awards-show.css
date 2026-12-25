@@ -34,13 +34,13 @@
   mask: var(--figure) center / contain no-repeat, linear-gradient(#000 62%, transparent 96%); mask-composite: intersect; }
 .award-stage-figure { width: min(78%, 280px); max-height: 34vh; max-width: calc(34vh * 2); margin-bottom: 8px; color: var(--award-ink); filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--award-ink) 30%, transparent)); }
 /* Высокая фигура не шире своей высоты: ширину задаёт пропорция фото. */
-.award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=zidane] { width: auto; height: min(34vh, 260px); }
+.award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=neymar] { width: auto; height: min(34vh, 260px); }
 .award-stage-icon { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%; background: #ffffff1f; color: var(--award-ink); box-shadow: var(--rim); }
 .award-stage-icon svg { width: 44px; height: 44px; fill: currentColor; stroke-width: 1.4; }
 .award-stage-credit { margin-top: auto; padding-top: 6px; font-size: 11px; line-height: 1.35; color: var(--hint); }
 /* После касания силуэт остаётся бледным следом в углу за лицом победителя. */
 .award-stage-ghost { position: absolute; right: -8px; bottom: 14px; width: 52%; max-height: 46%; color: var(--award-ink); opacity: .1; pointer-events: none; }
-.award-stage-ghost[data-figure=messi], .award-stage-ghost[data-figure=ronaldo], .award-stage-ghost[data-figure=zidane] { width: auto; height: 46%; }
+.award-stage-ghost[data-figure=messi], .award-stage-ghost[data-figure=ronaldo], .award-stage-ghost[data-figure=neymar] { width: auto; height: 46%; }
 .award-stage > :not(.award-stage-ghost) { position: relative; }
 .award-stage-faces { display: flex; justify-content: center; margin-bottom: 8px; }
 .award-stage-faces .avatar-large { width: 112px; height: 112px; font-size: 34px; box-shadow: 0 0 0 3px var(--award-ink), 0 0 0 9px color-mix(in srgb, var(--award-ink) 22%, transparent); }
@@ -91,7 +91,7 @@
 @media (max-height: 640px) {
   .award-stage { min-height: 360px; }
   .award-stage-figure { max-height: 26vh; }
-  .award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=zidane] { height: 26vh; }
+  .award-stage-figure[data-figure=messi], .award-stage-figure[data-figure=ronaldo], .award-stage-figure[data-figure=neymar] { height: 26vh; }
   .award-stage-faces .avatar-large { width: 92px; height: 92px; }
 }
 @media (max-width: 359px) { .award-stage-name { font-size: 28px; } .award-stage { padding-inline: 14px; } }
