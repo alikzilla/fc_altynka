@@ -171,3 +171,9 @@
 :root[data-theme='light'] .ceremony-card[data-award=midfielder] { --award-ink: #1f6aa3; }
 :root[data-theme='light'] .ceremony-card[data-award=defender] { --award-ink: #2d7a3c; }
 :root[data-theme='light'] .ceremony-card[data-award=goalkeeper] { --award-ink: #6a3fb8; }
+:root[data-theme='light'] :is(.award-stage, .award-stage-list li)[data-award=forward] { --award-ink: #b2462a; }
+:root[data-theme='light'] :is(.award-stage, .award-stage-list li)[data-award=midfielder] { --award-ink: #1f6aa3; }
+:root[data-theme='light'] :is(.award-stage, .award-stage-list li)[data-award=defender] { --award-ink: #2d7a3c; }
+:root[data-theme='light'] :is(.award-stage, .award-stage-list li)[data-award=goalkeeper] { --award-ink: #6a3fb8; }
+:root[data-theme='light'] .award-stage-list li[data-award=mvp] { --award-ink: #8b6519; }
+:root[data-theme='light'] .award-show-arrow { background: #fff; }

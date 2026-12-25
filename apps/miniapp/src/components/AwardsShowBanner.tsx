@@ -1,21 +1,14 @@
 import { Link } from 'wouter';
 import { Icon } from './Icon';
-import { RewindPlayer } from './RewindArt';
-
-const COLORS = ['#ffd23f', '#ff6a3d', '#ff2d87'] as const;
 
 /**
  * Вход в объявление лучших на экране итогов опроса: после матча действующий MVP открывает его и объявляет награды
- * по порядку, от вратаря до нового MVP. Итоги уже видны всем участникам, поэтому кнопка тоже видна всем.
+ * по порядку, от вратаря до нового MVP. Итоги уже видны всем участникам, поэтому карточка тоже видна всем.
  */
 export function AwardsShowBanner({ eventId }: { eventId: number }) {
-  return <Link className="card rewind-banner awards-show-banner" href={`/event/${eventId}/awards`}>
-    <span className="rewind-banner-copy">
-      <span className="rewind-banner-kicker">Церемония</span>
-      <b>Объявить лучших матча</b>
-      <small>От вратаря до MVP, по одному касанию</small>
-      <span className="rewind-banner-cta">Начать<Icon name="arrow" /></span>
-    </span>
-    <RewindPlayer pose="trophy" colors={COLORS} className="rewind-banner-player" />
-  </Link>;
+  return <section className="card awards-show-banner" aria-labelledby="awards-show-banner-title">
+    <h2 id="awards-show-banner-title"><Icon name="crown" />Объявить лучших матча</h2>
+    <p>По одной награде: от вратаря до MVP. Имя открывается по касанию.</p>
+    <Link className="btn primary wide" href={`/event/${eventId}/awards`}>Начать объявление</Link>
+  </section>;
 }

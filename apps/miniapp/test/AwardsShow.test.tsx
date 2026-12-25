@@ -27,7 +27,7 @@ const closed: MatchReviewDto = {
   },
 };
 
-const heading = () => screen.getAllByRole('heading')[0].textContent;
+const heading = () => screen.getAllByRole('heading', { level: 2 })[0].textContent;
 
 beforeEach(() => (api.get as Mock).mockResolvedValue(closed));
 
@@ -48,7 +48,7 @@ test('announces from the goalkeeper to the MVP, each name behind a tap, skipping
     'Лучшие матча',
   ]);
   expect(haptic).toHaveBeenLastCalledWith('success');
-  expect(screen.getByRole('button', { name: 'Готово' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Готово' })).toHaveAttribute('href', '/event/8/review');
 });
 
 test('a revealed winner shows the match numbers and the vote, going back keeps the name open', async () => {
@@ -74,7 +74,7 @@ test('before the vote closes there is nothing to announce', async () => {
 
 test('the closed review offers the announcement above the awards', async () => {
   renderWithApp(<MatchReview eventId={8} />, { me: player });
-  const link = await screen.findByRole('link', { name: /Объявить лучших матча/ });
+  const link = await screen.findByRole('link', { name: 'Начать объявление' });
   expect(link).toHaveAttribute('href', '/event/8/awards');
 });
 
@@ -82,5 +82,5 @@ test('a closed review without awards has no announcement', async () => {
   (api.get as Mock).mockResolvedValue({ ...closed, awards: null });
   renderWithApp(<MatchReview eventId={8} />, { me: player });
   await screen.findByText('Оценки за матч');
-  expect(screen.queryByRole('link', { name: /Объявить лучших/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Начать объявление' })).toBeNull();
 });

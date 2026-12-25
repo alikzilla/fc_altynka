@@ -1,6 +1,5 @@
 import { expect, test, type Page } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
-import { rewindOverlaps } from './rewind-overlap';
 
 const LONG = 'Константинопольский-Задунайский';
 const who = (userId: number, name: string) => ({ userId, name, photoUrl: null });
@@ -38,19 +37,21 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light']] as const) test(`the
   await page.setViewportSize({ width, height: 700 });
   await mockApi(page, theme);
   await page.goto('/event/8/review');
-  const banner = page.getByRole('link', { name: /Объявить лучших матча/ });
+  const banner = page.getByRole('link', { name: 'Начать объявление' });
   await expect(banner).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/${width}-review.png` });
   await banner.click();
   await expect(page).toHaveURL('/event/8/awards');
-  const show = page.getByRole('main', { name: 'Объявление лучших игроков матча' });
+  const show = page.locator('[aria-roledescription="карточка"]');
   await expect(show.getByRole('heading', { name: 'Лучшие игроки матча' })).toBeVisible();
   const titles: string[] = [];
   for (let i = 0; ; i++) {
     titles.push(await show.getByRole('heading').first().innerText());
     if (shots) await page.screenshot({ path: `${shots}/${width}-${String(i).padStart(2, '0')}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect.soft(await rewindOverlaps(page), titles.at(-1)).toEqual([]);
+    // Карточка целиком на экране, кнопки под ней видны без прокрутки.
+    const nav = await page.locator('.award-show-nav').boundingBox();
+    expect(nav!.y + nav!.height).toBeLessThanOrEqual(700);
     const next = page.getByRole('button', { name: /^(Открыть|Дальше)$/ }).last();
     if (!await next.count()) break;
     await next.click();
@@ -58,7 +59,7 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light']] as const) test(`the
   expect(titles).toEqual(['Лучшие игроки матча', 'Лучший вратарь', 'Дамир', 'Лучший защитник', `${LONG} и Санжар`, 'Лучший полузащитник', 'Ернар',
     'Лучший нападающий', 'Тимур', '3-е место', LONG, '2-е место', 'Тимур', 'MVP матча', 'Арман', 'Лучшие матча']);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
-  await page.getByRole('button', { name: 'Готово' }).click();
+  await page.getByRole('link', { name: 'Готово' }).click();
   await expect(page).toHaveURL('/event/8/review');
 });
 
@@ -78,6 +79,6 @@ test('a tap on the right opens the name, then moves on; a tap on the left goes b
   await expect(card).toHaveAttribute('aria-label', '3 из 9');
   await tap(.1);
   await expect(card.getByRole('heading', { name: 'Дамир' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Назад' }).click();
   await expect(page).toHaveURL('/event/8/review');
 });
