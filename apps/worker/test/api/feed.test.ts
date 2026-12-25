@@ -1,5 +1,5 @@
-import type { FeedDto } from '@altynka/core';
-import { apiRequest, localUser, seedUser } from '../helpers';
+import type { FeedDto, MeDto } from '@altynka/core';
+import { apiRequest, localUser, seedUser, setMemberProfile } from '../helpers';
 import { setupApiWorld, teardownApiWorld, type ApiWorld } from './setup';
 
 let w: ApiWorld;
@@ -40,6 +40,14 @@ test('the Telegram photo from signed initData is remembered for the feed', async
   expect((await localUser(w.playerUserId)).photoUrl).toBe('https://t.me/i/userpic/320/p.jpg');
   await apiRequest('/api/feed', { as: { ...w.player, photo_url: 'http://insecure.example/p.jpg' } });
   expect((await localUser(w.playerUserId)).photoUrl).toBeNull();
+});
+
+test('a custom avatar set by the owner survives sign-ins with a Telegram photo', async () => {
+  const custom = 'data:image/jpeg;base64,AA==';
+  await setMemberProfile(w.playerUserId, { customPhotoUrl: custom, photoUrl: custom });
+  const me = await apiRequest('/api/me', { as: { ...w.player, photo_url: 'https://t.me/i/userpic/320/p.jpg' } });
+  expect((await localUser(w.playerUserId)).photoUrl).toBe(custom);
+  expect(((await me.json()) as MeDto).telegram?.photoUrl).toBe(custom);
 });
 
 test('a group admin removes a post for everybody; organizers and players cannot', async () => {
