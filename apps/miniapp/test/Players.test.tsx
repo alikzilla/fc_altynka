@@ -120,6 +120,22 @@ test('the list and the profile sheet show the Telegram photo when there is one',
   expect(sheet.querySelector('.avatar-large img')).toHaveAttribute('src', 'https://t.me/i/userpic/arman.jpg');
 });
 
+test('a custom avatar stored as a data:image picture is shown like a Telegram photo', async () => {
+  const custom = 'data:image/jpeg;base64,AA==';
+  (api.get as Mock).mockImplementation((path: string) => Promise.resolve(path === '/api/players/12'
+    ? { ...players[0], photoUrl: custom, telegramUsername: null, role: 'player', statistics: { meetings: 0, games: 0, goals: 0, assists: 0, assistsTracked: false, wins: 0, draws: 0, losses: 0, winPercentage: null, bestGoalsInMeeting: 0, hatTricks: 0, awards: { mvp: 0, forward: 0, midfielder: 0, defender: 0, goalkeeper: 0 }, mvps: 0, positionAwards: 0 }, gameHistory: [], pinnedAchievement: null, history: [] }
+    : { groups: [{ community: { id: 1, title: 'FC Altynka' }, role, players: [{ ...players[0], photoUrl: custom }, { ...players[1], photoUrl: 'data:text/html;base64,AA==' }] }] }));
+  role = 'player';
+  const { container } = renderWithApp(<Players selectedUserId={12} />, { me: player });
+  await screen.findByText('Орг');
+  const images = container.querySelectorAll('.player-directory img');
+  expect(images).toHaveLength(1);
+  expect(images[0]).toHaveAttribute('src', custom);
+  const sheet = await screen.findByRole('dialog', { name: 'Профиль игрока' });
+  await screen.findByRole('heading', { name: 'Арман', level: 2 });
+  expect(sheet.querySelector('.avatar-large img')).toHaveAttribute('src', custom);
+});
+
 test('role and injury switch at the tap and switch back when the server refuses', async () => {
   let reject!: (error: Error) => void;
   (api.send as Mock).mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
