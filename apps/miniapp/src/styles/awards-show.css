@@ -25,14 +25,15 @@
 
 .award-stage-label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: color-mix(in srgb, var(--award-ink) 16%, transparent);
   color: var(--award-ink); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.award-stage-label svg, .award-stage-name svg, .award-stage-icon svg { fill: currentColor; stroke-width: 1.4; }
+.award-stage-label svg, .award-stage-name svg { fill: currentColor; stroke-width: 1.4; }
 .award-stage-label svg { width: 15px; height: 15px; }
 .award-stage-body { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .award-stage-body > * { margin: 0; }
-.award-stage-mark { display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 10px; border-radius: 50%; color: var(--award-ink); font-size: 76px; font-weight: 600; line-height: 1;
-  background: color-mix(in srgb, var(--award-ink) 12%, transparent); box-shadow: 0 0 0 3px var(--award-ink), 0 0 0 9px color-mix(in srgb, var(--award-ink) 18%, transparent); }
-.award-stage-icon { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%; background: #ffffff1f; color: var(--award-ink); box-shadow: var(--rim); }
-.award-stage-icon svg { width: 44px; height: 44px; }
+.award-stage-figure { width: min(62%, 230px); height: auto; max-height: 34vh; margin-bottom: 8px; color: var(--award-ink); filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--award-ink) 30%, transparent)); }
+.award-stage[data-award=intro] .award-stage-figure { color: #fff; filter: drop-shadow(0 10px 22px #0006); }
+/* После касания поза номинации остаётся бледным следом в углу за лицом победителя. */
+.award-stage-ghost { position: absolute; right: -12px; bottom: 14px; width: 58%; max-height: 46%; color: var(--award-ink); opacity: .1; pointer-events: none; }
+.award-stage > :not(.award-stage-ghost) { position: relative; }
 .award-stage-faces { display: flex; justify-content: center; margin-bottom: 8px; }
 .award-stage-faces .avatar-large { width: 112px; height: 112px; font-size: 34px; box-shadow: 0 0 0 3px var(--award-ink), 0 0 0 9px color-mix(in srgb, var(--award-ink) 22%, transparent); }
 .award-stage-faces .avatar-large + .avatar-large { margin-left: -26px; }
@@ -72,14 +73,16 @@
 .award-stage.revealed .award-stage-body > :nth-child(3) { animation-delay: 110ms; }
 .award-stage.revealed .award-stage-body > :nth-child(n+4) { animation-delay: 160ms; }
 .award-stage.revealed .award-stage-faces { animation-name: award-face; animation-duration: 420ms; }
-.award-stage.teaser .award-stage-body > * { animation: award-fade 220ms var(--ease-out) both; }
+.award-stage.teaser .award-stage-figure, .award-stage[data-award=intro] .award-stage-figure { animation: award-figure 420ms var(--ease-out) both; }
+@keyframes award-figure { from { opacity: 0; transform: translateX(-18px) rotate(-6deg); } }
+.award-stage.teaser .award-stage-body > :not(.award-stage-figure) { animation: award-fade 220ms var(--ease-out) both; }
 @keyframes award-rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes award-face { from { opacity: 0; transform: scale(.86); } }
 @keyframes award-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .award-stage .award-stage-body > * { animation: none !important; } .award-show-progress li { transition: none; } }
 @media (max-height: 640px) {
   .award-stage { min-height: 360px; }
-  .award-stage-mark { width: 104px; height: 104px; font-size: 60px; }
+  .award-stage-figure { max-height: 26vh; }
   .award-stage-faces .avatar-large { width: 92px; height: 92px; }
 }
 @media (max-width: 359px) { .award-stage-name { font-size: 28px; } .award-stage { padding-inline: 14px; } }
