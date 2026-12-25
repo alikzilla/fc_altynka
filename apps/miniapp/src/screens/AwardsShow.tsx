@@ -1,9 +1,9 @@
 import { AWARD_LABEL, AWARD_SHORT_LABEL, CEREMONY_TITLES, plural, pointsWord, type AwardKey, type AwardPersonDto, type MatchAwardsDto, type MatchReviewDto, type ReviewPlayerStats } from '@altynka/core';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'wouter';
-import { AwardSilhouette } from '../components/AwardSilhouette';
+import { LegendFigure } from '../components/LegendFigure';
 import { Avatar, Icon } from '../components/Icon';
-import type { RewindPose } from '../components/rewindPoses';
+import type { LegendPoseKey } from '../components/legendPoses';
 import { ErrorNote, Screen } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { haptic } from '../lib/tg';
@@ -17,7 +17,7 @@ const n = (value: number, one: string, few: string, many: string) => `${value}${
  * Ступень объявления: категория до касания (`teaser`) и победитель после. У вступления и финала тизера нет.
  * `award` задаёт цвет награды, как у карточек церемонии в ленте: MVP и тройка — золото, позиции — свои цвета.
  */
-export interface ShowStep { key: string; label: string; award: AwardKey | 'intro' | 'finale'; pose: RewindPose; teaser?: { title: string; line: string }; body: ReactNode }
+export interface ShowStep { key: string; label: string; award: AwardKey | 'intro' | 'finale'; pose: LegendPoseKey; teaser?: { title: string; line: string }; body: ReactNode }
 
 type Person = AwardPersonDto;
 type Stats = Map<number, ReviewPlayerStats>;
@@ -50,15 +50,18 @@ const votes = (count: number) => n(count, 'голос', 'голоса', 'гол�
 const placeName = (place: number) => `${place}-е место`;
 
 /** Позиции объявляются от вратаря к нападающему, потом тройка MVP с конца, MVP — последним. */
-/** У каждой номинации своя узнаваемая поза: вратарь в прыжке за мячом, защитник в отборе, полузащитник с мячом в ведении, нападающий в ударе. */
+/**
+ * У каждой номинации фирменная поза легенды на этой позиции, пиктограммой без лица и имени: вратарь — «скорпион»
+ * Игиты, защитник — подкат в духе Мальдини, полузащитник — «дэб» Погба, нападающий — медитация Холанда.
+ */
 const POSITIONS = [
-  { key: 'goalkeeper', pose: 'leap', line: 'Кто лучше всех сыграл в воротах?' },
-  { key: 'defender', pose: 'duel', line: 'Кто лучше всех сыграл в обороне?' },
-  { key: 'midfielder', pose: 'dribble', line: 'Кто лучше всех вёл игру в центре?' },
-  { key: 'forward', pose: 'strike', line: 'Кто опаснее всех играл в атаке?' },
+  { key: 'goalkeeper', pose: 'scorpion', line: 'Кто лучше всех сыграл в воротах?' },
+  { key: 'defender', pose: 'slide', line: 'Кто лучше всех сыграл в обороне?' },
+  { key: 'midfielder', pose: 'dab', line: 'Кто лучше всех вёл игру в центре?' },
+  { key: 'forward', pose: 'zen', line: 'Кто опаснее всех играл в атаке?' },
 ] as const;
-/** Тройка MVP: третье место — набивает мяч, второе — в беге, MVP — удар через себя. */
-const PLACE_POSE: Record<number, RewindPose> = { 2: 'run', 3: 'juggle' };
+/** Тройка MVP: третье место — руки скрещены, как у Мбаппе, второе — пальцы в небо, как у Месси, MVP — «сиу» Роналду. */
+const PLACE_POSE: Record<number, LegendPoseKey> = { 2: 'sky', 3: 'crossed' };
 
 /**
  * Ступени объявления лучших матча: вратарь, защитник, полузащитник, нападающий, третий и второй в тройке MVP, MVP.
@@ -66,8 +69,8 @@ const PLACE_POSE: Record<number, RewindPose> = { 2: 'run', 3: 'juggle' };
  */
 export function awardsShowSteps(awards: MatchAwardsDto, participants: MatchReviewDto['participants'], date: string | null): ShowStep[] {
   const stats: Stats = new Map(participants.flatMap(p => p.stats ? [[p.userId, p.stats] as const] : []));
-  const steps: ShowStep[] = [{ key: 'intro', label: 'Церемония', award: 'intro', pose: 'passes', body: <>
-    <AwardSilhouette pose="passes" className="award-stage-figure" />
+  const steps: ShowStep[] = [{ key: 'intro', label: 'Церемония', award: 'intro', pose: 'trophy', body: <>
+    <LegendFigure pose="trophy" className="award-stage-figure" />
     <h2 className="award-stage-name">Лучшие игроки матча</h2>
     {date && <p className="award-stage-title">{date}</p>}
     <p className="award-stage-text">Объявляем по порядку: от вратаря до MVP. Касание открывает имя, следующее касание ведёт дальше.</p>
@@ -84,11 +87,11 @@ export function awardsShowSteps(awards: MatchAwardsDto, participants: MatchRevie
     const places = [...new Set((mvp.contenders ?? []).map(c => c.place))].sort((a, b) => b - a);
     for (const place of places) {
       const people = mvp.contenders!.filter(c => c.place === place);
-      steps.push({ key: `place-${place}`, label: `Тройка MVP · ${placeName(place)}`, award: 'mvp', pose: PLACE_POSE[place] ?? 'juggle',
+      steps.push({ key: `place-${place}`, label: `Тройка MVP · ${placeName(place)}`, award: 'mvp', pose: PLACE_POSE[place] ?? 'crossed',
         teaser: { title: placeName(place), line: place === 2 ? 'Совсем рядом с MVP. Второе место в голосовании.' : 'Открываем тройку лучших игроков матча.' },
         body: <Winners people={people} stats={stats} title={`${placeName(place)} в голосовании за MVP`} chip={pointsWord(people[0].points)} /> });
     }
-    steps.push({ key: 'mvp', label: 'MVP матча', award: 'mvp', pose: 'bicycle',
+    steps.push({ key: 'mvp', label: 'MVP матча', award: 'mvp', pose: 'siu',
       teaser: { title: 'MVP матча', line: 'Главный игрок вечера по голосам партнёров.' },
       body: <Winners people={mvp.winners} stats={stats} crown chip={`${mvp.points !== undefined ? `${pointsWord(mvp.points)} · ` : ''}${votes(mvp.votes)}`}
         title={mvp.winners.length > 1 ? 'MVP на двоих: голоса разделились поровну' : titleFor('mvp', mvp.winners[0].userId)} /> });
@@ -97,7 +100,7 @@ export function awardsShowSteps(awards: MatchAwardsDto, participants: MatchRevie
     ...(mvp?.winners.length ? [{ key: 'mvp' as AwardKey, label: 'MVP матча', people: mvp.winners }] : []),
     ...[...POSITIONS].reverse().flatMap(pos => awards[pos.key]?.winners.length ? [{ key: pos.key as AwardKey, label: AWARD_LABEL[pos.key], people: awards[pos.key]!.winners }] : []),
   ];
-  steps.push({ key: 'finale', label: 'Итог', award: 'finale', pose: 'together', body: <>
+  steps.push({ key: 'finale', label: 'Итог', award: 'finale', pose: 'trophy', body: <>
     <h2 className="award-stage-name">Лучшие матча</h2>
     <ul className="award-stage-list">{rows.map(row => <li key={row.key} data-award={row.key}>
       <Avatar name={row.people[0].name} photoUrl={row.people[0].photoUrl} />
@@ -159,11 +162,11 @@ export function AwardsStories({ steps, back: exit }: { steps: ShowStep[]; back: 
         const box = e.currentTarget.getBoundingClientRect();
         if (start.x - box.left < box.width / 3) back(); else forward();
       }}>
-      {!hidden && step.teaser && <AwardSilhouette pose={step.pose} className="award-stage-ghost" />}
+      {!hidden && step.teaser && <LegendFigure pose={step.pose} className="award-stage-ghost" />}
       <span className="award-stage-label">{step.award === 'mvp' && <Icon name="crown" />}{step.label}</span>
       <div className="award-stage-body">
         {hidden ? <>
-          <AwardSilhouette pose={step.pose} className="award-stage-figure" />
+          <LegendFigure pose={step.pose} className="award-stage-figure" />
           <h2 className="award-stage-name">{step.teaser!.title}</h2>
           <p className="award-stage-text">{step.teaser!.line}</p>
         </> : step.body}
