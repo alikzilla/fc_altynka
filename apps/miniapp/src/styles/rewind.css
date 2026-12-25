@@ -242,3 +242,20 @@
 @media (max-height: 640px) { .rewind-song { margin-bottom: 10px; } }
 .rewind-credit { margin-top: 4px; font-size: 11px; line-height: 1.35; opacity: .7; }
 .rewind-slide:focus { outline: none; } .rewind-slide:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 12px; }
+
+/* Объявление лучших матча: те же сторис, но листает тот, кто объявляет. До касания — категория и «?» на чёрном,
+   после — цвет награды, лица и имя. */
+.awards-show-mark { margin: 0; color: var(--pop); }
+.awards-show-faces { display: flex; align-items: center; }
+.awards-show-faces .avatar-large + .avatar-large { margin-left: -22px; }
+.awards-show-faces .avatar-large { box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--pop); }
+.awards-show-reveal .awards-show-faces { animation-name: rewind-pop; animation-duration: 760ms; }
+.awards-show-name svg { width: .7em; height: .7em; margin-right: .12em; vertical-align: -.04em; fill: currentColor; }
+.awards-show-stats { font-weight: 700; }
+/* «Лучший полузащитник» целиком влезает в строку и на 320px, и на 440px. */
+.awards-show-teaser .rewind-title.rewind-title-big { font-size: min(11vw, 48px); }
+.rewind-nav .btn.primary.awards-show-open { flex: 1; max-width: 220px; border: 0; background: var(--ink); color: var(--bg); font-weight: 800; }
+.rewind-people li .rewind-person small { opacity: .75; }
+/* Кнопка на экране итогов опроса: та же чёрная карточка, что и вход в итоги года. */
+.awards-show-banner { margin-bottom: 12px; }
+.awards-show-banner .rewind-banner-kicker { background: #ffd23f; }
