@@ -53,6 +53,7 @@
 .award-stage[data-award=intro] .award-stage-text { color: #f1dcea; }
 .award-stage-stats { font-size: 14px; color: var(--hint); font-variant-numeric: tabular-nums; }
 .award-stage[data-award=mvp] .award-stage-stats { color: #eadfc4; }
+.award-stage[data-award=mvp] .award-stage-text { color: #eadfc4; }
 .award-stage-chip { margin-top: 4px; padding: 6px 14px; border-radius: 99px; background: color-mix(in srgb, var(--award-ink) 16%, transparent); font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; }
 
 .award-stage-list { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 6px 0 0; padding: 0; list-style: none; text-align: left; }
