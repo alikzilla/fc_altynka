@@ -23,3 +23,7 @@
 - CI на `3b1ae2d`: «Типы и тесты» и Playwright зелёные. «Workers Builds» на ветке PR красный, как и на ветках PR 79–82; на `main` релиз прошёл.
 - Прод после выкладки: `/api/health` 200, `/api/me` без initData 401, `/privacy` 200 с редакцией от 25 декабря 2026.
 - В проде у этого игрока `custom_photo_url` совпадает с `photo_url`.
+
+## После выкладки
+
+- Аватарка в мини-аппе не показалась: `Avatar` брал картинку только по ссылке `https://`, а своя аватарка хранится как `data:image/jpeg;base64,…`. Исправлено в PR 84: `Avatar` принимает и `data:image/(jpeg|png|webp);base64,` (CSP `img-src` уже разрешает `data:`), тест в `apps/miniapp/test/Players.test.tsx`.
