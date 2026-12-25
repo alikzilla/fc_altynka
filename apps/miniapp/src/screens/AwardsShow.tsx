@@ -56,8 +56,8 @@ const POSITIONS = [
   { key: 'midfielder', pose: 'zidane', line: 'Кто лучше всех вёл игру в центре?' },
   { key: 'forward', pose: 'mbappe', line: 'Кто опаснее всех играл в атаке?' },
 ] as const;
-/** Тройка MVP: третье место — Роналдиньо, второе — пальцы в небо Месси, MVP — «сиу» Роналду. */
-const PLACE_POSE: Record<number, AwardFigureKey> = { 2: 'messi', 3: 'ronaldinho' };
+/** Тройка MVP: третье место — Роналдиньо, второе — «сиу» Роналду, MVP — Месси с пальцами в небо: намёк, кто лучший. */
+const PLACE_POSE: Record<number, AwardFigureKey> = { 2: 'ronaldo', 3: 'ronaldinho' };
 
 /**
  * Ступени объявления лучших матча: вратарь, защитник, полузащитник, нападающий, третий и второй в тройке MVP, MVP.
@@ -87,7 +87,7 @@ export function awardsShowSteps(awards: MatchAwardsDto, participants: MatchRevie
         teaser: { title: placeName(place), line: place === 2 ? 'Совсем рядом с MVP. Второе место в голосовании.' : 'Открываем тройку лучших игроков матча.' },
         body: <Winners people={people} stats={stats} title={`${placeName(place)} в голосовании за MVP`} chip={pointsWord(people[0].points)} /> });
     }
-    steps.push({ key: 'mvp', label: 'MVP матча', award: 'mvp', pose: 'ronaldo',
+    steps.push({ key: 'mvp', label: 'MVP матча', award: 'mvp', pose: 'messi',
       teaser: { title: 'MVP матча', line: 'Главный игрок вечера по голосам партнёров.' },
       body: <Winners people={mvp.winners} stats={stats} crown chip={`${mvp.points !== undefined ? `${pointsWord(mvp.points)} · ` : ''}${votes(mvp.votes)}`}
         title={mvp.winners.length > 1 ? 'MVP на двоих: голоса разделились поровну' : titleFor('mvp', mvp.winners[0].userId)} /> });
