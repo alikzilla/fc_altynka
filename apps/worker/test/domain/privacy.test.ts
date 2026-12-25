@@ -18,7 +18,7 @@ beforeEach(async () => { communityId = (await seedCommunity()).id; sync = new Fa
 
 async function player(name: string, tgId: number) {
   const u = await seedUser(name, { communityId, tgId });
-  await setMemberProfile(u.id, { lastName: 'Сатпаев', username: `${name.toLowerCase()}_tg`, kaspiPhone: '+77071234567', photoUrl: 'https://t.me/i/p.jpg', playingPosition: 'forward', dominantFoot: 'left', notificationsEnabled: true, pmAvailable: true, profileCompletedAt: 1 });
+  await setMemberProfile(u.id, { lastName: 'Сатпаев', username: `${name.toLowerCase()}_tg`, kaspiPhone: '+77071234567', photoUrl: 'https://t.me/i/p.jpg', customPhotoUrl: 'data:image/jpeg;base64,AA==', playingPosition: 'forward', dominantFoot: 'left', notificationsEnabled: true, pmAvailable: true, profileCompletedAt: 1 });
   return u;
 }
 
@@ -30,7 +30,7 @@ test('the profile is wiped and detached from Telegram; the next sign-in starts f
   expect(await deleteMyData(deps(), u.id)).toEqual({ kind: 'deleted' });
   const row = await userRow(u.id);
   expect(row).toMatchObject({
-    tgId: -u.id, firstName: DELETED_NAME, displayName: DELETED_NAME, lastName: null, username: null, kaspiPhone: null, photoUrl: null,
+    tgId: -u.id, firstName: DELETED_NAME, displayName: DELETED_NAME, lastName: null, username: null, kaspiPhone: null, photoUrl: null, customPhotoUrl: null,
     playingPosition: null, dominantFoot: null, notificationsEnabled: false, pmAvailable: false, profileCompletedAt: null, deletedAt: NOW,
   });
   expect(await db().select().from(skillAssessments)).toEqual([]);
