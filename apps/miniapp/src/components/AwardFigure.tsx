@@ -3,13 +3,13 @@
  * (`public/art/awards`, источники, авторы и лицензии — в LICENSE.md там же). SVG служит маской, цвет — цвет награды.
  */
 export const AWARD_FIGURES = {
-  courtois: { w: 200, h: 138.8, who: 'Тибо Куртуа в прыжке' },
-  twigt: { w: 200, h: 169.2, who: 'Подкат' },
-  iniesta: { w: 200, h: 127.8, who: 'Андрес Иньеста с футболкой в руке', cut: true },
-  mbappe: { w: 200, h: 135.8, who: 'Килиан Мбаппе празднует гол', cut: true },
-  neymar: { w: 97.5, h: 200, who: 'Неймар празднует гол' },
-  messi: { w: 98.2, h: 200, who: 'Лионель Месси, пальцы в небо' },
-  ronaldo: { w: 137.8, h: 200, who: 'Криштиану Роналду после «сиу»' },
+  courtois: { w: 200, h: 139.8, who: 'Тибо Куртуа в прыжке' },
+  twigt: { w: 200, h: 168.5, who: 'Подкат' },
+  iniesta: { w: 200, h: 128.2, who: 'Андрес Иньеста с футболкой в руке', cut: true },
+  mbappe: { w: 200, h: 113.5, who: 'Килиан Мбаппе празднует гол', cut: true },
+  neymar: { w: 97, h: 200, who: 'Неймар празднует гол' },
+  messi: { w: 97.9, h: 200, who: 'Лионель Месси, пальцы в небо' },
+  ronaldo: { w: 138, h: 200, who: 'Криштиану Роналду после «сиу»' },
 } as const;
 export type AwardFigureKey = keyof typeof AWARD_FIGURES;
 
