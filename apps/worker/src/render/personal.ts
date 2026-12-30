@@ -247,3 +247,41 @@ export function personalAwards(env: LinkEnv, view: EventView, v: {
 function teamTitle(view: EventView): string[] {
   return view.communityTitle ? [escapeHtml(view.communityTitle), ''] : [];
 }
+
+/** Организатору: слот матча кончился, а встречу в приложении не начали или не завершили. */
+export function personalFinishReminder(env: LinkEnv, view: EventView, started: boolean): Rendered {
+  return {
+    html: [...teamTitle(view), `<b>Матч закончился? · ${formatDateRu(view.date)}</b>`,
+      started
+        ? 'Встреча в приложении всё ещё идёт. Заверши её, чтобы открылся опрос и обновился рейтинг.'
+        : 'Встречу в приложении так и не начали. Если матч был, выставь взнос за поле. Если не был, отмени матч.',
+      '', started ? 'Через сутки после матча бот завершит встречу сам.' : 'Через сутки после матча бот уберёт его в прошедшие.'].join('\n'),
+    keyboard: { inline_keyboard: [[started
+      ? { text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) }
+      : { text: 'Открыть оплату', url: miniAppLink(env, `b${view.id}`) }]] },
+  };
+}
+
+/** Организатору: игрок вышел из основы меньше чем за сутки до матча. */
+export function personalLateLeave(env: LinkEnv, view: EventView, name: string, startsAt: number, now: number, teamsPublished: boolean): Rendered {
+  const hours = Math.max(0, Math.floor((startsAt - now) / 3600_000));
+  const left = hours === 0 ? 'Меньше часа до матча.' : `До матча ${hours} ${plural(hours, 'час', 'часа', 'часов')}.`;
+  return {
+    html: [...teamTitle(view), `<b>${escapeHtml(name)} вышел из основы · ${formatDateRu(view.date)}</b>`,
+      left, `В основе ${view.main.length} из ${view.limit}${view.reserve.length ? `, в резерве ${view.reserve.length}` : ', резерва нет'}.`,
+      ...(teamsPublished ? ['', 'Составы уже опубликованы. Проверь их и опубликуй заново.'] : [])].join('\n'),
+    keyboard: { inline_keyboard: [[teamsPublished
+      ? { text: 'Открыть составы', url: miniAppLink(env, `t${view.id}`) }
+      : { text: 'Открыть матч', url: miniAppLink(env, `e${view.id}`) }]] },
+  };
+}
+
+/** Получателю: игрок сам отметил перевод. */
+export function personalPaymentMarked(env: LinkEnv, view: EventView, payer: string, amount: number, confirmInHours: number): Rendered {
+  return {
+    html: [...teamTitle(view), `<b>${escapeHtml(payer)} отметил перевод · ${formatDateRu(view.date)}</b>`,
+      `${formatTenge(amount)} на твой Kaspi. Сверь с выпиской: если денег нет, нажми «Не пришло» в оплате матча.`,
+      '', `Без проверки отметка подтвердится сама через ${confirmInHours} ${plural(confirmInHours, 'час', 'часа', 'часов')}.`].join('\n'),
+    keyboard: { inline_keyboard: [[{ text: 'Открыть оплату', url: miniAppLink(env, `b${view.id}`) }]] },
+  };
+}

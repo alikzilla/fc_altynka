@@ -15,11 +15,12 @@ function MemberEditor({ member, communityId, onSaved }: { member: MemberDto; com
   const [name, setName] = useState(member.displayName);
   const [busy, setBusy] = useState(false);
   // Role and injury switch at the tap and wait here for the refreshed member; a name waits for the server (it may be taken).
-  const [shown, setShown] = useState<{ role?: 'organizer' | 'player'; injured?: boolean }>({});
+  const [shown, setShown] = useState<{ role?: 'organizer' | 'player'; injured?: boolean; level?: number | null }>({});
   useEffect(() => setShown({}), [member]);
   const role = shown.role ?? member.role, injured = shown.injured ?? member.injured;
+  const level = shown.level !== undefined ? shown.level : member.levelSet ? member.level : null;
   const toast = useToast();
-  async function patch(body: { displayName?: string; role?: 'organizer' | 'player'; injured?: boolean }) {
+  async function patch(body: { displayName?: string; role?: 'organizer' | 'player'; injured?: boolean; level?: number | null }) {
     if (busy) return;
     const instant = body.displayName === undefined;
     if (instant) { setShown(current => ({ ...current, ...body })); haptic('light'); }
@@ -34,6 +35,13 @@ function MemberEditor({ member, communityId, onSaved }: { member: MemberDto; com
   return <div className="editor form" aria-busy={busy}>
     {role !== 'admin' && <button className="btn wide" disabled={busy} onClick={() => patch({ role: role === 'organizer' ? 'player' : 'organizer' })}>{role === 'organizer' ? 'Сделать игроком' : 'Сделать организатором'}</button>}
     <button className="btn wide" disabled={busy} aria-pressed={injured} onClick={() => patch({ injured: !injured })}>{injured ? 'Снять травму' : 'Отметить травму'}</button>
+    <label>Стартовый уровень
+      <select value={level ?? ''} disabled={busy} onChange={e => patch({ level: e.target.value ? Number(e.target.value) : null })}>
+        <option value="">По анкете игрока</option>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+      </select>
+      <small className="muted">Важнее самооценки игрока. Дальше рейтинг уточняют оценки после матчей.</small>
+    </label>
     <label>Имя в списках<input maxLength={24} value={name} disabled={busy} onChange={e => setName(e.target.value)} /></label>
     <button className="btn wide" disabled={busy || !name.trim() || name.trim() === member.displayName} onClick={() => patch({ displayName: name.trim() })}>Имя</button>
   </div>;

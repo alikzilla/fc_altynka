@@ -49,7 +49,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
 
   // Будущие записи — обычным выходом: резерв продвигается, сообщения группы обновляются. Закрытые матчи остаются.
   const active = await d.db.selectDistinct({ eventId: signups.eventId }).from(signups).where(and(eq(signups.userId, userId), isNull(signups.leftAt)));
-  for (const { eventId } of active) await leaveEvent(d, eventId, userId);
+  for (const { eventId } of active) await leaveEvent(d, eventId, userId, { afterKickoff: true });
   // Кого человек записал, остаётся записанным, но без отметки «записал: …».
   await d.db.update(signups).set({ addedBy: null }).where(eq(signups.addedBy, userId));
   // Ждущие приглашения снимаются как выход; принявшие гости остаются, пригласивший у них — «Удалённый игрок».
@@ -86,7 +86,7 @@ export async function deleteMyData(d: Deps, userId: number): Promise<DeleteResul
     d.db.delete(feedReactions).where(eq(feedReactions.userId, userId)),
     ...own.length ? [d.db.delete(feedReactions).where(or(...ownKey(feedReactions))), d.db.delete(feedHidden).where(or(...ownKey(feedHidden)))] : [],
     d.db.delete(feedPosts).where(eq(feedPosts.userId, userId)),
-    d.db.update(memberships).set({ active: false, injured: false, reigningMvp: false }).where(eq(memberships.userId, userId)),
+    d.db.update(memberships).set({ active: false, injured: false, reigningMvp: false, level: 5, levelSetAt: null }).where(eq(memberships.userId, userId)),
     d.db.update(matchParticipants).set({ name: DELETED_NAME }).where(eq(matchParticipants.userId, userId)),
     ...reviews.map(r => d.db.update(matchReviews).set({ rosterJson: rewriteJson(r.roster, userId, scrub) }).where(eq(matchReviews.eventId, r.eventId))),
     ...games.map(g => d.db.update(events).set({ gameStateJson: rewriteJson(g.state!, userId, scrub) }).where(eq(events.id, g.id))),

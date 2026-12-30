@@ -33,5 +33,6 @@ test('p: callback marks paid once', async () => {
   await t.bot.handleUpdate(tap(501, `p:${r.billId}`));
   await t.bot.handleUpdate(tap(501, `p:${r.billId}`));
   await t.bot.handleUpdate(tap(777, `p:${r.billId}`));
-  expect(t.answers()).toEqual(['Ты отметил оплату', 'Счёт закрыт', 'Счёт закрыт']);
+  // Отметка ждёт проверки получателя, поэтому счёт ещё открыт.
+  expect(t.answers()).toEqual(['Ты отметил оплату', 'Оплата уже отмечена', 'Этот счёт тебе недоступен']);
 });

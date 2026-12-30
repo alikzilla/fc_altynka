@@ -1,4 +1,4 @@
-import type { EventDetailDto } from '@altynka/core';
+import { kickoffPassed, type EventDetailDto } from '@altynka/core';
 import { useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError } from '../lib/api';
@@ -23,7 +23,9 @@ export function MatchParticipation({ ev, reload, suppressAction = false }: { ev:
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ join: boolean; text: string } | null>(null);
   const schedule = canManageEvent(ev) && ev.status === 'collecting';
-  const open = isOpen(ev.status);
+  // Не начатый в приложении матч после времени начала закрыт для записи и выхода (сервер отвечает так же).
+  const lateKickoff = kickoffPassed(ev, Date.now());
+  const open = isOpen(ev.status) && !lateKickoff;
   const reserveIndex = ev.reserve.findIndex(s => s.userId === me.userId);
   // Who takes the freed spot: the first person waiting in reserve.
   const successor = ev.my === 'main' ? ev.reserve[0]?.name ?? null : null;
@@ -61,10 +63,10 @@ export function MatchParticipation({ ev, reload, suppressAction = false }: { ev:
 
   if (!open) {
     // After signup closes the row says what the match is doing now, so the card above the tabs needs no extra status line.
-    const phase = STATUS_LABEL[ev.status];
+    const phase = lateKickoff ? 'Запись закрыта: время матча наступило' : STATUS_LABEL[ev.status];
     const cancelled = ev.status === 'cancelled';
     const played = !!ev.my && !cancelled;
-    return <div className="match-personal"><span className="match-personal-status">{(played || cancelled) && <Icon name={cancelled ? 'close' : 'check'} />}{played ? ev.status === 'playing' ? 'Ты играешь' : 'Ты играл' : phase}</span>{played && <span className="match-personal-detail">{phase}</span>}</div>;
+    return <div className="match-personal"><span className="match-personal-status">{(played || cancelled) && <Icon name={cancelled ? 'close' : 'check'} />}{played ? ev.status === 'playing' || lateKickoff ? 'Ты играешь' : 'Ты играл' : phase}</span>{played && <span className="match-personal-detail">{phase}</span>}</div>;
   }
   const joinLabel = busy ? 'Записываем…' : ev.mainCount >= ev.limit ? 'Встать в резерв' : 'Иду';
   return <>

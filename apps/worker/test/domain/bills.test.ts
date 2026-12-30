@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { bills, events, users, type UserRow } from '../../src/db/schema';
-import { billDto, closeBill, markPaid, remindDebtors, setLinePaid, upsertBill } from '../../src/domain/bills';
+import { billDto, closeBill, closeConfirmedBills, markPaid, PAYMENT_AUTO_CONFIRM_MS, remindDebtors, setLinePaid, upsertBill } from '../../src/domain/bills';
 import { addGuest, createEvent, joinEvent, loadQueue, scheduleEvent, type Deps } from '../../src/domain/events';
 import { FakeSync } from '../fakes/fakeSync';
 import { setMemberProfile, localUser, db, seedCommunity, seedUser } from '../helpers';
@@ -94,9 +94,15 @@ test('raising the amount turns paid lines into underpaid with due', async () => 
   expect(b.lines.find(l => l.userId === us[0].id)).toMatchObject({ state: 'paid' });
 });
 
-test('last payment closes bill and event', async () => {
+test('last payment closes bill and event once the receiver has confirmed self-marked transfers', async () => {
   const billId = ((await make()) as { billId: number }).billId;
   for (const u of us.slice(1)) await markPaid(d, billId, u.id, u.id);
+  // Отметки «я перевёл» ждут проверки получателя: счёт ещё открыт, получатель узнаёт о каждой лично.
+  const dto = await billDto(d.db, billId, d.now);
+  expect(dto.status).toBe('open');
+  expect(dto.lines.filter(l => l.awaitingConfirmation)).toHaveLength(8);
+  expect(d.sync.calls.flatMap(c => c.req.notices ?? []).filter(n => n.kind === 'payment_marked')).toHaveLength(8);
+  for (const l of dto.lines.filter(l => l.awaitingConfirmation)) await setLinePaid(d, l.id, true, { userId: us[0].id, role: 'player' });
   expect((await billDto(d.db, billId)).status).toBe('closed');
   expect((await d.db.select().from(events).where(eq(events.id, ev)))[0].status).toBe('closed');
   expect(await markPaid(d, billId, us[1].id, us[1].id)).toBe('closed');
@@ -119,4 +125,22 @@ test('remind emits a reminder notice, nobody when all paid; close closes', async
   expect((await billDto(d.db, billId)).status).toBe('closed');
   for (const u of us.slice(1)) await setLinePaid(d, (await billDto(d.db, billId)).lines.find(l => l.userId === u.id)!.id, true, { userId: orgId, role: 'admin' });
   expect(await remindDebtors(d, billId)).toBe('nobody');
+});
+
+test('self-marked transfers nobody checked confirm themselves after 48 hours', async () => {
+  const billId = ((await make()) as { billId: number }).billId;
+  for (const u of us.slice(1)) await markPaid(d, billId, u.id, u.id);
+  d.now += PAYMENT_AUTO_CONFIRM_MS - 1;
+  expect(await closeConfirmedBills(d)).toBe(0);
+  d.now += 1;
+  expect(await closeConfirmedBills(d)).toBe(1);
+  expect((await billDto(d.db, billId)).status).toBe('closed');
+});
+
+test('a mark set by the receiver or an organizer needs no confirmation', async () => {
+  const billId = ((await make()) as { billId: number }).billId;
+  const lines = (await billDto(d.db, billId)).lines.filter(l => l.userId !== us[0].id);
+  for (const l of lines) await setLinePaid(d, l.id, true, { userId: orgId, role: 'organizer' });
+  expect((await billDto(d.db, billId)).status).toBe('closed');
+  expect(d.sync.calls.flatMap(c => c.req.notices ?? []).some(n => n.kind === 'payment_marked')).toBe(false);
 });

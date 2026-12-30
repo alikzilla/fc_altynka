@@ -110,3 +110,14 @@ test('ratings for a large group stay under the D1 bound-parameter limit', async 
   expect(ratings.get(people[0].id)!.rating).toMatchObject({ initial: 8, matchesCount: 0 });
   expect(ratings.get(people[119].id)!.rating.matchesCount).toBe(1);
 });
+
+test('a level set by the group admin outranks the self-assessment; without it the questionnaire still counts', async () => {
+  const a = await group(-1, 'A');
+  const u = await seedUser('Хвастун', { communityId: a.id });
+  await db().insert(skillAssessments).values({ userId: u.id, teamwork: 10, dribbling: 10, technique: 10, shooting: 10, stamina: 10, physical: 10, passing: 10, defending: 10, createdAt: 1 });
+  expect((await playerRatings(db(), [u.id], NOW)).get(u.id)!.rating.initial).toBe(10);
+  await db().update(memberships).set({ level: 6, levelSetAt: 1 }).where(eq(memberships.userId, u.id));
+  expect((await playerRatings(db(), [u.id], NOW)).get(u.id)!.rating.initial).toBe(6);
+  await db().update(memberships).set({ level: 5, levelSetAt: null }).where(eq(memberships.userId, u.id));
+  expect((await playerRatings(db(), [u.id], NOW)).get(u.id)!.rating.initial).toBe(10);
+});

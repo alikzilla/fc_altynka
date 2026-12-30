@@ -97,7 +97,7 @@ async function membersOf(db: Db, env: Env, communityId: number, userId?: number)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(and(eq(memberships.active, true), eq(memberships.communityId, communityId), userId === undefined ? undefined : eq(memberships.userId, userId)));
   return rows
-    .map(({ m, u }) => ({ userId: u.id, displayName: u.displayName, role: effectiveRole(env, u, m), level: m.level, injured: m.injured }))
+    .map(({ m, u }) => ({ userId: u.id, displayName: u.displayName, role: effectiveRole(env, u, m), level: m.level, levelSet: m.levelSetAt !== null, injured: m.injured }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru'));
 }
 
@@ -109,7 +109,9 @@ membersApi.get('/members', requireRole('organizer'), async c =>
 membersApi.patch(
   '/members/:userId',
   requireRole('admin'),
-  body(z.object({ role: z.enum(['organizer', 'player']).optional(), displayName: name.optional(), injured: z.boolean().optional() }).strict()),
+  body(z.object({ role: z.enum(['organizer', 'player']).optional(), displayName: name.optional(), injured: z.boolean().optional(),
+    // Стартовый уровень игрока в этой группе; null возвращает старт рейтинга к анкете.
+    level: z.number().int().min(1).max(10).nullable().optional() }).strict()),
   async c => {
     const userId = idParam(c.req.param('userId'));
     const communityId = c.get('community').id;
@@ -121,6 +123,9 @@ membersApi.patch(
     if (v.displayName !== undefined && (await nameTaken(db, v.displayName, userId!))) return c.json({ error: 'name_taken' }, 409);
     if (v.role !== undefined || v.injured !== undefined)
       await db.update(memberships).set({ role: v.role, injured: v.injured }).where(and(eq(memberships.communityId, communityId), eq(memberships.userId, userId!)));
+    if (v.level !== undefined)
+      await db.update(memberships).set(v.level === null ? { level: 5, levelSetAt: null } : { level: v.level, levelSetAt: c.get('deps').now })
+        .where(and(eq(memberships.communityId, communityId), eq(memberships.userId, userId!)));
     if (v.displayName !== undefined) await db.update(users).set({ displayName: v.displayName }).where(eq(users.id, userId!));
     return c.json((await membersOf(db, c.env, communityId, userId!))[0]);
   },

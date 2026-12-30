@@ -1,4 +1,4 @@
-import { computeBill, formatDateRu, formatKzPhone, formatTenge, type BillDto, type BillLineDto, type EventDetailDto, type Extra, type SignupDto } from '@altynka/core';
+import { computeBill, matchEndsAt, formatDateRu, formatKzPhone, formatTenge, type BillDto, type BillLineDto, type EventDetailDto, type Extra, type SignupDto } from '@altynka/core';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError } from '../lib/api';
@@ -105,7 +105,7 @@ function BillForm({ ev, reload, initial, onDone }: Props & { initial?: BillDto; 
       else if (err instanceof ApiError && err.code === 'receiver_phone_locked') setPhoneError(PHONE_IN_PROFILE);
       else if (err instanceof ApiError && err.code === 'no_kaspi') setPhoneError(NO_KASPI);
       else if (err instanceof ApiError && err.code === 'receiver_no_phone') setPhoneError('У получателя нет номера Kaspi в профиле. Выбери другого или себя.');
-      else setFormError(err instanceof ApiError && err.code === 'not_scheduled' ? 'Сначала назначь время и длительность матча' : err instanceof ApiError && err.code === 'not_started' ? 'Счёт можно выставить после начала матча' : err instanceof ApiError && err.status === 409 ? 'Состояние матча изменилось. Обнови страницу матча перед выставлением счёта.' : 'Не получилось выставить счёт. Проверь соединение и попробуй ещё раз.');
+      else setFormError(err instanceof ApiError && err.code === 'not_scheduled' ? 'Сначала назначь время и длительность матча' : err instanceof ApiError && err.code === 'not_started' ? 'Счёт можно выставить после начала встречи или после конца матча' : err instanceof ApiError && err.status === 409 ? 'Состояние матча изменилось. Обнови страницу матча перед выставлением счёта.' : 'Не получилось выставить счёт. Проверь соединение и попробуй ещё раз.');
     }
     locked.current = false;
     if (live.current) setBusy(false);
@@ -216,7 +216,7 @@ function MyPayment({ bill, reload, mark }: { bill: BillDto; reload: () => void; 
   const amount = line.state === 'underpaid' ? line.due : line.amount;
   // A closed bill asks nothing more: the card turns graphite and says plainly whether this person's payment was marked.
   return <section className={`card pay ${closed ? 'material-graphite pay-closed' : 'material-coral'}`} aria-label="Твоя оплата">
-    <p className="payment-label">{closed ? (line.state === 'paid' ? '✓ Ты оплатил' : 'Оплата не отмечена') : line.state === 'paid' ? 'Ты отметил оплату' : line.state === 'underpaid' ? 'Доплатить' : 'К оплате'}</p>
+    <p className="payment-label">{closed ? (line.state === 'paid' ? '✓ Ты оплатил' : 'Оплата не отмечена') : line.state === 'paid' ? line.awaitingConfirmation ? 'Ты отметил оплату · получатель проверит перевод' : 'Ты отметил оплату' : line.state === 'underpaid' ? 'Доплатить' : 'К оплате'}</p>
     <KaspiPay amount={amount} receiverName={bill.receiver.name} kaspiPhone={bill.receiver.kaspiPhone} payable={!closed && line.state !== 'paid'} onTransfer={kaspi.onTransfer} />
     {!closed && <PaymentMark billId={bill.id} returnedFromKaspi={kaspi.returned} canUndo onChanged={reload} optimistic={paid => mark(line.id, paid)} marked={line.state === 'paid'} />}
   </section>;
@@ -243,6 +243,13 @@ function Lines({ bill, editable, reload, mark }: { bill: BillDto; editable: bool
     const next = (queue.current.get(line.id) ?? Promise.resolve()).then(send);
     queue.current.set(line.id, next);
   };
+  // Перевод, который плательщик отметил сам, получатель подтверждает после сверки с Kaspi; снятая галочка — «не пришло».
+  const confirm = async (line: BillLineDto) => {
+    haptic('success');
+    try { await api.send('POST', `/api/bill-lines/${line.id}`, { paid: true }); }
+    catch { haptic('error'); toast(`Не получилось подтвердить перевод: ${line.name}. Попробуй ещё раз.`, { tone: 'error' }); }
+    reload();
+  };
   return (
     <ul className="card list">
       {bill.lines.map(l => (
@@ -251,7 +258,10 @@ function Lines({ bill, editable, reload, mark }: { bill: BillDto; editable: bool
             <span className={`payment-state ${l.state}`}><Icon name={l.state === 'paid' ? 'check' : l.state === 'underpaid' ? 'alert' : 'clock'} /><span>{l.name}<span className="sr-only"> — {l.state === 'paid' ? 'оплачено' : l.state === 'underpaid' ? 'нужна доплата' : 'не оплачено'}</span></span></span>
             {l.units > 1 && <span className="muted"> ×{l.units}</span>}
           </span>
-          <span className="muted">{l.state === 'underpaid' ? `доплатить ${formatTenge(l.due)}` : formatTenge(l.amount)}</span>
+          <span className="muted">{l.state === 'underpaid' ? `доплатить ${formatTenge(l.due)}` : formatTenge(l.amount)}{l.awaitingConfirmation && ' · отметил сам'}</span>
+          {editable && l.awaitingConfirmation && (
+            <button type="button" className="btn bill-confirm" onClick={() => confirm(l)}>Пришло</button>
+          )}
           {editable && l.userId !== bill.receiver.userId && (
             <input type="checkbox" aria-label={`${l.name} перевёл`} checked={l.state === 'paid'} onChange={e => toggle(l, e.target.checked)} />
           )}
@@ -261,16 +271,19 @@ function Lines({ bill, editable, reload, mark }: { bill: BillDto; editable: bool
   );
 }
 
+/** Встречу могли не начать в приложении: после конца слота взнос всё равно выставляется. */
+const slotEnded = (ev: EventDetailDto) => { const end = matchEndsAt(ev); return end !== null && Date.now() >= end; };
+
 export function Bill({ ev, reload, actionBlocked }: Props) {
   const me = useMe();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const manage = canManageEvent(ev);
   const { bill, mark } = useOptimisticLines(ev.bill);
-  const canBill = manage && (ev.protocolVersion === 1 ? ev.startedAt != null && ev.status !== 'cancelled' && bill?.status !== 'closed' : ev.status === 'playing' && !!ev.startTime && !!ev.durationHours || !!bill && (ev.status === 'billing' || ev.status === 'scheduled'));
+  const canBill = manage && (ev.protocolVersion === 1 ? (ev.startedAt != null || slotEnded(ev)) && ev.status !== 'cancelled' && bill?.status !== 'closed' : ev.status === 'playing' && !!ev.startTime && !!ev.durationHours || !!bill && (ev.status === 'billing' || ev.status === 'scheduled'));
   if (!bill && ev.status === 'collecting') return <EmptyState icon="receipt" title={manage ? 'Сначала назначь матч' : 'Матч ещё не назначен'} text="Счёт станет доступен после назначения времени и длительности матча." action={manage && !actionBlocked && <MatchAction><Link className="btn primary wide" href={`/event/${ev.id}/schedule`}>Назначить матч</Link></MatchAction>} />;
   if (!bill) {
-    if (ev.status === 'scheduled') return <EmptyState icon="receipt" title="Счёт будет доступен после начала матча" text={ev.protocolVersion === 1 ? 'Организатор подтвердит составы и начнёт матч. До этого идёт набор игроков.' : `Начало — ${formatDateRu(ev.date)}${ev.startTime ? `, ${ev.startTime}` : ''}. До этого идёт набор игроков.`} />;
+    if (ev.status === 'scheduled' && !canBill) return <EmptyState icon="receipt" title="Счёт будет доступен после начала матча" text={ev.protocolVersion === 1 ? 'Организатор подтвердит составы и начнёт матч. До этого идёт набор игроков.' : `Начало — ${formatDateRu(ev.date)}${ev.startTime ? `, ${ev.startTime}` : ''}. До этого идёт набор игроков.`} />;
     if (!canBill) return <EmptyState icon="receipt" title="Счёт ещё не выставлен" text="Организатор выставит его после игры." />;
     if (!bill && !ev.main.length && !ev.reserve.length) return <EmptyState icon="receipt" title="Некому выставить счёт" text="Сначала добавь участников на матч." action={<Link href={`/event/${ev.id}`} className="btn">Перейти к участникам</Link>} />;
     return <><EmptyState icon="receipt" title="Счёт пока не выставлен" text="Укажи расходы и получателя. После отправки счёта запись закроется." action={actionBlocked ? <button className="btn" onClick={() => setEditing(true)}>Выставить счёт</button> : <MatchAction><button className="btn primary wide" onClick={() => setEditing(true)}>Выставить счёт</button></MatchAction>} />{editing && <BillForm key="bill-editor" ev={ev} reload={reload} onDone={() => setEditing(false)} />}</>;
@@ -301,6 +314,7 @@ export function Bill({ ev, reload, actionBlocked }: Props) {
       </section>
       <section><div className="section-heading"><h2>Участники расчёта</h2></div>
         {canMark && <p className="muted bill-mark-hint">{bill.status === 'closed' ? 'Отметил по ошибке? Сними галочку — счёт откроется снова.' : 'Кто-то перевёл, но не отметил? Поставь галочку сам.'}</p>}
+        {canMark && bill.status === 'open' && bill.lines.some(l => l.awaitingConfirmation) && <p className="muted bill-mark-hint">«Отметил сам» — сверь с Kaspi. Пришло — нажми «Пришло», нет — сними галочку. Без проверки отметка подтвердится сама через 48 часов.</p>}
         <Lines bill={bill} editable={canMark} reload={reload} mark={mark} /></section>
       {manage && bill.status === 'open' && (
         <>

@@ -211,6 +211,13 @@
       "when": 1796070000000,
       "tag": "0031_custom_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798600000000,
+      "tag": "0032_match_followup",
+      "breakpoints": true
     }
   ]
 }

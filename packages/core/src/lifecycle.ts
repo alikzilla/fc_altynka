@@ -31,6 +31,24 @@ export function matchPhase(event: Match, now = Date.now()): EventStatus {
   return event.status === 'scheduled' && start !== null && now >= start ? 'playing' : event.status;
 }
 
+/**
+ * Матч нового протокола, который так и не начали кнопкой, после времени начала закрыт для записи и выхода самих
+ * игроков: иначе запись остаётся открытой после игры. Организатор по-прежнему правит состав до «Начать встречу».
+ */
+export function kickoffPassed(event: Match, now = Date.now()): boolean {
+  if (event.protocolVersion !== 1 || event.startedAt != null || event.status !== 'scheduled') return false;
+  const start = matchStartsAt(event);
+  return start !== null && now >= start;
+}
+
+/** Конец слота матча; без времени — конец дня матча по Алматы. */
+export function matchEndsAt(event: Timing & { durationHours?: number | null }): number | null {
+  const start = matchStartsAt(event);
+  if (start !== null) return start + (event.durationHours ?? 1) * 3600_000;
+  const midnight = matchStartsAt({ date: event.date, startTime: '00:00' });
+  return midnight === null ? null : midnight + 24 * 3600_000;
+}
+
 export function registrationOpen(event: Match, now = Date.now()): boolean {
   const phase = matchPhase(event, now);
   return phase === 'collecting' || phase === 'scheduled';
