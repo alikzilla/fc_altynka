@@ -1,23 +1,14 @@
 /* Превью: тот же облик Airofit (тёмный фон, сливовый, синий и коралловый материалы, светлые кнопки),
    без типичных примет сгенерированного интерфейса. Меняется подача, а не палитра:
-   — одна точка света на материале вместо трёх ореолов и боковых свечений;
    — скругления по иерархии (24 / 18 / 14 / 8) вместо 30 px на всём и пилюль на каждой кнопке;
    — плоские кнопки без «жемчужного» перелива и сиреневого оттенка;
    — иконки без кружков-подложек, чипы-метки с маленьким скруглением;
-   — док без парящего свечения, спокойные анимации без отскока.
-   Действует только в тёмной теме (по умолчанию); чёрная, белая и светлая не меняются. */
+   — спокойные анимации без отскока.
+   Насыщенные материалы, док и сиреневый акцент не трогаются. Действует только в тёмной теме (по умолчанию); чёрная, белая и светлая не меняются. */
 :root[data-theme='dark']:not([data-palette]) {
   --r: 18px;
-  --rim: inset 0 1px 0 rgb(255 255 255 / 7%);
-  --accent: #ebe7e0;
-  --accent-ink: #ebe7e0;
-  --on-accent: #17161b;
-  --accent-soft: #2b2a30;
-  --hint: #aaa6b2;
-  --line: #2f2d35;
 }
-:root[data-theme='dark']:not([data-palette]) :focus-visible { outline-color: #ebe7e0; }
-:root[data-theme='dark']:not([data-palette]) ::selection { background: #5a3b56; }
+:root[data-theme='dark']:not([data-palette]) :focus-visible { outline-color: #d4c7fa; }
 
 /* Заголовки: плотнее и увереннее, без «воздушного» трекинга. */
 :root[data-theme='dark']:not([data-palette]) .title { font-size: 30px; font-weight: 680; letter-spacing: -.025em; }
@@ -27,18 +18,13 @@
 :root[data-theme='dark']:not([data-palette]) .back-link { background: #1d1c22; box-shadow: none; border-radius: 14px; }
 
 /* Поверхности: графит — ровный, без блика сверху. */
-:root[data-theme='dark']:not([data-palette]) .card { box-shadow: none; }
-:root[data-theme='dark']:not([data-palette]) .material-graphite { background: #17171b; }
+:root[data-theme='dark']:not([data-palette]) .card:not(.material-plum, .material-blue, .material-coral) { box-shadow: none; }
 
-/* Материалы: тот же цвет, но свет падает с одной стороны, как на настоящем предмете. */
-:root[data-theme='dark']:not([data-palette]) .material-plum { background: linear-gradient(172deg, #6a2a5c 0%, #3c1439 42%, #260c26 100%); box-shadow: inset 0 1px 0 #ffffff1c; }
-:root[data-theme='dark']:not([data-palette]) .material-blue { background: linear-gradient(172deg, #2f3a7c 0%, #18215a 45%, #0c1434 100%); box-shadow: inset 0 1px 0 #ffffff1a; }
-:root[data-theme='dark']:not([data-palette]) .material-coral { background: linear-gradient(8deg, #8a3a26 0%, #4a1c15 50%, #2d1111 100%); box-shadow: inset 0 1px 0 #ffffff17; }
-:root[data-theme='dark']:not([data-palette]) .material-danger { background: #24141a; }
+/* Материалы остаются прежними: насыщенный цвет и мягкие ореолы — это и есть наш стиль. */
 
 /* Кнопки: скругление 14 px, плоская заливка. Основная — тёплый белый с тёмным текстом. */
 :root[data-theme='dark']:not([data-palette]) .btn { border-radius: 14px; background: #2a2930; box-shadow: none; font-weight: 600; }
-:root[data-theme='dark']:not([data-palette]) .btn.primary { background: #efece6; color: #17161b; box-shadow: none; }
+:root[data-theme='dark']:not([data-palette]) .btn.primary { background: #f1ecf7; color: #191c30; box-shadow: none; }
 :root[data-theme='dark']:not([data-palette]) .material-coral .btn.primary { background: #f3e6df; color: #2a1712; }
 :root[data-theme='dark']:not([data-palette]) :is(.material-plum, .material-blue, .material-coral) .btn:not(.primary) { background: #00000038; }
 :root[data-theme='dark']:not([data-palette]) .task-card .btn:not(.primary) { background: #00000038; }
@@ -85,22 +71,17 @@
 :root[data-theme='dark']:not([data-palette]) .feed-reactions.unfolding .feed-reaction { animation-name: feed-pop-calm; animation-duration: 200ms; }
 @keyframes feed-pop-calm { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 
-/* Док: тот же синий, но ровный и прижатый, без ореолов и тени-свечения. Центральная кнопка — скруглённый квадрат. */
-:root[data-theme='dark']:not([data-palette]) .nav { border-radius: 24px; background: #121934; box-shadow: inset 0 1px 0 #ffffff14, 0 0 0 1px #00000080; }
-:root[data-theme='dark']:not([data-palette]) .nav a { color: #9fa3c2; }
+/* Док: прежний синий материал; центральная кнопка — скруглённый квадрат вместо жемчужного шара. */
 :root[data-theme='dark']:not([data-palette]) .nav a.on .nav-icon { background: none; box-shadow: none; }
 :root[data-theme='dark']:not([data-palette]) .nav a.on { color: #fff; font-weight: 600; }
-:root[data-theme='dark']:not([data-palette]) .nav .nav-create { border-radius: 16px; background: #efece6; color: #17161b; box-shadow: none; }
+:root[data-theme='dark']:not([data-palette]) .nav .nav-create { border-radius: 16px; background: #f1ecf7; color: #191c30; box-shadow: none; }
 :root[data-theme='dark']:not([data-palette]) .nav-dot { background: #f08a6c; width: 6px; height: 6px; }
 
 /* Меню: плитки сплошных цветов материалов, карточка с малым скруглением, открывается без отскока. */
 :root[data-theme='dark']:not([data-palette]) .menu-pop-card { border-radius: 20px; box-shadow: 0 0 0 1px #ffffff12, 0 14px 34px #0009; }
 :root[data-theme='dark']:not([data-palette]) .menu-pop[open] { animation-timing-function: var(--ease-out); animation-duration: 220ms; }
 :root[data-theme='dark']:not([data-palette]) .menu-icon-tile { border-radius: 16px; box-shadow: none; }
-:root[data-theme='dark']:not([data-palette]) .menu-pearl { background: #efece6; box-shadow: none; color: #17161b; }
-:root[data-theme='dark']:not([data-palette]) .menu-plum { background: #4a1a46; }
-:root[data-theme='dark']:not([data-palette]) .menu-blue { background: #1f2a6a; }
-:root[data-theme='dark']:not([data-palette]) .menu-coral { background: #6a2a1d; }
+:root[data-theme='dark']:not([data-palette]) .menu-pearl { background: #f1ecf7; box-shadow: none; color: #191c30; }
 
 /* Шторки и поля. */
 :root[data-theme='dark']:not([data-palette]) .create-sheet { border-radius: 24px 24px 0 0; }
@@ -110,5 +91,4 @@
 :root[data-theme='dark']:not([data-palette]) .attendance-note { border-radius: 12px; }
 
 /* Кружки команд: плоский цвет формы вместо глянцевого шарика. */
-:root[data-theme='dark']:not([data-palette]) .game-kit { background: var(--kit, #888) !important; box-shadow: inset 0 0 0 2px #00000033 !important; }
 :root[data-theme='dark']:not([data-palette]) .player-statistics-section { border-radius: 14px; }
