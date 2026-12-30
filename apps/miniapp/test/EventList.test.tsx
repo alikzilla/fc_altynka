@@ -124,3 +124,12 @@ test('EventList: only someone waiting in the reserve reads how the queue moves',
   expect(screen.getByText('Освободится место в основе — его займёт первый в резерве.')).toBeInTheDocument();
 });
 
+
+test('after kickoff of a match nobody started the signup buttons are gone', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-07T16:05:00Z') });
+  try {
+    renderWithApp(<MatchParticipation ev={{ ...ev, status: 'scheduled', startTime: '21:00', durationHours: 1, protocolVersion: 1, startedAt: null, my: null }} reload={() => {}} />, { me: player });
+    expect(screen.getByText('Запись закрыта: время матча наступило')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Иду' })).not.toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});

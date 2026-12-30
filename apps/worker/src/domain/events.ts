@@ -1,5 +1,5 @@
 import { guardRosterMutation } from './rosterGuard';
-import { type EventMemberDto, demotedIds, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, todayAlmaty, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
+import { type EventMemberDto, demotedIds, kickoffPassed, limitFor, MAX_GUESTS_PER_PLAYER, promotedIds, splitQueue, canRestore, matchStartsAt, registrationOpen, todayAlmaty, type MatchLimit, type QueueSplit, type Role } from '@altynka/core';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { communities, events, memberships, signups, teamAssignments, type EventRow, type SignupRow } from '../db/schema';
@@ -17,6 +17,9 @@ export type JoinResult =
   | { kind: 'already'; position: number; inMain: boolean }
   | { kind: 'closed' }
   | { kind: 'not_found' };
+
+/** За сколько до матча выход из основы считается поздним и приходит организатору лично. */
+export const LATE_LEAVE_MS = 24 * 3600_000;
 
 export const isClosed = (ev: EventRow, now = Date.now()) => !registrationOpen(ev, now);
 export const canManage = (role: Role) => role === 'organizer' || role === 'admin';
@@ -125,7 +128,7 @@ async function joinEventUnsafe(d: Deps, eventId: number, userId: number): Promis
   const ev = await getEvent(d.db, eventId);
   if (!ev) return { kind: 'not_found' };
   if (!await eventMember(d.db, ev.communityId, userId)) return { kind: 'not_found' };
-  if (isClosed(ev, d.now)) return { kind: 'closed' };
+  if (isClosed(ev, d.now) || kickoffPassed(ev, d.now)) return { kind: 'closed' };
   const [existing] = await d.db
     .select()
     .from(signups)
@@ -164,10 +167,11 @@ async function leaveEventUnsafe(
   d: Deps,
   eventId: number,
   userId: number,
+  o: { afterKickoff?: boolean } = {},
 ): Promise<{ kind: 'left' | 'not_in' | 'closed' | 'not_found' }> {
   const ev = await getEvent(d.db, eventId);
   if (!ev) return { kind: 'not_found' };
-  if (isClosed(ev, d.now)) return { kind: 'closed' };
+  if (isClosed(ev, d.now) || !o.afterKickoff && kickoffPassed(ev, d.now)) return { kind: 'closed' };
   const [existing] = await d.db
     .select()
     .from(signups)
@@ -179,7 +183,11 @@ async function leaveEventUnsafe(
     d.db.delete(teamAssignments).where(eq(teamAssignments.signupId, existing.id)),
   ]);
   const after = await loadQueue(d.db, eventId);
-  await syncEvent(d, eventId, movesNotices(before, after));
+  const startsAt = matchStartsAt(ev);
+  // Выход из основы меньше чем за сутки до матча: организатору нужно знать, особенно если составы уже опубликованы.
+  const late = ev.status === 'scheduled' && startsAt !== null && startsAt > d.now && startsAt - d.now <= LATE_LEAVE_MS
+    && placeOf(before, existing.id).inMain;
+  await syncEvent(d, eventId, [...movesNotices(before, after), ...(late ? [{ kind: 'late_leave' as const, userId, teamsPublished: ev.teamsPublishedAt !== null }] : [])]);
   return { kind: 'left' };
 }
 
@@ -189,14 +197,14 @@ async function addGuestUnsafe(
   eventId: number,
   invitedBy: number,
   name: string,
-  o: { unlimited?: boolean } = {},
+  o: { unlimited?: boolean; manager?: boolean } = {},
 ): Promise<
   { kind: 'main' | 'reserve'; position: number; signupId: number } | { kind: 'duplicate' } | { kind: 'guest_limit' } | { kind: 'closed' } | { kind: 'not_found' }
 > {
   const ev = await getEvent(d.db, eventId);
   if (!ev) return { kind: 'not_found' };
   if (!await eventMember(d.db, ev.communityId, invitedBy)) return { kind: 'not_found' };
-  if (isClosed(ev, d.now)) return { kind: 'closed' };
+  if (isClosed(ev, d.now) || !o.manager && kickoffPassed(ev, d.now)) return { kind: 'closed' };
   const before = await loadQueue(d.db, eventId);
   const signupId = await insertGuest(d.db, { eventId, invitedBy, name, now: d.now, maxGuests: o.unlimited ? undefined : MAX_GUESTS_PER_PLAYER });
   if (signupId === null) return (await guestsOf(d.db, eventId, invitedBy)).includes(name) ? { kind: 'duplicate' } : { kind: 'guest_limit' };
@@ -219,10 +227,10 @@ export type AddMembersResult =
  * Участник записывает других участников той же группы под их профилями, по порядку выбора.
  * Уже записанные, чужие и сам актор пропускаются; недавно вышедший возвращается на прежнее место.
  */
-async function addMembersUnsafe(d: Deps, eventId: number, actorId: number, userIds: number[]): Promise<AddMembersResult> {
+async function addMembersUnsafe(d: Deps, eventId: number, actorId: number, userIds: number[], o: { manager?: boolean } = {}): Promise<AddMembersResult> {
   const ev = await getEvent(d.db, eventId);
   if (!ev || !await eventMember(d.db, ev.communityId, actorId)) return { kind: 'not_found' };
-  if (isClosed(ev, d.now)) return { kind: 'closed' };
+  if (isClosed(ev, d.now) || !o.manager && kickoffPassed(ev, d.now)) return { kind: 'closed' };
   const before = await loadQueue(d.db, eventId);
   const ids: number[] = [];
   const skipped: Extract<AddMembersResult, { kind: 'ok' }>['skipped'] = [];

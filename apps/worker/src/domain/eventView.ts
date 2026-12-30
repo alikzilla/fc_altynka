@@ -180,7 +180,7 @@ export async function eventDetail(
     teams,
     bill: await (async () => {
       const b = await getBillByEvent(db, eventId);
-      return b ? billDtoFromRow(db, b, byId) : null;
+      return b ? billDtoFromRow(db, b, byId, now) : null;
     })(),
   };
 }

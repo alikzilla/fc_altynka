@@ -20,8 +20,8 @@ const bill: BillDto = {
   id: 3, receiver: { userId: organizer.userId, name: 'Орг', kaspiPhone: '+77071234567' }, fieldAmount: 20000, extras: [],
   total: 20000, share: 2000, status: 'open', participantSignupIds: [1, 2],
   lines: [
-    { id: 30, userId: organizer.userId, name: 'Орг', units: 1, amount: 2000, paidAmount: 2000, state: 'paid', due: 0 },
-    { id: 31, userId: player.userId, name: 'Игрок', units: 1, amount: 2000, paidAmount: null, state: 'unpaid', due: 2000 },
+    { id: 30, userId: organizer.userId, name: 'Орг', units: 1, amount: 2000, paidAmount: 2000, awaitingConfirmation: false, state: 'paid', due: 0 },
+    { id: 31, userId: player.userId, name: 'Игрок', units: 1, amount: 2000, paidAmount: null, awaitingConfirmation: false, state: 'unpaid', due: 2000 },
   ],
 };
 
@@ -189,7 +189,7 @@ test('player: transfer copies phone and opens Kaspi; "Я перевёл" posts p
 });
 
 test('underpaid shows due amount', () => {
-  const b = { ...bill, lines: [bill.lines[0], { ...bill.lines[1], amount: 2500, paidAmount: 2000, state: 'underpaid' as const, due: 500 }] };
+  const b = { ...bill, lines: [bill.lines[0], { ...bill.lines[1], amount: 2500, paidAmount: 2000, awaitingConfirmation: false, state: 'underpaid' as const, due: 500 }] };
   renderWithApp(<Bill ev={evWith(2, b)} reload={() => {}} />, { me: player });
   expect(screen.getByText('Доплатить')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Скопировать сумму/ })).toHaveTextContent('500 ₸');
@@ -415,4 +415,31 @@ test('the Kaspi number keeps a line for its error and one cell for both field va
   expect(within(dialog).getByLabelText(/Номер Kaspi получателя/)).toHaveAttribute('readonly');
   expect(typed.closest('[inert]')).toHaveClass('sheet-stack-hidden');
   expect(saved.closest('[inert]')).toBeNull();
+});
+
+test('receiver sees a self-marked transfer and confirms it after checking Kaspi', async () => {
+  (api.send as Mock).mockResolvedValue({ kind: 'ok' });
+  const reload = vi.fn();
+  const marked: BillDto = { ...bill, lines: [bill.lines[0], { ...bill.lines[1], paidAmount: 2000, awaitingConfirmation: true, state: 'paid', due: 0 }] };
+  renderWithApp(<Bill ev={evWith(2, marked)} reload={reload} />, { me: organizer });
+  expect(screen.getByText(/отметил сам/)).toBeVisible();
+  expect(screen.getByText(/подтвердится сама через 48 часов/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Пришло' }));
+  expect(api.send).toHaveBeenCalledWith('POST', '/api/bill-lines/31', { paid: true });
+  expect(reload).toHaveBeenCalled();
+});
+
+test('payer sees that their mark waits for the receiver', () => {
+  const marked: BillDto = { ...bill, lines: [bill.lines[0], { ...bill.lines[1], paidAmount: 2000, awaitingConfirmation: true, state: 'paid', due: 0 }] };
+  renderWithApp(<Bill ev={{ ...evWith(2, marked), viewerRole: 'player' }} reload={() => {}} />, { me: player });
+  expect(screen.getByText('Ты отметил оплату · получатель проверит перевод')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Пришло' })).not.toBeInTheDocument();
+});
+
+test('an unstarted new-protocol match can be billed once its slot is over', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-07T18:30:00Z') });
+  try {
+    renderWithApp(<Bill ev={{ ...evWith(2), status: 'scheduled', protocolVersion: 1, startedAt: null }} reload={() => {}} />, { me: organizer });
+    expect(billAction()).toBeVisible();
+  } finally { vi.useRealTimers(); }
 });

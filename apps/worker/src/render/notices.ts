@@ -2,13 +2,15 @@ import { escapeHtml, formatDateRu } from '@altynka/core';
 import { mention } from '../telegram/links';
 import { timeRange, type EventView, type PersonView } from './eventMessage';
 import type { ScheduleSnapshot } from '../sync/port';
+import type { PassThroughNotice } from '../sync/plan';
 
 export type OutNotice =
   | { kind: 'moves'; promoted: PersonView[]; demoted: PersonView[]; scheduled: boolean; previous?: ScheduleSnapshot }
   | { kind: 'cancelled' }
   | { kind: 'announced' }
   | { kind: 'reminder'; debtors: PersonView[]; amountByTgId: Record<number, number> }
-  | { kind: 'added'; people: PersonView[]; byName: string };
+  | { kind: 'added'; people: PersonView[]; byName: string }
+  | PassThroughNotice;
 
 /** Отметка человека; для гостя отмечается пригласивший. */
 export function personMention(p: PersonView): string {
@@ -43,6 +45,9 @@ export function renderNotice(n: OutNotice, v: EventView): string {
     // Группа уже видит карточку матча: объявление уходит только лично.
     case 'announced':
     case 'added':
+    case 'finish_reminder':
+    case 'late_leave':
+    case 'payment_marked':
       return '';
     case 'cancelled':
       return `<b>Матч отменён · ${date}</b>\nЗапись закрыта.`;

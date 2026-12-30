@@ -1,7 +1,7 @@
-import { computeBill, lineStatus, normalizeKzPhone, matchPhase, type BillDto, type Extra, type Role } from '@altynka/core';
+import { computeBill, lineStatus, normalizeKzPhone, matchEndsAt, matchPhase, type BillDto, type Extra, type Role } from '@altynka/core';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { billLines, bills, events, memberships, signups, users, type BillRow, type UserRow } from '../db/schema';
+import { billLines, bills, events, memberships, signups, users, type BillLineRow, type BillRow, type UserRow } from '../db/schema';
 import { usersById } from '../sync/parts';
 import { canManage, getEvent, type Deps } from './events';
 
@@ -55,7 +55,9 @@ export async function upsertBill(
   if (existing?.status === 'closed') return { kind: 'closed' };
   if (ev.protocolVersion === 1) {
     if (ev.status === 'collecting' || !ev.startTime || !ev.durationHours) return { kind: 'not_scheduled' };
-    if (ev.startedAt === null) return { kind: 'not_started' };
+    // Встречу могли не начать в приложении: после конца слота взнос всё равно можно выставить.
+    const endsAt = matchEndsAt(ev);
+    if (ev.startedAt === null && (endsAt === null || d.now < endsAt)) return { kind: 'not_started' };
   } else {
     if (ev.status === 'collecting' || (!existing && (ev.status !== 'scheduled' || !ev.startTime || !ev.durationHours))) return { kind: 'not_scheduled' };
     if (!existing && matchPhase(ev, d.now) !== 'playing') return { kind: 'not_started' };
@@ -139,11 +141,25 @@ export async function upsertBill(
   return { kind: 'ok', billId };
 }
 
+/** Сколько отметка «я перевёл» ждёт проверки получателя; потом считается подтверждённой. */
+export const PAYMENT_AUTO_CONFIRM_MS = 48 * 3600_000;
+
+/**
+ * Перевод отметил сам плательщик, и получатель его ещё не проверил. Отметку получателя или организатора и
+ * отметку старше 48 часов проверять не нужно.
+ */
+export function awaitingConfirmation(line: Pick<BillLineRow, 'userId' | 'paidAmount' | 'markedBy' | 'paidAt'>, receiverUserId: number, now: number): boolean {
+  return line.paidAmount !== null && line.markedBy === line.userId && line.userId !== receiverUserId
+    && line.paidAt !== null && now - line.paidAt < PAYMENT_AUTO_CONFIRM_MS;
+}
+
+/** Счёт закрывается, когда оплачены все доли и ни одна отметка не ждёт проверки получателя. */
 async function closeIfAllPaid(d: Deps, billId: number): Promise<boolean> {
   const lines = await d.db.select().from(billLines).where(eq(billLines.billId, billId));
   if (!lines.length || lines.some(l => lineStatus(l.amount, l.paidAmount).state !== 'paid')) return false;
   const bill = await getBill(d.db, billId);
-  if (!bill) return false;
+  if (!bill || bill.status !== 'open') return false;
+  if (lines.some(l => awaitingConfirmation(l, bill.receiverUserId, d.now))) return false;
   await d.db.batch([
     d.db.update(bills).set({ status: 'closed' }).where(eq(bills.id, billId)),
     d.db.update(events).set({ status: 'closed' }).where(eq(events.id, bill.eventId)),
@@ -175,7 +191,9 @@ export async function markPaid(
     ) : undefined)).returning({ id: billLines.id });
   if (!changed.length) return 'stale';
   const closed = await closeIfAllPaid(d, billId);
-  await d.sync.request(bill.eventId, { parts: closed ? ['bill', 'event'] : ['bill'] });
+  // Сам отметил перевод — получатель узнаёт об этом лично и сверяет с Kaspi.
+  const selfMarked = by === userId && userId !== bill.receiverUserId;
+  await d.sync.request(bill.eventId, { parts: closed ? ['bill', 'event'] : ['bill'], ...(selfMarked ? { notices: [{ kind: 'payment_marked', billId, userId }] } : {}) });
   return 'ok';
 }
 
@@ -251,12 +269,31 @@ export async function closeBill(d: Deps, billId: number): Promise<'ok' | 'not_fo
   return 'ok';
 }
 
-export async function billDto(db: Db, billId: number): Promise<BillDto> {
+export async function billDto(db: Db, billId: number, now = Date.now()): Promise<BillDto> {
   const bill = (await getBill(db, billId))!;
-  return billDtoFromRow(db, bill);
+  return billDtoFromRow(db, bill, undefined, now);
 }
 
-export async function billDtoFromRow(db: Db, bill: BillRow, knownUsers?: ReadonlyMap<number, UserRow>): Promise<BillDto> {
+/**
+ * Открытые счета, где всё оплачено и последние отметки «я перевёл» отлежали 48 часов без возражений получателя:
+ * закрываются по сроку. Порция на прогон крона.
+ */
+export async function closeConfirmedBills(d: Deps): Promise<number> {
+  const rows = await d.db.all<{ id: number; eventId: number }>(sql`
+    SELECT b.id AS id, b.event_id AS eventId FROM bills b
+    WHERE b.status = 'open' AND EXISTS (SELECT 1 FROM bill_lines l WHERE l.bill_id = b.id)
+      AND NOT EXISTS (SELECT 1 FROM bill_lines l WHERE l.bill_id = b.id AND (l.paid_amount IS NULL OR l.paid_amount < l.amount))
+    ORDER BY b.id LIMIT 50`);
+  let closed = 0;
+  for (const row of rows) {
+    if (!await closeIfAllPaid(d, row.id)) continue;
+    closed++;
+    await d.sync.request(row.eventId, { parts: ['bill', 'event'] });
+  }
+  return closed;
+}
+
+export async function billDtoFromRow(db: Db, bill: BillRow, knownUsers?: ReadonlyMap<number, UserRow>, now = Date.now()): Promise<BillDto> {
   const lines = await db.select().from(billLines).where(eq(billLines.billId, bill.id));
   const byId = await usersById(db, [bill.receiverUserId, ...lines.map(l => l.userId)], knownUsers);
   const receiver = byId.get(bill.receiverUserId)!;
@@ -277,6 +314,7 @@ export async function billDtoFromRow(db: Db, bill: BillRow, knownUsers?: Readonl
         units: l.units,
         amount: l.amount,
         paidAmount: l.paidAmount,
+        awaitingConfirmation: awaitingConfirmation(l, bill.receiverUserId, now),
         ...lineStatus(l.amount, l.paidAmount),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ru')),

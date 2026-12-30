@@ -23,15 +23,17 @@ test('only organizers list members', async () => {
   expect(list.find(m => m.displayName === 'Админ')!.role).toBe('admin');
 });
 
-test('only admin edits roles and calculated levels cannot be overridden', async () => {
+test('only admin edits roles and the starting level; a cleared level goes back to the questionnaire', async () => {
   const patch = (as: typeof w.org, body: unknown) =>
     apiRequest(`/api/members/${w.playerUserId}?communityId=${w.communityId}`, { method: 'PATCH', as, body });
   expect((await patch(w.org, { level: 8 })).status).toBe(403);
   expect((await patch(w.admin, { level: 11 })).status).toBe(400);
-  expect((await patch(w.admin, { level: 8 })).status).toBe(400);
+  expect((await patch(w.admin, { level: 7.5 })).status).toBe(400);
   const r = await patch(w.admin, { role: 'organizer' });
   expect(r.status).toBe(200);
-  expect(await r.json()).toMatchObject({ level: 5, role: 'organizer' });
+  expect(await r.json()).toMatchObject({ level: 5, levelSet: false, role: 'organizer' });
+  expect(await (await patch(w.admin, { level: 8 })).json()).toMatchObject({ level: 8, levelSet: true });
+  expect(await (await patch(w.admin, { level: null })).json()).toMatchObject({ level: 5, levelSet: false });
 });
 
 test('only the admin marks an injury; it shows in members, players, the profile and match signups', async () => {

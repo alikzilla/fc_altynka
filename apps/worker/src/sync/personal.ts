@@ -1,12 +1,13 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { matchStartsAt } from '@altynka/core';
 import type { Db } from '../db/client';
-import { memberships, users, type UserRow } from '../db/schema';
-import { billDto, getBillByEvent } from '../domain/bills';
+import { billLines, bills, memberships, signups, users, type UserRow } from '../db/schema';
+import { billDto, getBillByEvent, PAYMENT_AUTO_CONFIRM_MS } from '../domain/bills';
 import { communityByChat } from '../domain/members';
 import type { Env } from '../env';
 import type { EventView, PersonView, Rendered } from '../render/eventMessage';
 import { scheduleChange, type OutNotice } from '../render/notices';
-import { AVAILABLE_NOTE, matchCard, personalAdded, personalCancelled, personalMovement, personalPayment, personalSchedule, placeIn, signupOpen } from '../render/personal';
+import { AVAILABLE_NOTE, matchCard, personalAdded, personalCancelled, personalFinishReminder, personalLateLeave, personalMovement, personalPayment, personalPaymentMarked, personalSchedule, placeIn, signupOpen } from '../render/personal';
 import { getEvent } from '../domain/events';
 import { availabilityOn } from '../domain/availability';
 import { TgForbidden, TgMessageGone, TgRateLimited, TgRejected, type TgClient } from '../telegram/client';
@@ -141,6 +142,37 @@ export class PersonalDelivery {
       return n;
     }
     if (n.kind === 'announced') { await this.announce(view); return n; }
+    if (n.kind === 'finish_reminder') {
+      const event = await getEvent(this.db, view.id);
+      // Пока уведомление ждало отправки, матч могли завершить, отменить или выставить по нему взнос.
+      if (!event || event.completedAt !== null || event.status !== 'scheduled' && event.status !== 'collecting') return n;
+      const [creator] = await this.db.select({ tgId: users.tgId }).from(users).where(eq(users.id, event.createdBy));
+      if (creator) await this.deliver(creator.tgId, `pm:finish:${view.id}`, personalFinishReminder(this.env, view, event.startedAt !== null));
+      return n;
+    }
+    if (n.kind === 'late_leave') {
+      const event = await getEvent(this.db, view.id);
+      const startsAt = event ? matchStartsAt(event) : null;
+      if (!event || startsAt === null || event.status !== 'scheduled' || event.createdBy === n.userId) return n;
+      // Вернулся в основу, пока уведомление ждало отправки: писать не о чем.
+      const [back] = await this.db.select({ id: signups.id }).from(signups).where(and(eq(signups.eventId, view.id), eq(signups.userId, n.userId)));
+      if (back && view.main.some(p => p.signupId === back.id)) return n;
+      const [creator] = await this.db.select({ tgId: users.tgId }).from(users).where(eq(users.id, event.createdBy));
+      const [leaver] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, n.userId));
+      if (creator && leaver) await this.deliver(creator.tgId, `pm:late:${view.id}:${n.userId}`, personalLateLeave(this.env, view, leaver.name, startsAt, Date.now(), n.teamsPublished), false, true);
+      return n;
+    }
+    if (n.kind === 'payment_marked') {
+      const [row] = await this.db.select({ line: billLines, bill: bills }).from(billLines).innerJoin(bills, eq(bills.id, billLines.billId))
+        .where(and(eq(billLines.billId, n.billId), eq(billLines.userId, n.userId)));
+      // Отметку могли снять за минуту отмены или её уже проверил получатель.
+      if (!row || row.bill.status !== 'open' || row.line.markedBy !== n.userId || row.line.paidAmount === null || row.bill.receiverUserId === n.userId) return n;
+      const [receiver] = await this.db.select({ tgId: users.tgId }).from(users).where(eq(users.id, row.bill.receiverUserId));
+      const [payer] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, n.userId));
+      if (receiver && payer) await this.deliver(receiver.tgId, `pm:marked:${row.line.id}`,
+        personalPaymentMarked(this.env, view, payer.name, row.line.amount, PAYMENT_AUTO_CONFIRM_MS / 3600_000), false, true);
+      return n;
+    }
     if (n.kind === 'added') {
       if (view.status !== 'collecting' && view.status !== 'scheduled') return n;
       for (const p of n.people) if (p.tgId !== null) await this.deliver(p.tgId, `pm:added:${p.signupId}`, personalAdded(this.env, view, p, n.byName));

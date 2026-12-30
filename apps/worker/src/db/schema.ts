@@ -48,6 +48,8 @@ export const memberships = sqliteTable(
     userId: integer('user_id').notNull().references(() => users.id),
     role: text('role', { enum: ['organizer', 'player'] }).notNull().default('player'),
     level: integer('level').notNull().default(5),
+    /** Когда администратор группы задал уровень сам; null — уровень по умолчанию, рейтинг стартует с анкеты. */
+    levelSetAt: integer('level_set_at'),
     /** Когда членство в группе последний раз подтвердил Telegram; 0 — ни разу. */
     checkedAt: integer('checked_at').notNull().default(0),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
@@ -71,6 +73,8 @@ export const events = sqliteTable('events', {
   gameTimerJson: text('game_timer_json'),
   gameLiveJson: text('game_live_json'),
   reviewSyncPending: integer('review_sync_pending', { mode: 'boolean' }).notNull().default(false),
+  /** Когда организатору напомнили завершить матч после окончания слота. */
+  finishReminderAt: integer('finish_reminder_at'),
   ratingEnabled: integer('rating_enabled', { mode: 'boolean' }).notNull().default(false),
   ratingSnapshot: text('rating_snapshot'),
   id: integer('id').primaryKey({ autoIncrement: true }),

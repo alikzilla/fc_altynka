@@ -21,7 +21,8 @@ const RATING_CHUNK = 30;
 async function ratingInputs(db: Db, ids: number[], now: number, knownUsers?: ReadonlyMap<number, UserRow>) {
   return Promise.all([
     usersById(db, ids, knownUsers).then(people => [...people.values()]),
-    db.select({ userId: memberships.userId, avg: sql<number>`avg(${memberships.level})` }).from(memberships)
+    db.select({ userId: memberships.userId, avg: sql<number>`avg(${memberships.level})`,
+      setAvg: sql<number | null>`avg(CASE WHEN ${memberships.levelSetAt} IS NOT NULL THEN ${memberships.level} END)` }).from(memberships)
       .where(inArray(memberships.userId, ids)).groupBy(memberships.userId),
     db.select().from(skillAssessments).where(inArray(skillAssessments.userId, ids)),
     db.all<RatedMatch & { userId: number }>(sql`
@@ -50,6 +51,8 @@ export async function playerRatings(db: Db, userIds: number[], now: number, know
   const games = parts.flatMap(p => p[3]);
   const skillMap = new Map(assessments.map(a => [a.userId, Object.fromEntries(SKILLS.map(s => [s.key, a[s.key]])) as SkillAnswers]));
   const levelMap = new Map(levels.map(l => [l.userId, Math.round(Number(l.avg))]));
+  // Уровень, который задал администратор, важнее самооценки: анкету игрок заполняет сам, и она может быть завышена.
+  const setLevelMap = new Map(levels.flatMap(l => l.setAvg === null ? [] : [[l.userId, Math.round(Number(l.setAvg))] as const]));
   const gameMap = new Map<number, RatedMatch[]>();
   for (const game of games) {
     const list = gameMap.get(game.userId) ?? [];
@@ -57,7 +60,7 @@ export async function playerRatings(db: Db, userIds: number[], now: number, know
   }
   return new Map(people.map(user => {
     const selfAssessment = skillMap.get(user.id) ?? null;
-    const initial = selfAssessment ? selfAssessmentRating(selfAssessment) : (levelMap.get(user.id) ?? 5);
+    const initial = setLevelMap.get(user.id) ?? (selfAssessment ? selfAssessmentRating(selfAssessment) : (levelMap.get(user.id) ?? 5));
     const matches = gameMap.get(user.id) ?? [];
     return [user.id, { userId: user.id, displayName: user.displayName, photoUrl: user.photoUrl, playingPosition: user.playingPosition,
       dominantFoot: user.dominantFoot, rating: { value: calculatePlayerRating(initial, matches), initial, selfAssessment, matchesCount: matches.length } }];

@@ -87,7 +87,7 @@ test('a mutation refreshes delivery and a failed request offers recovery', async
 
 const bill: BillDto = {
   id: 3, receiver: { userId: organizer.userId, name: 'Орг', kaspiPhone: '+77071234567' }, fieldAmount: 4000, extras: [], total: 4000, share: 2000,
-  status: 'open', participantSignupIds: [], lines: [{ id: 31, userId: player.userId, name: 'Игрок', units: 1, amount: 2000, paidAmount: null, state: 'unpaid', due: 2000 }],
+  status: 'open', participantSignupIds: [], lines: [{ id: 31, userId: player.userId, name: 'Игрок', units: 1, amount: 2000, paidAmount: null, awaitingConfirmation: false, state: 'unpaid', due: 2000 }],
 };
 const event: EventDetailDto = { id: 5, community: { id: 1, title: 'FC Altynka' }, viewerRole: 'organizer', date: '2026-11-07', status: 'billing', startTime: '21:00', durationHours: 2, place: null, comment: null, limit: 15, mainCount: 0, reserveCount: 0, my: null, main: [], reserve: [], teams: null, bill };
 

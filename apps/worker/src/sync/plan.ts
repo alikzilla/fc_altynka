@@ -9,7 +9,12 @@ export type MergedNotice =
   | { kind: 'cancelled' }
   | { kind: 'announced' }
   | { kind: 'reminder'; billId: number }
-  | { kind: 'added'; signupIds: number[]; byUserId: number };
+  | { kind: 'added'; signupIds: number[]; byUserId: number }
+  | PassThroughNotice;
+
+/** Личные уведомления, которые не склеиваются с другими: только убираются повторы. */
+export type PassThroughNotice = Extract<Notice, { kind: 'finish_reminder' | 'late_leave' | 'payment_marked' }>;
+const passThrough = (n: Notice): n is PassThroughNotice => n.kind === 'finish_reminder' || n.kind === 'late_leave' || n.kind === 'payment_marked';
 
 export function nextAlarmAt(now: number, lastSentAt: number | null): number {
   return Math.max(now + BURST_MS, (lastSentAt ?? -Infinity) + MIN_GAP_MS);
@@ -39,6 +44,11 @@ export function mergeNotices(pending: Notice[], mainIds: Set<number>): MergedNot
   if (announced) out.push({ kind: 'announced' });
   for (const billId of reminders) out.push({ kind: 'reminder', billId });
   for (const [byUserId, signupIds] of added) out.push({ kind: 'added', signupIds, byUserId });
+  const seen = new Set<string>();
+  for (const n of pending.filter(passThrough)) {
+    const key = JSON.stringify(n);
+    if (!seen.has(key)) { seen.add(key); out.push(n); }
+  }
   return out;
 }
 

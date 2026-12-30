@@ -164,6 +164,8 @@ export interface BillLineDto {
   units: number;
   amount: number;
   paidAmount: number | null;
+  /** Плательщик сам отметил перевод, получатель ещё не проверил (через 48 часов подтверждается само). */
+  awaitingConfirmation: boolean;
   state: LineState;
   due: number;
 }
@@ -202,6 +204,8 @@ export interface MemberDto {
   displayName: string;
   role: Role;
   level: number;
+  /** Уровень задал администратор: тогда рейтинг стартует с него, а не с анкеты игрока. */
+  levelSet: boolean;
   /** Травма в этой группе; меняет только администратор группы. */
   injured: boolean;
 }

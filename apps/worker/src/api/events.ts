@@ -97,7 +97,7 @@ eventsApi.post('/events/:id/guests', body(z.object({ name: trimmed(1, 24) })), a
   const id = await ownEvent(c);
   if (id === null) return c.json({ error: 'not_found' }, 404);
   // Организатор записывает гостей без лимита, игрок — не больше MAX_GUESTS_PER_PLAYER вместе с приглашёнными по ссылке.
-  const r = await addGuest(c.get('deps'), id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')) });
+  const r = await addGuest(c.get('deps'), id, c.get('user').id, c.req.valid('json').name, { unlimited: canManage(c.get('role')), manager: canManage(c.get('role')) });
   if (r.kind === 'duplicate') return c.json({ error: 'guest_exists' }, 409);
   if (r.kind === 'guest_limit') return c.json({ error: 'guest_limit' }, 409);
   return c.json(r, statusFor(r.kind));
@@ -125,7 +125,7 @@ const userIds = z.array(z.number().int().positive()).min(1).max(20).refine(ids =
 eventsApi.post('/events/:id/members', body(z.object({ userIds })), async c => {
   const id = await ownEvent(c);
   if (id === null) return c.json({ error: 'not_found' }, 404);
-  const r = await addMembers(c.get('deps'), id, c.get('user').id, c.req.valid('json').userIds);
+  const r = await addMembers(c.get('deps'), id, c.get('user').id, c.req.valid('json').userIds, { manager: canManage(c.get('role')) });
   if (r.kind !== 'ok') return c.json({ error: r.kind }, statusFor(r.kind));
   return c.json<AddMembersDto>({ added: r.added.map(({ userId, kind, position }) => ({ userId, kind, position })), skipped: r.skipped });
 });

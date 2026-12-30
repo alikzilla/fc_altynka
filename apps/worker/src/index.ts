@@ -14,6 +14,8 @@ import { sendAvailabilityReminders } from './domain/availabilityReminder';
 import { refreshCommunityTitles } from './domain/members';
 import { makeTgClient, TgRateLimited } from './telegram/client';
 import { sameSecret } from './auth/secret';
+import { followUpMatches } from './domain/matchFollowup';
+import { closeConfirmedBills } from './domain/bills';
 import { checkAlerts, cronIsStale, makeOpsTelegram, markCronRan, recordIncident } from './ops/alerts';
 
 export { EventSync } from './sync/EventSync';
@@ -74,6 +76,8 @@ export default {
         await recordIncident(db, 'cron_failed', `game_review_recovery: ${result.failed} не восстановлено`, now);
       }
     });
+    await task('match_followup', async () => { await followUpMatches({ db, now, sync: doSyncPort(env) }); });
+    await task('bill_autoconfirm', async () => { await closeConfirmedBills({ db, now, sync: doSyncPort(env) }); });
     await task('invite_expiry', async () => { await expireDueInvites({ db, now, sync: doSyncPort(env) }); });
     await task('availability_reminder', async () => { await sendAvailabilityReminders({ db, now, tg: makeTgClient(env), env }); });
     // Корона MVP — флаг в членстве; переходит, когда голосование закрылось по сроку.

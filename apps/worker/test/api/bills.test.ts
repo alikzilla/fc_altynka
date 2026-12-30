@@ -30,6 +30,11 @@ test('PUT bill validates amounts, creates bill visible in detail; player pays vi
   const after = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
   expect(after.bill!.id).toBe(bill.id);
   expect((await apiRequest(`/api/bills/${bill.id}/paid`, { method: 'POST', as: w.player })).status).toBe(200);
+  // Сам отметил перевод: счёт ждёт, пока получатель или организатор сверит его с Kaspi.
+  const marked = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
+  expect(marked.bill!.status).toBe('open');
+  const line = marked.bill!.lines.find(l => l.awaitingConfirmation)!;
+  expect((await apiRequest(`/api/bill-lines/${line.id}`, { method: 'POST', as: w.org, body: { paid: true } })).status).toBe(200);
   const fin = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
   expect(fin.bill!.status).toBe('closed');
   expect(fin.status).toBe('closed');
@@ -85,7 +90,8 @@ test('payer can take back their own mark within a minute; the bill reopens', asy
   const undo = () => apiRequest(`/api/bills/${bill.id}/paid`, { method: 'DELETE', as: w.player });
   expect((await undo()).status).toBe(409);
   await apiRequest(`/api/bills/${bill.id}/paid`, { method: 'POST', as: w.player });
-  expect(((await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto).status).toBe('closed');
+  const marked = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;
+  expect(marked.bill!.lines.find(l => l.userId !== w.orgUserId)).toMatchObject({ state: 'paid', awaitingConfirmation: true });
   w.clock.now += 30_000;
   expect((await undo()).status).toBe(200);
   const reopened = (await (await apiRequest(`/api/events/${id}`, { as: w.player })).json()) as EventDetailDto;

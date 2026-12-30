@@ -11,7 +11,13 @@ export type Notice =
   | { kind: 'announced' }
   | { kind: 'reminder'; billId: number }
   /** Участника записал другой человек: только личное сообщение записанному. */
-  | { kind: 'added'; signupIds: number[]; byUserId: number };
+  | { kind: 'added'; signupIds: number[]; byUserId: number }
+  /** Только лично организатору: матч закончился, а встречу не начали или не завершили. */
+  | { kind: 'finish_reminder' }
+  /** Только лично организатору: игрок вышел из основы незадолго до матча. */
+  | { kind: 'late_leave'; userId: number; teamsPublished: boolean }
+  /** Только лично получателю: игрок сам отметил перевод, его стоит сверить с Kaspi. */
+  | { kind: 'payment_marked'; billId: number; userId: number };
 
 export interface SyncRequest {
   parts: Part[];

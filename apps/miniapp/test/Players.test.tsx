@@ -8,7 +8,7 @@ import { admin, organizer, player, renderWithApp } from './render';
 
 vi.mock('../src/lib/api', async orig => ({ ...(await orig<typeof import('../src/lib/api')>()), api: { get: vi.fn(), send: vi.fn() } }));
 vi.mock('../src/lib/tg');
-const members: MemberDto[] = [{ userId: 12, displayName: 'Арман', role: 'player', level: 5, injured: false }, { userId: 1, displayName: 'Орг', role: 'organizer', level: 7, injured: false }];
+const members: MemberDto[] = [{ userId: 12, displayName: 'Арман', role: 'player', level: 5, levelSet: false, injured: false }, { userId: 1, displayName: 'Орг', role: 'organizer', level: 7, levelSet: false, injured: false }];
 const players: PlayerSummaryDto[] = members.map(m => ({ userId: m.userId, displayName: m.displayName, playingPosition: null, dominantFoot: null, rating: { value: m.level, initial: m.level, selfAssessment: null, matchesCount: 0 } }));
 let role: 'admin' | 'organizer' | 'player';
 beforeEach(() => {
@@ -85,7 +85,7 @@ test('admin renaming to a taken name sees why it failed', async () => {
 
 test('two groups render a titled section each; role management only in the admin section', async () => {
   const other = [{ ...players[0], userId: 30, displayName: 'Тимур' }];
-  (api.get as Mock).mockImplementation((path: string) => Promise.resolve(path === '/api/members?communityId=2' ? [{ userId: 30, displayName: 'Тимур', role: 'player', level: 5, injured: false }] : { groups: [{ community: { id: 1, title: 'FC Altynka' }, role: 'player', players }, { community: { id: 2, title: 'Футбол по средам' }, role: 'admin', players: other }] }));
+  (api.get as Mock).mockImplementation((path: string) => Promise.resolve(path === '/api/members?communityId=2' ? [{ userId: 30, displayName: 'Тимур', role: 'player', level: 5, levelSet: false, injured: false }] : { groups: [{ community: { id: 1, title: 'FC Altynka' }, role: 'player', players }, { community: { id: 2, title: 'Футбол по средам' }, role: 'admin', players: other }] }));
   renderWithApp(<Players />, { me: { ...player, communities: [{ id: 1, title: 'FC Altynka', role: 'player' }, { id: 2, title: 'Футбол по средам', role: 'admin' }] } });
   expect(await screen.findByRole('heading', { name: /FC Altynka/ })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /Футбол по средам/ })).toBeInTheDocument();

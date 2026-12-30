@@ -105,7 +105,7 @@ export function registerReminderResolver(r: ReminderResolver): void {
 }
 
 export async function resolveNotice(db: Db, view: EventView, n: MergedNotice): Promise<OutNotice> {
-  if (n.kind === 'cancelled' || n.kind === 'announced') return n;
+  if (n.kind === 'cancelled' || n.kind === 'announced' || n.kind === 'finish_reminder' || n.kind === 'late_leave' || n.kind === 'payment_marked') return n;
   if (n.kind === 'reminder') return reminderResolver(db, n.billId);
   const all = [...view.main, ...view.reserve];
   const pick = (ids: number[]) => ids.map(id => all.find(p => p.signupId === id)).filter((p): p is PersonView => !!p);
