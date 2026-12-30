@@ -5,7 +5,7 @@ const executablePath = process.env.CHROMIUM;
 export default {
   ...base,
   testDir: '.',
-  testMatch: 'shots.spec.ts',
+  testMatch: process.env.SPEC ?? 'shots.spec.ts',
   reporter: 'line',
   projects: [{ name: 'chromium', use: { browserName: 'chromium', ...(executablePath ? { launchOptions: { executablePath } } : {}) } }],
 };

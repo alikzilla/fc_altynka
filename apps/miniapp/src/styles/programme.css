@@ -1,0 +1,181 @@
+/* «Программка»: черновик нового облика (ветка-превью). Мини-апп как матчевая программка и протокол:
+   бумага, типографика табло, билет на матч, линии вместо свечений. Без градиентов, размытия, внутренних
+   бликов, пилюль на всём и огромных скруглений. Пока действует только в светлой схеме (data-theme='light'). */
+@import '@fontsource/fira-sans-extra-condensed/600.css';
+@import '@fontsource/fira-sans-extra-condensed/700.css';
+@import '@fontsource/fira-sans-extra-condensed/800.css';
+@import '@fontsource/pt-sans/400.css';
+@import '@fontsource/pt-sans/700.css';
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --paper: #f1f1ec;
+  --ink: #161614;
+  --pitch: #145238;
+  --pitch-2: #1d6a4a;
+  --kit-blue: #1f3561;
+  --gold: #efbd2c;
+  --red: #c4372b;
+  --bg: var(--paper);
+  --card: #fbfbf8;
+  --text: var(--ink);
+  --hint: #5c5c55;
+  --accent: var(--pitch);
+  --accent-ink: var(--pitch);
+  --on-accent: #fff;
+  --accent-soft: #dfe9e1;
+  --line: #d3d3cb;
+  --rule: var(--ink);
+  --field-bg: #fff;
+  --field-border: #8b8b82;
+  --switch-off: #a3a39a;
+  --r: 10px;
+  --rim: none;
+  --display: 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
+  font-family: 'PT Sans', -apple-system, 'Segoe UI', sans-serif;
+}
+:root[data-theme='light'] ::selection { background: var(--gold); color: var(--ink); }
+:root[data-theme='light'] :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Заголовки — узкий гротеск табло, как в программке; текст — PT Sans. */
+:root[data-theme='light'] .title { font-family: var(--display); font-size: 36px; line-height: 1; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
+:root[data-theme='light'] .subtitle { font-size: 14px; margin-top: 4px; }
+:root[data-theme='light'] .section-heading { padding-bottom: 6px; border-bottom: 2px solid var(--rule); margin-bottom: 14px; }
+:root[data-theme='light'] .section-heading h2,
+:root[data-theme='light'] .section { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; line-height: 1.1; }
+:root[data-theme='light'] .section-heading > :is(a, button) { color: var(--pitch); font-weight: 700; font-size: 14px; }
+:root[data-theme='light'] .count { background: none; color: var(--hint); font-family: var(--display); font-size: 20px; font-weight: 600; padding: 0; min-width: 0; }
+:root[data-theme='light'] .back-link { background: none; border: 1.5px solid var(--ink); border-radius: 8px; width: 44px; height: 44px; }
+
+/* Поверхности: бумага и тонкая рамка, без теней. */
+:root[data-theme='light'] .card { background: var(--card); border-radius: var(--r); box-shadow: none; border: 1px solid var(--line); }
+:root[data-theme='light'] .material-graphite { background: var(--card); color: var(--text); }
+:root[data-theme='light'] .card.list { padding: 0 14px; }
+
+/* Цветные материалы становятся плоскими клубными цветами: поле, форма, золото. */
+:root[data-theme='light'] :is(.material-plum, .material-blue, .material-coral) { box-shadow: none; border: 0; --line: #ffffff38; }
+:root[data-theme='light'] .material-plum { background: var(--pitch); --plum-ink: #cfe3d6; --plum-ink-strong: #e3efe7; --hint: #cfe3d6; }
+:root[data-theme='light'] .material-blue { background: var(--kit-blue); --blue-ink: #cdd6ea; --hint: #cdd6ea; }
+:root[data-theme='light'] .material-coral { background: var(--gold); color-scheme: light; --text: var(--ink); --hint: #4a3c0c; color: var(--ink); }
+:root[data-theme='light'] .material-coral .muted,
+:root[data-theme='light'] .material-coral .task-copy small { color: #4a3c0c; }
+:root[data-theme='light'] .material-coral .task-icon { background: none; box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+
+/* Кнопки: прямоугольник с маленьким скруглением; основная — чернила, на цвете — бумага. */
+:root[data-theme='light'] .btn { border-radius: 8px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 700; font-size: 15px; }
+:root[data-theme='light'] .btn.primary { background: var(--ink); color: #fff; box-shadow: none; }
+:root[data-theme='light'] :is(.material-plum, .material-blue) .btn { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px #ffffffb0; }
+:root[data-theme='light'] :is(.material-plum, .material-blue) .btn.primary { background: #fbfbf8; color: var(--ink); box-shadow: none; }
+:root[data-theme='light'] .material-coral .btn.primary { background: var(--ink); color: var(--gold); }
+:root[data-theme='light'] .btn-text { color: var(--pitch); font-weight: 700; }
+
+/* Билет: ближайший матч — корешок билета с вырезами и линией отрыва над кнопкой. */
+:root[data-theme='light'] .match-card { position: relative; border-radius: 12px; padding: 20px 20px 18px; }
+:root[data-theme='light'] .match-card::before,
+:root[data-theme='light'] .match-card::after { content: ''; position: absolute; bottom: 74px; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); }
+:root[data-theme='light'] .match-card::before { left: -11px; }
+:root[data-theme='light'] .match-card::after { right: -11px; }
+:root[data-theme='light'] .match-day { font-family: var(--display); font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+:root[data-theme='light'] .match-headline { font-family: var(--display); font-size: 58px; line-height: .95; font-weight: 800; letter-spacing: -.01em; margin-top: 8px; text-transform: uppercase; }
+:root[data-theme='light'] .match-when { font-size: 17px; margin-top: 10px; }
+:root[data-theme='light'] .match-tags { margin-top: 16px; }
+:root[data-theme='light'] .match-tag { border-radius: 4px; background: none; box-shadow: inset 0 0 0 1.5px #ffffff90; font-weight: 700; min-height: 30px; }
+:root[data-theme='light'] .match-tag.on { background: var(--gold); color: var(--ink); box-shadow: none; }
+:root[data-theme='light'] .match-tag.reserve { background: #fbfbf8; color: var(--ink); }
+:root[data-theme='light'] .match-link { margin-top: 30px; position: relative; }
+:root[data-theme='light'] .match-link::before { content: ''; position: absolute; left: -9px; right: -9px; top: -16px; border-top: 2px dashed #ffffff70; }
+:root[data-theme='light'] .match-carousel { border-radius: 12px; }
+
+/* Задачи и суммы: цифры как на табло. */
+:root[data-theme='light'] .task-preview { border-radius: 10px; }
+:root[data-theme='light'] .task-preview-amount,
+:root[data-theme='light'] .task-amount,
+:root[data-theme='light'] .pay .amount { font-family: var(--display); font-weight: 800; letter-spacing: 0; }
+:root[data-theme='light'] .task-preview-amount { font-size: 22px; }
+:root[data-theme='light'] .task-amount { font-size: 64px; line-height: 1; }
+:root[data-theme='light'] .task-type { font-family: var(--display); font-size: 18px; font-weight: 700; text-transform: uppercase; }
+:root[data-theme='light'] .task-copy b { font-size: 15px; font-weight: 700; }
+:root[data-theme='light'] .task-icon { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+
+/* Состав — как протокол: крупные номера, линии между строками. */
+:root[data-theme='light'] .person { border-bottom-color: var(--line); }
+:root[data-theme='light'] .person .num { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--ink); width: 26px; }
+:root[data-theme='light'] .person .name { font-size: 17px; }
+:root[data-theme='light'] .avatar { background: #e3e3dc; color: var(--ink); box-shadow: none; font-weight: 700; }
+:root[data-theme='light'] .you { background: var(--gold); color: var(--ink); border-radius: 3px; font-weight: 700; }
+
+/* Вкладки: подчёркивание, а не пилюля в пилюле. */
+:root[data-theme='light'] .tabs { background: none; box-shadow: none; padding: 0; gap: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+:root[data-theme='light'] .tabs button { border-radius: 0; color: var(--hint); font-family: var(--display); font-size: 18px; font-weight: 700; text-transform: uppercase; box-shadow: inset 0 -3px 0 transparent; }
+:root[data-theme='light'] .tabs button.on { background: none; color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+:root[data-theme='light'] .material-blue .tabs { border-color: #ffffff38; }
+:root[data-theme='light'] .material-blue .tabs button { color: #cdd6ea; }
+:root[data-theme='light'] .material-blue .tabs button.on { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+
+/* Чипы и метки — как штампы, а не пилюли. */
+:root[data-theme='light'] .chip { border-radius: 4px; background: none; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+:root[data-theme='light'] .chip-btn { border-radius: 6px; }
+:root[data-theme='light'] .attendance-note { border-radius: 6px; }
+
+/* Лента: колонка новостей, а не стопка одинаковых карточек. */
+:root[data-theme='light'] .feed { gap: 0; border-top: 2px solid var(--rule); }
+:root[data-theme='light'] .card.feed-post { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 16px 0 14px; }
+:root[data-theme='light'] .feed-menu { right: 0; }
+:root[data-theme='light'] .feed-icon { background: none; box-shadow: none; width: 28px !important; height: 28px !important; }
+:root[data-theme='light'] .feed-meta b { font-family: var(--display); font-size: 16px; font-weight: 700; text-transform: uppercase; }
+:root[data-theme='light'] .feed-text { font-size: 18px; line-height: 1.35; }
+:root[data-theme='light'] .feed-reaction { border-radius: 6px; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-theme='light'] .feed-reaction[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--pitch); }
+
+/* Док: плоская панель у нижнего края с линией сверху; активная вкладка — полоса над иконкой. */
+:root[data-theme='light'] .nav-shell { left: 0; right: 0; bottom: 0; }
+:root[data-theme='light'] .nav { max-width: 440px; height: calc(66px + var(--safe-bottom)); padding: 0 6px var(--safe-bottom); border-radius: 0; background: var(--card); box-shadow: none; border-top: 2px solid var(--rule); }
+:root[data-theme='light'] .nav a { color: var(--hint); font-weight: 700; position: relative; }
+:root[data-theme='light'] .nav a.on { color: var(--ink); }
+:root[data-theme='light'] .nav a.on::before { content: ''; position: absolute; top: -2px; left: 22%; right: 22%; height: 4px; background: var(--pitch); }
+:root[data-theme='light'] .nav a.on .nav-icon { background: none; box-shadow: none; }
+:root[data-theme='light'] .nav .nav-create { width: 46px; height: 46px; min-height: 46px; border-radius: 8px; background: var(--ink); color: var(--gold); box-shadow: none; }
+:root[data-theme='light'] .nav-dot { background: var(--red); width: 7px; height: 7px; }
+:root[data-theme='light'] body:has(.nav-shell) .screen { padding-bottom: calc(110px + var(--safe-bottom)); }
+
+/* Шторки: бумага, прямые верхние углы с малым скруглением. */
+:root[data-theme='light'] .create-sheet { border-radius: 14px 14px 0 0; background: var(--card); }
+:root[data-theme='light'] .sheet-heading h2 { font-family: var(--display); font-size: 28px; font-weight: 800; text-transform: uppercase; letter-spacing: 0; }
+:root[data-theme='light'] .sheet-close { border-radius: 8px; background: none; border: 1.5px solid var(--ink); }
+:root[data-theme='light'] .form :where(input:not([type='checkbox']), select, textarea), :root[data-theme='light'] .temporal-field { border-radius: 6px; }
+
+/* Матч: шапка и время — табло. */
+:root[data-theme='light'] .event-summary .event-meta svg { color: #cfe3d6; }
+:root[data-theme='light'] .event-date-tile { font-family: var(--display); font-weight: 800; font-size: 28px; }
+:root[data-theme='light'] .archive-month > h2 { font-family: var(--display); font-size: 16px; font-weight: 700; text-transform: uppercase; color: var(--ink); border-bottom: 2px solid var(--rule); padding-bottom: 4px; }
+
+/* Метки группы и аватары: без пилюль и сиреневого тона. */
+:root[data-theme='light'] .group-tag { border-radius: 3px; background: none; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; color: inherit; }
+:root[data-theme='light'] .avatar:not(.avatar-large) { background: #e3e3dc; color: var(--ink); }
+:root[data-theme='light'] .avatar-large { background: #e3e3dc; color: var(--ink); }
+:root[data-theme='light'] .material-coral :is(.muted, p.muted) { color: #3d3208 !important; }
+:root[data-theme='light'] .team-count-control { background: none; box-shadow: inset 0 0 0 1.5px #ffffff80; border-radius: 8px; padding: 0; gap: 0; overflow: hidden; }
+:root[data-theme='light'] .team-count-control button { border-radius: 0; font-weight: 700; }
+:root[data-theme='light'] .team-count-control button[aria-pressed='true'] { background: #fbfbf8; color: var(--ink); box-shadow: none; }
+:root[data-theme='light'] .match-action > .btn { box-shadow: 0 0 0 4px var(--paper); }
+
+/* Меню: плоские квадратные плитки клубных цветов в бумажной карточке. */
+:root[data-theme='light'] .menu-pop-card { border-radius: 12px; background: var(--card); box-shadow: 0 0 0 2px var(--ink); }
+:root[data-theme='light'] .menu-pop-card::after { box-shadow: 2px 2px 0 0 var(--ink); }
+:root[data-theme='light'] .menu-icon-tile { border-radius: 8px; box-shadow: none; }
+:root[data-theme='light'] .menu-pearl { background: var(--ink); color: var(--gold); box-shadow: none; }
+:root[data-theme='light'] .menu-plum { background: var(--pitch); }
+:root[data-theme='light'] .menu-blue { background: var(--kit-blue); }
+:root[data-theme='light'] .menu-coral { background: var(--gold); color: var(--ink); }
+:root[data-theme='light'] .menu-icon { font-weight: 700; font-size: 13px; }
+
+/* Чипы в строках матчей — штампы. */
+:root[data-theme='light'] .row-chip { border-radius: 3px; background: none; box-shadow: inset 0 0 0 1.5px currentColor; color: inherit; font-weight: 700; }
+:root[data-theme='light'] .row-chip.on { background: var(--gold); color: var(--ink); box-shadow: none; }
+
+/* Карточка игрока: без карточки в карточке — цифры прямо на зелёном, разделены линией. */
+:root[data-theme='light'] .player-statistics-section { background: none; border-radius: 0; padding: 14px 0 0; border-top: 1px solid #ffffff38; }
+
+/* Кружки команд — плоский цвет формы без «шариков». */
+:root[data-theme='light'] .game-kit { background: var(--kit, #888) !important; box-shadow: inset 0 0 0 2px #00000026 !important; }
+:root[data-theme='light'] .game-standings-section h2, :root[data-theme='light'] .card > h2:first-child { font-family: var(--display); font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
