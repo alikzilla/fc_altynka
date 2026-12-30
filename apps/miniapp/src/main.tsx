@@ -22,7 +22,7 @@ import './styles/awards-show.css';
 import './styles/rewind.css';
 import './styles/transitions.css';
 import './styles/mono.css';
-import './styles/programme.css';
+import './styles/deslop.css';
 
 trackErrors();
 initializeTheme();

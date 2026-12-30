@@ -3,7 +3,7 @@ import { teamApiRoute } from '../../tests/ui/team-fixture';
 import { gameStatisticsWorld } from '../../tests/ui/game-statistics-fixture';
 
 // README brand screenshots on synthetic data (pnpm brand:images). Not part of pnpm test:ui.
-const OUT = 'artifacts/redesign';
+const OUT = 'artifacts/deslop';
 test.use({ viewport: { width: 402, height: 818 }, deviceScaleFactor: 3 });
 const community = { id: 1, title: 'Футбол по субботам' };
 const at = (iso: string) => Date.parse(iso);
@@ -28,7 +28,7 @@ async function simple(page, feed: object[]) {
   await page.route('https://t.me/**', r => r.fulfill({ contentType: 'image/svg+xml', body: portrait }));
   await teamApiRoute(page, async route => {
     const path = new URL(route.request().url()).pathname;
-    await route.fulfill({ json: path === '/api/me' ? { userId: 1, displayName: 'Алихан', kaspiPhone: '+77071234567', theme: 'light', communities: [{ ...community, role: 'admin' }] }
+    await route.fulfill({ json: path === '/api/me' ? { userId: 1, displayName: 'Алихан', kaspiPhone: '+77071234567', theme: 'dark', communities: [{ ...community, role: 'admin' }] }
       : path === '/api/events' ? { active: [event], past: [] } : path === '/api/notifications' ? { tasks } : path === '/api/feed' ? { posts: feed } : event });
   });
 }
@@ -65,14 +65,14 @@ test('tasks', async ({ page }) => {
   await page.screenshot({ path: `${OUT}/tasks.png` });
 });
 test('teams', async ({ page }) => {
-  const world = gameStatisticsWorld({ count: 2, theme: 'light' });
+  const world = gameStatisticsWorld({ count: 2 });
   await world.attach(page); await page.goto('/event/7?tab=teams');
   await expect(page.getByRole('region', { name: 'Баланс команд' })).toBeVisible();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/teams.png` });
 });
 test('game', async ({ page }) => {
-  const world = gameStatisticsWorld({ started: true, theme: 'light' });
+  const world = gameStatisticsWorld({ started: true });
   world.add({ score: [2, 1], scorers: [] });
   await world.attach(page); await page.goto('/event/7?tab=games');
   await page.waitForTimeout(1000);

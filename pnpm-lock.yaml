@@ -29,12 +29,6 @@ importers:
       '@fontsource-variable/onest':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/fira-sans-extra-condensed':
-        specifier: ^6.0.1
-        version: 6.0.1
-      '@fontsource/pt-sans':
-        specifier: ^6.0.0
-        version: 6.0.0
       '@tanstack/react-query':
         specifier: ^5.106.1
         version: 5.106.1(@types/react@19.3.0)(react@19.3.1)
@@ -864,12 +858,6 @@ packages:
 
   '@fontsource-variable/onest@5.3.1':
     resolution: {integrity: sha512-xaaw6G4HDB2/RczsWLD/2bnib4ykmQlTlBUN3GOEOiyErilZukQWVJG95h9zwAy0i8KY+QzDa+COPfqhI72Acw==}
-
-  '@fontsource/fira-sans-extra-condensed@6.0.1':
-    resolution: {integrity: sha512-Hv2h2wU77bvOW5mkP4cEoYgA+MQeUNA6xPheyXGUStG68aQ5jMDXyyl+OSuuC+mkN/8QbOIai78i2Ya5MTcTjQ==}
-
-  '@fontsource/pt-sans@6.0.0':
-    resolution: {integrity: sha512-HniKToqIo6b4jzTp4YXjPIU4VWf3DFQNmp0QwBsq6HNaS8H6PZz7VC4a+bZRVLTaLsOaHt+isHOtY0TF6Mplng==}
 
   '@grammyjs/types@5.0.0':
     resolution: {integrity: sha512-iq1Qrq1iPKkB8yAa0qSuIURMZOCuqTY5pWy5gHpCeL1oQ+GPadGhw/cDTVE8waJwuCzacUzuIjRv1sESvk7u7A==}
@@ -2900,10 +2888,6 @@ snapshots:
     optional: true
 
   '@fontsource-variable/onest@5.3.1': {}
-
-  '@fontsource/fira-sans-extra-condensed@6.0.1': {}
-
-  '@fontsource/pt-sans@6.0.0': {}
 
   '@grammyjs/types@5.0.0': {}
 
